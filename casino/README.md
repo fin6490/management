@@ -1197,6 +1197,19 @@ save that has reached it, and so do the ☰ menus of Level 1 and Level 2.
 The room is drawn with three.js r128 (MIT licence), bundled in `js/vendor` so the game still works
 offline.
 
+**Hands, weight and light** (`js/bedsit-fx.js`). You have hands now, in the dressing gown's sleeves. They
+swing as you walk, reach for what you use, and tremble in front of you when the drink runs low. They crack
+a can, drink it and drop the empty on the carpet, hold a mug, take the tablets, open a letter, work the
+remote and rest on the laptop. They're on their own layer, so the mirror never shows them. You sit down
+at the desk and in the armchair and get up again, lean in to look at things, and take a moment to start
+and stop walking. The fridge opens on a hinge, and the cans on the shelf are the cans you have. Both bad
+endings are now scenes: you go down on the carpet, or the room goes dark one light at a time.
+
+The room has dust in the bulb's light, a moth, rain on the glass, a buzzing sign and headlights that cross
+the ceiling. On high graphics, metal and glass reflect the room and there's a soft bloom, a little grain
+and a colour split that worsens with the shakes. Low graphics leaves out the reflections, the dust and
+that pass, and the pass turns itself off if the device can't keep up. Reduced motion calms the camera.
+
 **The trilogy.** On spindecks.app the bedsit's mirror and front door connect to HADAL and VALE through
 `localStorage['spindecks.trilogy']`: once HADAL's third door is unlocked, the mirror leads back down to HADAL
 and the front door opens. VALE itself shows only to the site owner while it's built. The hosted copy lives in

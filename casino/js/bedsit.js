@@ -240,7 +240,7 @@ const L3 = (() => {
     // legs in pyjama bottoms; slippers trodden flat at the back
     for (const k of [-1, 1]) { limb(V(k * .07, .9, -.02), V(k * .08, .48, .0), .055, .045, pjM); limb(V(k * .08, .48, .0), V(k * .08, .07, -.02), .045, .038, pjM); const sl = P(new THREE.BoxGeometry(.09, .05, .27), new THREE.MeshStandardMaterial({ color: 0x3a3028, roughness: 1 }), k * .08, .025 - 1.6, .02); sl.scale.y = .9; }
     grp.traverse(o => { o.layers.set(1); o.castShadow = false; }); // only the mirror sees it
-    grp.userData = { head, jaw, body, jawY: MH, port, portLed };
+    grp.userData = { hands: { skin: L.skin || '#f0c19a', gown: T.gown }, head, jaw, body, jawY: MH, port, portLed };
     return grp;
   }
 
@@ -312,8 +312,9 @@ const L3 = (() => {
     scene.add(new THREE.HemisphereLight(0x8a7a6a, 0x1a1410, .28));
     const bulb = new THREE.PointLight(0xffd59a, 1.25, 10, 2); bulb.position.set(3, 2.12, 2.2); scene.add(bulb); G.bulb = bulb;
     if (!low) { bulb.castShadow = true; bulb.shadow.mapSize.set(1024, 1024); bulb.shadow.bias = -.004; bulb.shadow.radius = 3; bulb.shadow.camera.near = .1; bulb.shadow.camera.far = 9; }
-    G.bulbMesh = add(new THREE.SphereGeometry(.045, 14, 10), new THREE.MeshBasicMaterial({ color: 0xfff0c8 }), 3, 2.1, 2.2); G.bulbMesh.castShadow = false;
-    cyl(.018, .018, .05, chrome, 3, 2.14, 2.2).castShadow = false; cyl(.004, .004, .3, black, 3, 2.19, 2.2).castShadow = false; cyl(.05, .05, .02, white, 3, 2.48, 2.2);
+    const pend = new THREE.Group(); pend.position.set(3, 2.48, 2.2); scene.add(pend); G.pendant = pend; // it hangs from the rose, so a slammed door can set it swinging
+    G.bulbMesh = add(new THREE.SphereGeometry(.045, 14, 10), new THREE.MeshBasicMaterial({ color: 0xfff0c8 }), 0, -.38, 0, 0, pend); G.bulbMesh.castShadow = false;
+    add(new THREE.CylinderGeometry(.018, .018, .05, 14), chrome, 0, -.315, 0, 0, pend).castShadow = false; add(new THREE.CylinderGeometry(.004, .004, .3, 6), black, 0, -.14, 0, 0, pend).castShadow = false; cyl(.05, .05, .02, white, 3, 2.48, 2.2);
     cyl(.06, .06, .03, white, 4.6, 2.47, 3.4); add(new THREE.BoxGeometry(.02, .025, .008), M({ color: 0x8a3a1a }), 4.6, 2.43, 3.45); // the smoke alarm, open, its battery hanging
 
     // --- the front door: painted panels, a chain, a spyhole, the letters on the mat
@@ -351,7 +352,7 @@ const L3 = (() => {
     cyl(.012, .012, .22, chrome, RW - .08, .92, .5); box(.15, .015, .015, chrome, RW - .15, 1.12, .5); // the tap
     for (let i = 0; i < 4; i++) { const pl = cyl(.1, .09, .012, M({ color: 0xe8e4da, roughness: .3 }), RW - .3, .934 + i * .014, .48 + i * .01); pl.castShadow = false; } // the plates, waiting
     for (const z of [1.08, 1.4]) { cyl(.1, .1, .012, black, RW - .3, .92, z, 24); add(new THREE.TorusGeometry(.065, .006, 6, 24), M({ color: 0x2a2a2a }), RW - .3, .935, z).rotation.x = Math.PI / 2; }
-    const kettle = cyl(.07, .08, .2, M({ color: 0xd8d4cc, roughness: .3 }), RW - .45, .92, .9); box(.08, .04, .02, black, RW - .45, 1.08, .97); use(kettle, 'The kettle', () => A.kettle()); // the kettle
+    const kettle = G.kettle = cyl(.07, .08, .2, M({ color: 0xd8d4cc, roughness: .3 }), RW - .45, .92, .9); box(.08, .04, .02, black, RW - .45, 1.08, .97); use(kettle, 'The kettle', () => A.kettle()); // the kettle
     // what's left of last night along the back of the worktop
     [[RW - .14, .15, 0], [RW - .2, .22, 1], [RW - .12, .3, 2], [RW - .5, 1.25, 0], [RW - .14, 1.58, 3], [RW - .22, 1.6, 1]].forEach(([x, z, c]) => can(x, .92, z, CANS[c]));
     can(RW - .42, .92, 1.55, CANS[2], true); can(RW - .5, .92, .2, CANS[0], false, true);
@@ -359,13 +360,26 @@ const L3 = (() => {
     { const sp = TEX.splash(); sp.wrapS = sp.wrapT = THREE.RepeatWrapping; sp.repeat.set(1.65 / 1.6, 1); const m = add(new THREE.PlaneGeometry(1.65, .4), M({ map: sp, roughness: .35 }), RW - .004, 1.12, .855, -Math.PI / 2); m.castShadow = false; } // tiles behind the worktop, splashed
     // the wall cupboard
     box(.34, .62, 1.5, unitM, RW - .17, 1.48, .85); for (let i = 0; i < 2; i++) box(.02, .58, .72, M({ color: 0xa89878, roughness: .6 }), RW - .345, 1.5, .48 + i * .75); for (const z of [.82, .88]) box(.02, .1, .015, chrome, RW - .36, 1.55, z);
-    const fridge = soft(.62, 1.6, .62, M({ color: 0xe4e2da, roughness: .35 }), RW - .32, 0, 2.05, 0, .03); // its door, postcards and all, is a picture on the front
-    const ff = add(new THREE.PlaneGeometry(.58, 1.56), M({ map: TEX.fridge(), roughness: .35 }), RW - .632, .8, 2.05, -Math.PI / 2); ff.castShadow = false;
-    box(.005, .006, .58, M({ color: 0x8a8a88 }), RW - .635, 1.15, 2.05); for (const [y, hh] of [[1.25, .25], [.5, .45]]) box(.03, hh, .03, M({ color: 0xb8b8b0, metalness: .5, roughness: .3 }), RW - .66, y, 1.82); // freezer line, handles
+    // the fridge: a shell with an inside (shelves, what's left on them, a lemon gone grey) and a door on a hinge
+    const frM = M({ color: 0xe4e2da, roughness: .35 }), inM = M({ color: 0xe8eef0, roughness: .5, emissive: 0xdfeeff, emissiveIntensity: 0 }); G.fridgeIn = inM;
+    const fz0 = 1.74, fz1 = 2.36, fx0 = RW - .575, fx1 = RW - .01, fw = fx1 - fx0, fcx = (fx0 + fx1) / 2;
+    const fridge = box(.03, 1.6, .62, frM, fx1 - .015, 0, 2.05); for (const z of [fz0 + .015, fz1 - .015]) box(fw, 1.6, .03, frM, fcx, 0, z); box(fw, .03, .62, frM, fcx, 1.57, 2.05); box(fw, .1, .62, frM, fcx, 0, 2.05);
+    { const pl = (w, hh, x, y, z, rx, ry) => { const m = add(new THREE.PlaneGeometry(w, hh), inM, x, y, z, ry); m.rotation.x = rx; m.castShadow = false; }; pl(.56, 1.47, fx1 - .032, .835, 2.05, 0, -Math.PI / 2); pl(fw, 1.47, fcx, .835, fz0 + .032, 0, 0); pl(fw, 1.47, fcx, .835, fz1 - .032, 0, Math.PI); pl(fw, .56, fcx, .102, 2.05, -Math.PI / 2, 0); pl(fw, .56, fcx, 1.568, 2.05, Math.PI / 2, 0); }
+    box(fw - .06, .36, .55, M({ color: 0xd4e0e4, roughness: .3 }), fcx + .02, 1.19, 2.05).castShadow = false; box(.01, .3, .5, M({ color: 0xf4fafc, roughness: .8 }), fx0 + .025, 1.22, 2.05); // the ice box, furred shut
+    const glassM = M({ color: 0xcfe4e8, roughness: .1, transparent: true, opacity: .4 }); for (const y of [.42, .72, 1.0]) box(fw - .05, .008, .55, glassM, fcx, y, 2.05).castShadow = false;
+    G.fridgeCans = []; for (let i = 0; i < 12; i++) { const c = can(fx0 + .1 + Math.floor(i / 4) * .085, i < 12 ? .728 : .43, 1.84 + (i % 4) * .085, CANS[i % 4]); c.castShadow = false; G.fridgeCans.push(c); }
+    { const lm = add(new THREE.SphereGeometry(.032, 14, 10), M({ color: 0x9a9a72, roughness: .9 }), fx0 + .16, .46, 2.18); lm.scale.x = 1.25; }
+    if (!low) { const l = new THREE.PointLight(0xdceaff, 0, 2.6, 1.8); l.position.set(fx0 + .05, 1.1, 2.05); scene.add(l); G.fridgeL = l; }
+    // the door: postcards and all, a picture on the front; a rack on the back
+    const fd = new THREE.Group(); fd.position.set(fx0 - .002, 0, fz1); scene.add(fd); G.fridgeD = { grp: fd, t: 0, to: 0 };
+    const slab = add(softGeo(.05, 1.6, .615, .012), frM, -.027, .8, -.31, 0, fd); add(new THREE.PlaneGeometry(.55, 1.5), inM, .0, .8, -.31, Math.PI / 2, fd).castShadow = false;
+    for (const y of [.35, .8]) { add(new THREE.BoxGeometry(.06, .05, .5), glassM, .032, y, -.31, 0, fd).castShadow = false; } // the racks on the back, empty
+    const ff = add(new THREE.PlaneGeometry(.58, 1.56), M({ map: TEX.fridge(), roughness: .35 }), -.0545, .8, -.31, -Math.PI / 2, fd); ff.castShadow = false;
+    add(new THREE.BoxGeometry(.005, .006, .58), M({ color: 0x8a8a88 }), -.056, 1.153, -.31, 0, fd); for (const [y, hh] of [[1.25, .25], [.5, .45]]) add(new THREE.BoxGeometry(.03, hh, .03), M({ color: 0xb8b8b0, metalness: .5, roughness: .3 }), -.075, y + hh / 2, -.54, 0, fd); // freezer line, handles
     use(ff, 'The fridge', () => A.fridge());
     const noteC = document.createElement('canvas'); noteC.width = 128; noteC.height = 176; { const g = noteC.getContext('2d'); g.fillStyle = '#f4ea9a'; g.fillRect(0, 0, 128, 176); g.strokeStyle = 'rgba(80,120,200,.35)'; for (let y = 36; y < 176; y += 14) { g.beginPath(); g.moveTo(6, y); g.lineTo(122, y); g.stroke(); } g.fillStyle = '#2a2a6a'; g.font = 'bold 18px "Bradley Hand", "Segoe Print", cursive'; g.fillText('TO DO', 30, 26); g.strokeStyle = '#2a2a6a'; g.lineWidth = 1.6; for (let i = 0; i < 9; i++) { const y = 33 + i * 14; g.beginPath(); g.moveTo(14, y); for (let x = 14; x < 50 + rnd() * 60; x += 6) g.lineTo(x, y - 2 - rnd() * 4); g.stroke(); } g.fillStyle = 'rgba(255,255,255,.6)'; g.fillRect(44, -4, 40, 14); }
-    const note = add(new THREE.PlaneGeometry(.16, .22), M({ map: new THREE.CanvasTexture(noteC), roughness: .9 }), RW - .6345, 1.3, 2.24, -Math.PI / 2); note.castShadow = false; note.rotation.z = .05;
-    use(note, 'The list on the fridge', () => A.list()); use(fridge, 'The fridge', () => A.fridge()); solid(RW - .66, 1.72, RW, 2.38);
+    const note = add(new THREE.PlaneGeometry(.16, .22), M({ map: new THREE.CanvasTexture(noteC), roughness: .9 }), -.0585, 1.3, -.12, -Math.PI / 2, fd); note.castShadow = false; note.rotation.z = .05;
+    use(note, 'The list on the fridge', () => A.list()); use(slab, 'The fridge', () => A.fridge()); use(fridge, 'The fridge', () => A.fridge()); solid(RW - .66, 1.72, RW, 2.38);
     // the microwave on the fridge: its door across the front (it used to be built sideways, and read as half a microwave), a panel with the clock
     const mwX = RW - .38, mwM = M({ color: 0x2a2a2e, roughness: .4 });
     const mw = box(.36, .3, .5, mwM, mwX, 1.6, 2.05);
@@ -446,7 +460,7 @@ const L3 = (() => {
     const win = hit(.08, 1.0, 1.1, .08, 1.05, 3.3, 'The window', () => A.window());
     const outside = new THREE.PointLight(0xff6060, .3, 3, 2); outside.position.set(.5, 1.6, 3.3); scene.add(outside); G.outside = outside;
     const curtM = M({ color: 0x8a6a2a, roughness: 1, side: THREE.DoubleSide });
-    for (const z of [2.55, 4.05]) { const cg = new THREE.PlaneGeometry(.45, 1.65, 18, 4); const p = cg.attributes.position; for (let i = 0; i < p.count; i++) p.setZ(i, Math.sin(p.getX(i) * 40) * .025); cg.computeVertexNormals(); add(cg, curtM, .12, 1.32, z, Math.PI / 2); }
+    G.curtains = []; for (const z of [2.55, 4.05]) { const cg = new THREE.PlaneGeometry(.45, 1.65, 18, 4); const p = cg.attributes.position; for (let i = 0; i < p.count; i++) p.setZ(i, Math.sin(p.getX(i) * 40) * .025); cg.computeVertexNormals(); G.curtains.push(add(cg, curtM, .12, 1.32, z, Math.PI / 2)); }
     add(new THREE.CylinderGeometry(.012, .012, 1.9, 8), chrome, .1, 2.15, 3.3).rotation.x = Math.PI / 2; // the curtain rod
     const radM = M({ color: 0xe0dccc, roughness: .4 }); for (let i = 0; i < 12; i++) box(.06, .5, .045, radM, .1, .18, 2.92 + i * .07); for (const y of [.18, .68]) cyl(.02, .02, .84, radM, .1, y - .42, 3.31).rotation.x = Math.PI / 2;
     solid(0, 2.85, .2, 3.75);
@@ -576,10 +590,11 @@ const L3 = (() => {
       cyl(.11, .1, .3, M({ color: 0xc8c8c0, metalness: .5, roughness: .4 }), 6.4, 0, 4.3); blob(6.4, 4.3, .35, .35, .4);
     }
     // you, in the mirror
-    G.you = you(); scene.add(G.you); G.head = G.you.userData.head; G.jaw = G.you.userData.jaw;
+    G.you = you(); scene.add(G.you); G.you.updateMatrixWorld(true);
+    L3FX.attach(G, { softGeo, RH, solidAt: blocked, drink: () => S().drink, ...G.you.userData.hands }); G.head = G.you.userData.head; G.jaw = G.you.userData.jaw;
     if (!low) renderer.shadowMap.needsUpdate = true;
     scene.traverse(m => { if (m.isMesh && m.geometry && m.geometry.type === 'CylinderGeometry' && Math.abs(m.geometry.parameters.radiusTop - .033) < 1e-6) G.mess.push(m); }); // every can in the place
-    drawClock('');
+    stock(); drawClock('');
     resize(); window.addEventListener('resize', resize);
   }
   function resize() { if (!G) return; const host = G.renderer.domElement.parentNode; if (!host) return; const w = host.clientWidth || innerWidth, hh = host.clientHeight || innerHeight; G.renderer.setSize(w, hh); G.camera.aspect = w / hh; G.camera.updateProjectionMatrix(); }
@@ -598,13 +613,15 @@ const L3 = (() => {
     if (k.has('w') || k.has('arrowup')) fz += 1; if (k.has('s') || k.has('arrowdown')) fz -= 1; if (k.has('a')) fx -= 1; if (k.has('d')) fx += 1;
     if (!G.cut) { if (k.has('arrowleft')) G.yaw += dt * 1.8; if (k.has('arrowright')) G.yaw -= dt * 1.8; }
     if (G.stick) { fx += G.stick.x; fz += -G.stick.y; }
-    const len = Math.hypot(fx, fz); if (len > 1) { fx /= len; fz /= len; }
-    if (len > .05 && !G.busy) {
+    const want = Math.hypot(fx, fz); if (want > 1) { fx /= want; fz /= want; } if (G.busy) fx = fz = 0;
+    // a body has weight: it takes a moment to get going, and another to stop
+    const e = Math.min(1, dt * (want > .05 ? 7 : 11)); fx = G.mx = (G.mx || 0) + (fx - (G.mx || 0)) * e; fz = G.mz = (G.mz || 0) + (fz - (G.mz || 0)) * e; const len = Math.hypot(fx, fz); G.speed = len;
+    if (len > .03 && !G.busy) {
       const sp = 1.5 * dt, sx = -Math.sin(G.yaw), sz = -Math.cos(G.yaw), rx = Math.cos(G.yaw), rz = -Math.sin(G.yaw);
       const nx = G.x + (sx * fz + rx * fx) * sp, nz = G.z + (sz * fz + rz * fx) * sp;
       if (!blocked(nx, G.z)) G.x = nx; if (!blocked(G.x, nz)) G.z = nz;
       if (doorOpen() && G.x > RW - .7 && G.x < BX0 + .7 && G.z > DZ0 - .3 && G.z < DZ1 + .3) { const cz = G.z + (DZC - G.z) * Math.min(1, dt * 4); if (!blocked(G.x, cz)) G.z = cz; } // eased into the doorway, so it's easy to walk through
-      G.walk = (G.walk || 0) + dt * 7;
+      const was = Math.floor((G.walk || 0) / Math.PI); G.walk = (G.walk || 0) + dt * 7 * Math.max(.35, len); if (Math.floor(G.walk / Math.PI) !== was) SFX.step(G.x > BX0 ? 1 : 0);
     }
   }
   let ray = null;
@@ -693,18 +710,20 @@ const L3 = (() => {
     step(dt);
     if (G.valeGlow) { const k = .5 + .5 * Math.sin(t * 1.3); G.valeGlow.gm.opacity = .14 + .14 * k; G.valeGlow.gp.intensity = .3 + .4 * k; }
     if (!G.busy && !document.hidden) { G.acc = (G.acc || 0) + dt; if (G.acc >= 1) { drain(G.acc); G.acc = 0; hud(); } }
-    const v = level(), shake = G.cut ? 0 : (v < 35 ? (35 - v) / 35 : 0) * (S().calm > 0 ? .3 : 1) + (G.jolt || 0), bob = G.cut ? 0 : Math.sin(G.walk || 0) * .025;
+    const v = level(), shake = G.cut ? 0 : (v < 35 ? (35 - v) / 35 : 0) * (S().calm > 0 ? .3 : 1) + (G.jolt || 0), bob = G.cut ? 0 : -Math.abs(Math.sin(G.walk || 0)) * .03 * Math.min(1, G.speed || 0), swayX = G.cut ? 0 : Math.cos(G.walk || 0) * .012 * Math.min(1, G.speed || 0);
     if (G.jolt) G.jolt = Math.max(0, G.jolt - dt * 1.2);
     // the doors: the bathroom's, the cabinet's, the toilet lid; eased, and the room's shadows redrawn while the big one moves
-    for (const [d, open] of [[G.door, DOOR_OPEN], [G.cab, 1.6], [G.lid, 1.72]]) { if (!d || d.t === d.to) continue; d.t = d.to > d.t ? Math.min(d.to, d.t + dt * 1.4) : Math.max(d.to, d.t - dt * 1.8); const e = d.t * d.t * (3 - 2 * d.t); if (d === G.lid) d.grp.rotation.x = open * e; else d.grp.rotation.y = open * e; if (d === G.door && G.renderer.shadowMap.enabled) G.renderer.shadowMap.needsUpdate = true; }
+    for (const [d, open] of [[G.door, DOOR_OPEN], [G.cab, 1.6], [G.lid, 1.72], [G.fridgeD, 1.75]]) { if (!d || d.t === d.to) continue; d.t = d.to > d.t ? Math.min(d.to, d.t + dt * 1.4) : Math.max(d.to, d.t - dt * 1.8); const e = d.t * d.t * (3 - 2 * d.t); if (d === G.lid) d.grp.rotation.x = open * e; else d.grp.rotation.y = open * e; if ((d === G.door || d === G.fridgeD) && G.renderer.shadowMap.enabled) G.renderer.shadowMap.needsUpdate = true; if (d === G.door && d.t === 0) L3FX.knock();
+      if (d === G.fridgeD) { G.fridgeIn.emissiveIntensity = Math.min(1, e * 4) * .42; if (G.fridgeL) G.fridgeL.intensity = Math.min(1, e * 3) * .9; } }
     // leaning in over the basin to the mirror (when you use it): where you are and where you look, eased
     G.lean = (G.lean || 0) + ((G.leanT || 0) - (G.lean || 0)) * Math.min(1, dt * 2.5); const ln = G.lean;
-    const ex = G.x + (MX - G.x) * ln, ez = G.z + (MZ - G.z) * ln, dy = ((-Math.PI / 2 - G.yaw + Math.PI) % (Math.PI * 2) + Math.PI * 2) % (Math.PI * 2) - Math.PI, eyaw = G.yaw + dy * ln, epitch = G.pitch * (1 - ln);
-    const cam = G.camera; cam.position.set(ex + (Math.random() - .5) * shake * .012, G.eye + bob + (Math.random() - .5) * shake * .01, ez);
+    const ex = G.x + (MX - G.x) * ln, ez = G.z + (MZ - G.z) * ln, dy = ((-Math.PI / 2 - G.yaw + Math.PI) % (Math.PI * 2) + Math.PI * 2) % (Math.PI * 2) - Math.PI, fx = L3FX.frame(t, dt, shake, G.speed || 0, G.walk || 0); let eyaw = G.yaw + dy * ln, epitch = G.pitch * (1 - ln), px = ex, py = G.eye + bob - fx.y, pz = ez;
+    if (fx.at) { const [ax, ay, az] = fx.at, k = fx.k, hx = ax - px, hy = ay - py, hz = az - pz, m = Math.min(1, k * 1.6), da = ((Math.atan2(-hx, -hz) - eyaw + Math.PI) % (Math.PI * 2) + Math.PI * 2) % (Math.PI * 2) - Math.PI; eyaw += da * m; epitch += (Math.atan2(hy, Math.hypot(hx, hz)) - epitch) * m; px += hx * k; py += hy * k; pz += hz * k; } // leaning in to look
+    const cam = G.camera; cam.position.set(px + Math.cos(eyaw) * swayX + (Math.random() - .5) * shake * .012, py + (Math.random() - .5) * shake * .01, pz - Math.sin(eyaw) * swayX);
     const fov = 70 - 30 * ln; if (Math.abs(cam.fov - fov) > .05) { cam.fov = fov; cam.updateProjectionMatrix(); } // and your eyes narrow on it
-    cam.rotation.order = 'YXZ'; cam.rotation.set(epitch + Math.sin(t * 1.3) * shake * .03, eyaw + Math.sin(t * .9) * shake * .025, Math.sin(t * .7) * shake * .02);
+    cam.rotation.order = 'YXZ'; cam.rotation.set(epitch + fx.p + Math.sin(t * 1.3) * shake * .03 + Math.sin(t * 1.7) * .0025, eyaw + Math.sin(t * .9) * shake * .025, fx.r + Math.sin(t * .7) * shake * .02 + swayX * -.35);
     // the bulb flickers; the TV and the laptop move
-    if (!G.day) G.bulb.intensity = 1.15 + (Math.random() < .02 ? -.6 : 0) + Math.sin(t * 50) * .01;
+    if (!G.day && !G.dark) G.bulb.intensity = 1.15 + (Math.random() < .02 ? -.6 : 0) + Math.sin(t * 50) * .01;
     if (G.tvCtx && !G.tvOff && Math.floor(t * 12) !== G.tvT) { G.tvT = Math.floor(t * 12); drawTV(G.tvCtx, 512, 300, t); G.tvTex.needsUpdate = true; const c = CHANNELS[S().tv % CHANNELS.length].col[1]; G.tvLight.color.set(c); G.tvLight.intensity = .5 + Math.random() * .15; }
     if (G.lapCtx && (G.lapScene || Math.floor(t * 4) !== G.lapT)) { G.lapT = Math.floor(t * 4); drawLaptop(G.lapCtx, 512, 320, t); G.lapTex.needsUpdate = true; }
     // you: where you stand, the way you face, hunched and breathing
@@ -727,7 +746,7 @@ const L3 = (() => {
     // focus
     if (Math.floor(t * 8) !== G.ft) { G.ft = Math.floor(t * 8); const u = G.busy ? null : pick(); const pr = G.root.querySelector('.l3-prompt'); pr.textContent = u ? u.label : ''; pr.classList.toggle('on', !!u); }
     G.root.style.setProperty('--blur', v < 15 ? ((15 - v) / 15 * 1.6).toFixed(2) + 'px' : '0px'); G.root.classList.toggle('sick', v < 35);
-    G.renderer.render(G.scene, cam);
+    L3FX.draw(t, dt, shake);
     G.raf = requestAnimationFrame(frame);
   }
   function hud() {
@@ -738,19 +757,29 @@ const L3 = (() => {
   }
 
   /* ---------- things in the room ---------- */
-  const A = {
-    async fridge() {
-      const st = S();
+  const stock = () => { if (G && G.fridgeCans) G.fridgeCans.forEach((c, i) => { c.visible = i < S().cans; }); }; // what's on the shelf is what you've got
+  async function fridgeMenu(st) {
       const c = await choose(`The fridge. ${st.cans ? `${st.cans} can${st.cans > 1 ? 's' : ''} of the cheap lager on the shelf, and nothing else but a lemon gone grey.` : 'Empty, apart from a lemon gone grey. The light inside is the warmest thing in the room.'} Postcards on the door, and a leaflet.`, [...(st.cans ? [['drink', '🍺 Drink a can (the drink +30)']] : []), ['leaflet', '📄 Read the leaflet on the door'], ['cards', '🖼️ Look at the postcards'], ['list', '📝 Read the list stuck to the door'], ['no', 'Close it']]);
-      if (c === 'drink') { drinkCan(); await say([{ text: pickOne(['*Ssssk.* Warm before it\'s halfway down. Your hands stop. Your head stops. Everything stops, for a bit.', 'You drink it standing at the open fridge, in its light, like a man at a shrine.', 'It doesn\'t taste of anything any more. That isn\'t why you drink it.']) }]); }
+      if (c === 'drink') { await A.drinkUp(); await say([{ text: pickOne(['*Ssssk.* Warm before it\'s halfway down. Your hands stop. Your head stops. Everything stops, for a bit.', 'You drink it standing at the open fridge, in its light, like a man at a shrine.', 'It doesn\'t taste of anything any more. That isn\'t why you drink it.']) }]); }
       if (c === 'leaflet') await say([{ text: 'ST JUDE\'S RECOVERY CENTRE. Alcohol and gambling. "You don\'t have to do this alone." 0800 17 17 17.' }, { text: 'St Jude\'s. The clinic you woke up in, in the dream. Dr. Okafor was a voice on their helpline, once, at four in the morning. You hung up when she asked your name.' }, { text: 'They\'d want you sober. They\'d want the debt dealt with. Five hundred thousand pounds. You put the leaflet back under its magnet.' }]).then(async () => { if (await choose('0800 17 17 17. Your phone is on the bed, on four per cent.', [['ring', '📞 Ring the number'], ['no', 'Not tonight']]) === 'ring') await ring(); });
       if (c === 'list') return A.list();
       if (c === 'cards') { S().flags.cards = 1; mark('src_cards'); await say([{ text: 'A postcard of a paddle steamer, bought in a charity shop. A beer mat from a pub called the Rusty Spur, which closed in 2009. A calendar page with a lucky 17 on it.' }, { text: 'Sal sent you postcards, in the dream. Nobody has ever sent you a postcard.' }]); }
+  }
+  const A = {
+    async fridge() {
+      const st = S();
+      if (G && !G.cut) { G.busy++; L3FX.reach(); const to = lookAt(4.62, 1.96, 5.55, 2.05, 1.02); await glide(blocked(4.62, 1.96) ? { yaw: to.yaw } : to, 550); if (!G) return; stock(); G.fridgeD.to = 1; SFX.fridge(1); await wait(650); if (!G) return; G.busy = Math.max(0, G.busy - 1); }
+      try { await fridgeMenu(st); } finally { if (G && G.fridgeD.to) { G.fridgeD.to = 0; setTimeout(() => SFX.fridge(0), 420); } }
     },
-    async laptop() { openLaptop(); },
+    async drinkUp() { drinkCan(); stock(); await L3FX.drink(); },
+    async laptop() {
+      if (G && !G.sat && !G.cut) { G.sat = { x: G.x, z: G.z, yaw: G.yaw, pitch: G.pitch, eye: G.eye }; G.busy++; await glide({ ...lookAt(2.7, .98, 2.7, .25, .84, 1.2), eye: 1.2 }, 900); if (!G) return; G.busy = Math.max(0, G.busy - 1); L3FX.typing(true); }
+      openLaptop();
+    },
     // the bathroom door: it swings; the first time it opens the strip light ticks on, and there's someone in there
     async bathDoor() {
       const st = S(), d = G && G.door; if (!d) return;
+      L3FX.reach('push', 600);
       if (d.to) {
         if (G.x > BX0 - .45 && G.x < BX0 + 1.0 && G.z > DZ0 - .25 && G.z < DZ1 + .1) return toast('You\'re standing in the way of it.');
         d.to = 0; st.bathOpen = 0; App.save(); SFX.creak(); setTimeout(() => SFX.latch(), 650); return;
@@ -771,7 +800,7 @@ const L3 = (() => {
       const why = n < 2 ? '' : st.calm > 0 ? ' You took two not long ago. Any more and it\'s your liver, not your hands.' : !shaky ? ' Not yet. Save them for when the shakes come.' : '';
       const c = await choose(`The cabinet. A razor you don't use, a brown bottle of something prescribed to someone else, toothpaste rolled up to the end${n >= 2 ? `, and a box of paracetamol: ${n} left.` : '. The paracetamol box is empty.'}${why}`, [...(n >= 2 && shaky && !(st.calm > 0) ? [['take', '💊 Take two for the shakes']] : []), ['no', 'Close it']]);
       if (c === 'take') {
-        st.pills -= 2; st.calm = CALM; st.calmBy = 'pills'; App.count('l3_pills'); App.save(); hud(); SFX.pills();
+        st.pills -= 2; st.calm = CALM; st.calmBy = 'pills'; App.count('l3_pills'); App.save(); hud(); SFX.pills(); await L3FX.pills();
         await say([{ text: pickOne(['Two, dry, with your head under the tap. They won\'t stop it. They take the edge off, for a while: long enough to think.', 'You swallow two and hold on to the basin until your hands are your own again. Nearly.']) }, { text: '*For a while the shakes are quieter, and the drink lasts longer.*' }]);
       }
       if (G && G.cab) G.cab.to = 0; setTimeout(() => SFX.latch(), 450);
@@ -804,7 +833,7 @@ const L3 = (() => {
       S().drink = Math.max(1, S().drink - 2); hud();
       if (S().order === 'here') { S().order = 0; S().cans += 8; mark('delivered'); App.save(); hud(); return say([{ text: '*You open the door on the chain, just wide enough to pull the carrier bag in. Eight cans. The stairwell is empty. Nobody is ever there.*' }]); }
       if (vale() && !S().ended) return willpower();
-      await say([{ text: pickOne(['Your hand on the latch. The landing beyond it, the stairs, the street, the people. Your heart goes like a bird in a box. Not today.', 'You stand at the door for a long time. You don\'t open it.', 'The last time you went out was in June. You think it was June.']) }]);
+      L3FX.reach('push', 1600); await say([{ text: pickOne(['Your hand on the latch. The landing beyond it, the stairs, the street, the people. Your heart goes like a bird in a box. Not today.', 'You stand at the door for a long time. You don\'t open it.', 'The last time you went out was in June. You think it was June.']) }]);
     },
     async letters() {
       mark('src_letters');
@@ -836,14 +865,15 @@ const L3 = (() => {
       const c = await choose(n ? 'The kettle. The same teabag sits in the mug, squeezed grey.' : 'The kettle, furred white inside. One teabag left in the caddy. The milk is best not thought about.', [['tea', '☕ Make a cup of tea'], ['no', 'Not now']]);
       if (c !== 'tea') return;
       st.tea = n + 1; App.count('l3_tea'); App.save(); SFX.kettle(4);
-      if (G) { G.busy++; steam(RW - .45, 1.13, .9, 5, 4200); await wait(4200); G.busy = Math.max(0, G.busy - 1); }
+      if (G) { G.busy++; steam(RW - .45, 1.13, .9, 5, 4200); await wait(4200); if (!G) return; G.busy = Math.max(0, G.busy - 1); await L3FX.tea(); }
       st.calm = Math.max(st.calm || 0, Math.round(CALM * .4)); st.calmBy = 'tea'; App.save(); hud();
       await say([{ text: n ? "The bag gives up what it has, which isn't much. Hot water with a memory of tea. You drink it anyway, standing up, looking at the wall." : "Black, no sugar, because there isn't any. You hold the mug in both hands until they stop. It's the first thing you've made for yourself in weeks that wasn't a bet." }]);
     },
     async chair() {
       const c = await choose('The armchair. It has your shape worn into it.', [['sit', 'Sit and watch the television'], ['no', 'Not now']]);
       if (c !== 'sit') return; S().drink = Math.max(1, S().drink - 4); hud();
-      await say([{ text: pickOne(['You sit. On the television, someone wins a car. The audience goes wild. You don\'t move for an hour.', 'You sit in the dent you\'ve made in it. The remote is where it always is. The channels are all the same people.', 'The springs complain. You look at the door for a long time, and then at the fridge, and then at the door.']) }]);
+      const from = G && !G.cut ? { x: G.x, z: G.z, yaw: G.yaw, pitch: G.pitch, eye: 1.6 } : null; if (from) { G.sat = from; G.busy++; await glide({ ...lookAt(1.3, 2.86, 1.1, RD, .92, 1.08), eye: 1.08 }, 1100); if (!G) return; G.busy = Math.max(0, G.busy - 1); }
+      await say([{ text: pickOne(['You sit. On the television, someone wins a car. The audience goes wild. You don\'t move for an hour.', 'You sit in the dent you\'ve made in it. The remote is where it always is. The channels are all the same people.', 'The springs complain. You look at the door for a long time, and then at the fridge, and then at the door.']) }]); if (from) await standUp(1000);
     },
     async calendar() { mark('src_calendar'); await say([{ text: 'October. Nothing in any of the squares except the 17th, circled so hard the pen went through. You can\'t remember why. You never could.' }]); },
     async bed() {
@@ -854,7 +884,9 @@ const L3 = (() => {
       await say([{ text: 'The ceiling has a stain shaped like a river. You lie and look at it until it stops looking like anything, and you dream, for a minute, of a bright little town where everyone you never had is only missing.' }]);
       if (G && from) { G.busy++; await glide(from, 1600); G.busy = Math.max(0, G.busy - 1); }
     },
-    async window() { mark('src_window'); await say([{ text: '*You lift one slat of the blind.* Across the road, the bookmaker\'s sign: MERIDIAN BETS. Rain on the glass. A bus going somewhere. You let the slat fall.' }]); },
+    async window() { mark('src_window'); const from = G && !G.cut ? { x: G.x, z: G.z, yaw: G.yaw, pitch: G.pitch } : null, lift = v => { if (G) for (const i of [8, 9, 10]) G.slats[i].rotation.z = v ? .1 : 1.1; };
+      if (from) { G.busy++; await glide(lookAt(.62, 3.3, 0, 3.3, 1.56), 800); if (!G) return; L3FX.reach('push', 1400); await wait(350); lift(1); if (!G) return; G.busy = Math.max(0, G.busy - 1); }
+      await say([{ text: '*You lift one slat of the blind.* Across the road, the bookmaker\'s sign: MERIDIAN BETS. Rain on the glass. A bus going somewhere. You let the slat fall.' }]); if (from && G) { lift(0); SFX.latch(); G.busy++; await glide(from, 700); if (G) G.busy = Math.max(0, G.busy - 1); } },
     async books() { mark('src_books'); await say([{ text: 'Paperbacks. "Beat the Dealer". A darts annual from 1984 with a man called Mick on the cover. A thriller, dog-eared: "The Seventeenth Card". A book about grief you bought for someone you never knew.' }, { text: 'All the stories you borrowed.' }]); },
     async radio() {
       mark('src_radio');
@@ -864,7 +896,7 @@ const L3 = (() => {
     async tv() {
       mark('src_tv');
       const st = S(); st.tv = (st.tv + 1) % CHANNELS.length; st.flags['tv' + st.tv] = 1; App.save();
-      const ch = CHANNELS[st.tv]; await say([{ text: `*Click.* ${ch.name}.` }, { text: ch.line }]);
+      L3FX.remote(); const ch = CHANNELS[st.tv]; await say([{ text: `*Click.* ${ch.name}.` }, { text: ch.line }]);
       if (CHANNELS.every((_, i) => st.flags['tv' + i]) && !st.flags.allTv) { st.flags.allTv = 1; mark('tvall'); await say([{ text: 'Every face from the dream is on this television. You took them, one by one, and gave them to yourself as friends.' }]); }
     },
     async darts() {
@@ -874,6 +906,10 @@ const L3 = (() => {
     },
   };
   const pickOne = a => a[Math.floor(Math.random() * a.length)];
+  // a hand out, and a lean in, for the things you look at up close: [x, y, z, how near]
+  for (const [k, at] of Object.entries({ photo: [3.15, .86, .17, .5], calendar: [3.6, 1.5, 0, .45], books: [1.5, 1.15, .2, .4], radio: [1.5, 1.49, .2, .42], microwave: [RW - .56, 1.75, 2.05, .4], letters: [5.0, .1, RD - .4, .35], kettle: [RW - .45, 1.05, .9, .3], darts: [4.4, 1.73, .05, .35] })) {
+    const f = A[k]; A[k] = async (...a) => { L3FX.reach(k === 'photo' ? 'push' : 'reach', 700); L3FX.peer(at, at[3]); if (k === 'letters') setTimeout(() => G && !G.cut && L3FX.page(), 420); try { return await f(...a); } finally { L3FX.peer(null); if (k === 'letters') L3FX.put(); } };
+  }
 
   /* ---------- the list on the fridge: Level 3's goals ---------- */
   // ticked by what you do (counters on the save, so they stay ticked if you wake up in the bedsit again)
@@ -927,17 +963,24 @@ const L3 = (() => {
   // lap: opened from the laptop, so leaving it comes back to the laptop's games
   function toGame(go, lap) {
     const st = S(); st.atTable = true; st.fromLaptop = !!lap; st.dreamBank = App.state.bank; st.dreamVenue = App.state.venue; st.before = st.cash;
-    App.state.bank = st.cash; App.state.venue = 'palace'; if (G) st.pos = { x: G.x, z: G.z, yaw: G.yaw }; App.save(); go(); lapStart(); lapHud();
+    App.state.bank = st.cash; App.state.venue = 'palace'; savePos(); App.save(); go(); lapStart(); lapHud();
   }
   function back() {
     const st = S(); lapStop(); if (!st.atTable) return;
     st.cash = Math.round(App.state.bank * 100) / 100; notePeak(st.cash); App.state.bank = st.dreamBank; App.state.venue = st.dreamVenue || App.state.venue; st.atTable = false;
     const diff = st.cash - (st.before || st.cash); if (diff < 0) st.lost += -diff; App.save();
   }
+  // back from a game: you never got up from the desk
+  function sitNow() { if (G.sat) return; G.sat = { x: G.x, z: G.z, yaw: G.yaw, pitch: 0, eye: 1.6 }; Object.assign(G, lookAt(2.7, .98, 2.7, .25, .84, 1.2), { eye: 1.2 }); L3FX.typing(true); }
+  // up from the chair (or the armchair), back to where you were standing
+  async function standUp(ms = 700) {
+    if (!G || !G.sat || G.up || document.querySelector('.l3-laptop')) return; const g = G, to = G.sat; G.up = 1; L3FX.typing(false); if (G.cut) { G.sat = null; G.up = 0; return; }
+    G.busy++; await glide({ ...to, eye: 1.6 }, ms); if (G !== g) return; G.sat = null; G.up = 0; G.busy = Math.max(0, G.busy - 1);
+  }
   function openLaptop() {
     if (document.querySelector('.l3-laptop')) return; // already open
     const st = S(); if (G) G.busy++;
-    const o = h('div.l3-laptop'), close = () => { o.remove(); if (G) G.busy = Math.max(0, G.busy - 1); };
+    const o = h('div.l3-laptop'), close = () => { o.remove(); if (G) G.busy = Math.max(0, G.busy - 1); setTimeout(standUp, 60); };
     const games = ['bj', 'uth', 'tcp', 'ms', 'lir', 'c4', 'bac', 'craps', 'roulette', 'war'].filter(g => GAMES[g]);
     const slots = ['spur', 'riverboat', 'palace', 'salon'].filter(v => SLOT_MACHINES[v]);
     const card = (icon, name, sub, fn) => h('button.l3-game', { onclick: () => { close(); fn(); } }, h('span', icon), h('b', name), h('small', sub));
@@ -1020,7 +1063,7 @@ const L3 = (() => {
     const sun = new THREE.DirectionalLight(0xfff1d8, 1.05); sun.position.set(-3, 2.8, 3.3); sun.target.position.set(3.5, .3, 2.0); sc.add(sun); sc.add(sun.target);
     const win = new THREE.PointLight(0xeaf2ff, 1.3, 9, 1.6); win.position.set(.45, 1.6, 3.3); sc.add(win);
     if (!low) { sun.castShadow = true; sun.shadow.mapSize.set(1024, 1024); sun.shadow.bias = -.003; const c = sun.shadow.camera; c.left = c.bottom = -6; c.right = c.top = 6; c.near = .1; c.far = 16; G.renderer.shadowMap.needsUpdate = true; }
-    if (typeof Ambient !== 'undefined' && Ambient.refresh) Ambient.refresh();
+    L3FX.day(); if (typeof Ambient !== 'undefined' && Ambient.refresh) Ambient.refresh();
   }
   // the landing beyond the front door: boards, a banister where the stairs go down, the stairwell window full of light
   function landing() {
@@ -1058,7 +1101,7 @@ const L3 = (() => {
     if (c !== 'open') return;
     markVale('doorOpened'); App.count('l3_vale_door'); savePos(); App.save();
     if (!G) return valeOwner() ? intoVale() : valeCard();
-    G.cut = 1; G.root.classList.add('cut'); G.stare = 0; G.leanT = 0; G.lean = 0;
+    G.cut = 1; G.sat = null; L3FX.typing(false); G.root.classList.add('cut'); G.stare = 0; G.leanT = 0; G.lean = 0;
     const bars = h('div.l3-bars'); G.root.append(bars); requestAnimationFrame(() => bars.classList.add('on'));
     landing(); // the same landing as the good ending, but the window's light is the wrong colour: the green of deep water
     G.scene.traverse(o => { if (o.isMesh && o.material && o.material.isMeshBasicMaterial && o.material.color.getHex() === 0xd2dce6) o.material.color.set(0x5fd6c4); if (o.isPointLight && o.position.z > RD) o.color.set(0x5fd6c4); });
@@ -1090,10 +1133,20 @@ const L3 = (() => {
     const st = App.state.l3; st.flags.intro = 1; st.flags.valeIn = 1; st.pos = { x: BX1 - .7, z: MZ, yaw: Math.PI / 2 }; App.save();
     Router.go('bedsit'); return true;
   }
+  // the two bad ones: you go down, or the lights do
+  async function badScene(kind) {
+    if (!G) return; document.querySelectorAll('.l3-laptop').forEach(n => n.remove()); L3FX.typing(false); G.sat = null; G.stare = 0; G.leanT = 0; G.over = 1;
+    if (kind === 'collapse') return L3FX.fall(glide);
+    // broke: at the desk, and the room goes out one light at a time, until there's only the screen
+    const g = G; G.busy++; await glide({ ...lookAt(2.7, 1.3, 2.7, .25, .86, 1.2), eye: 1.2 }, 1500); if (G !== g) return;
+    const off = async (ms, fn) => { await wait(ms); if (G === g) { SFX.latch(); fn(); } };
+    await off(700, () => { G.tvOff = 1; G.tvCtx.fillStyle = '#050506'; G.tvCtx.fillRect(0, 0, 512, 300); G.tvTex.needsUpdate = true; G.tvLight.intensity = 0; });
+    await off(800, () => { if (G.bathL) G.bathL.intensity = 0; if (G.stripM) G.stripM.emissiveIntensity = 0; }); await off(800, () => { G.dark = 1; G.bulb.intensity = .03; G.bulbMesh.material.color.set(0x3a2a1a); }); await wait(900); if (G === g) G.busy = Math.max(0, G.busy - 1);
+  }
   async function goodEnding(st, lines) {
     if (!G) return say(lines); // no room on the screen (no 3D): the plain telling
     const name = (App.state.name || 'you').split(' ')[0];
-    G.cut = 1; G.root.classList.add('cut'); G.stare = 0; G.leanT = 0; G.lean = 0; document.querySelectorAll('.l3-laptop').forEach(n => n.remove());
+    G.cut = 1; G.sat = null; L3FX.typing(false); G.root.classList.add('cut'); G.stare = 0; G.leanT = 0; G.lean = 0; document.querySelectorAll('.l3-laptop').forEach(n => n.remove());
     const bars = h('div.l3-bars'); G.root.append(bars); requestAnimationFrame(() => bars.classList.add('on'));
     // 1. at the laptop: the balance, then every debt paid down to nothing
     await glide({ ...lookAt(2.7, 1.02, 2.7, .3, .92, 1.25), eye: 1.25 }, 1400);
@@ -1151,7 +1204,7 @@ const L3 = (() => {
         { text: 'You sit in the dark with the laptop open until the screen goes to sleep, and the only light in the room is the fridge, and then the fridge is empty too.' },
         { text: 'The letters keep coming. Nobody opens them. In the mirror the thing with your face waits, patient as a debt.' }] },
     }[kind];
-    if (kind === 'rehab') await goodEnding(st, E.lines); else await say(E.lines);
+    if (kind === 'rehab') await goodEnding(st, E.lines); else { await badScene(kind); await say(E.lines); }
     const o = h('div.l3-end' + (kind === 'rehab' ? '.good' : ''),
       h('div.l3-end-box', h('small', E.kind), h('h2', E.title),
         h('p', kind === 'rehab' ? 'You cleared the debt, made the call, and walked out of the door.' : kind === 'collapse' ? 'The drink ran out before the money did.' : 'The money ran out before the drink did.'),
@@ -1194,7 +1247,7 @@ const L3 = (() => {
       { text: 'There was no Meridian. No town. No case. You haven\'t been outside since the summer. You haven\'t had a job in three years, or a friend in longer. You owe five hundred thousand pounds, and you have eight hundred and fifty.' },
       ...(dry() ? [{ text: 'In the dreams you never touched a drop. Not in the town, not in the city: you walked past every bar and every bottle and you never knew why.' }, { text: 'Now you do. That was the part of you that still knows, telling you the one thing you won\'t tell yourself awake: deal with it.' }] : []),
       { text: 'Your hands are shaking. There are three cans in the fridge.' }]), 600); }
-    else setTimeout(() => { if (S().drink <= 0) return collapse(); checkEnd(); if (fromLap && G && !S().ended && !document.querySelector('.l3-say, .l3-laptop, .l3-end')) openLaptop(); }, 400); // back to the laptop's games, not the room
+    else setTimeout(() => { if (S().drink <= 0) return collapse(); checkEnd(); if (fromLap && G && !S().ended && !document.querySelector('.l3-say, .l3-laptop, .l3-end')) { sitNow(); openLaptop(); } }, 400); // back to the laptop's games, not the room
   }
   async function menu() {
     const c = await choose('☰', [['list', `📝 The list on the fridge (${goalsDone()} of ${GOALS.length})`], ['save', '💾 Save'], ['gfx', `Graphics: ${App.state.settings.gfx === 'low' ? 'low (faster)' : 'high'}`], ['sound', `Sound: ${App.state.settings.sound !== false ? 'on' : 'off'}`], ['restart', '↺ Wake up in the bedsit again (start Level 3 over)'], ['title', 'Back to the title'], ['no', 'Close']]);
@@ -1205,10 +1258,11 @@ const L3 = (() => {
     if (c === 'sound') { App.state.settings.sound = App.state.settings.sound === false; App.save(); }
     if (c === 'title') { savePos(); App.save(); unmount(); Router.go('title'); }
   }
-  function savePos() { if (G) S().pos = { x: G.x, z: G.z, yaw: G.yaw }; }
+  function savePos() { if (G) S().pos = here(); }
+  const here = () => { const p = G.sat || G; return { x: p.x, z: p.z, yaw: p.yaw }; }; // sitting down, it's where you got up from that's kept
   function unmount() {
     if (!G) return; savePos(); cancelAnimationFrame(G.raf); removeEventListener('keydown', G.kd); document.removeEventListener('click', G.ck, true); removeEventListener('keyup', G.ku); removeEventListener('blur', G.bl); removeEventListener('resize', resize);
-    try { G.renderer.dispose(); G.renderer.forceContextLoss && G.renderer.forceContextLoss(); } catch (_) { }
+    L3FX.detach(); try { G.renderer.dispose(); G.renderer.forceContextLoss && G.renderer.forceContextLoss(); } catch (_) { }
     G = null; document.body.classList.remove('bedsit'); document.querySelectorAll('.l3-say,.l3-laptop,.l3-toast,.l3-fade,.l3-days,.l3-bars').forEach(n => n.remove());
   }
   // the way in: the roof of the Meridian, a reflection in the black glass of the door
