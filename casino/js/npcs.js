@@ -39,7 +39,7 @@ const NPCS = {
     role: 'loan shark who runs the Pawn & Loan in Old Town; Sal owed him',
     persona: 'Smooth, menacing, theatrical Italian-American businessman. Calls the player "kid". Never raises his voice; talks about interest like poetry. Respects people who pay. Secretly tipped Kessler off that Sal was copying his books, which is why Sal had to disappear; deeply ashamed of it. Has a feud with Tex Calhoun, who owes him money.',
     lines: [
-      ['Three percent a day, kid. Compounding. Isn\'t math beautiful?', 'You walk past my shop, you think about Sal\'s marker. That\'s just good business.'],
+      ['Four percent a day on new money, kid. Compounding. Isn\'t math beautiful?', 'You walk past my shop, you think about Sal\'s marker. That\'s just good business.'],
       ['You paid. I respect that. Need another loan? My door\'s open. The interest is too.', 'Tex Calhoun owes me. You see him at a table, you take him for a ride, yeah?'],
       ['The Palace crowd. Fancy. Don\'t forget who floated you when you were nobody.'],
       ['Kessler, huh? Rich men like him don\'t lose. Ask Sal. Oh wait. Business, kid. Nothing personal.'],
@@ -576,6 +576,7 @@ const Chat = {
   async reply(who, onText, signal) {
     const sp = this.spec(who);
     const hist = this.history(sp.id).slice(-12);
+    if (hist.length && hist[0].role !== 'user') hist.unshift({ role: 'user', content: '(The player walks up to you.)' }); // a conversation sent to Claude starts with the player's side
     const mode = await this.backend();
     if (mode === 'proxy') return this.proxy({ kind: 'chat', system: this.rules(sp), messages: hist.map(m => ({ role: m.role, content: m.content })) }, onText, signal);
     if (mode === 'sample') {
@@ -765,11 +766,11 @@ const Chat = {
     const choice = await UI.modal({ title: opts.intro ? '💬 Talk to the town' : '💬 AI chat', body, buttons });
     if (choice === 'clear') { this.setKey(''); UI.toast('API key removed', 'good'); }
     if (choice === 'save' || choice === 'test') {
-      const v = key.value.trim();
-      if (v && !/^sk-ant-/.test(v)) UI.toast('That doesn\'t look like an Anthropic key (they start with sk-ant-)', 'warn');
+      const v = key.value.trim(), had = this.apiKey();
+      if (v && !/^sk-ant-/.test(v)) return UI.toast('That doesn\'t look like an Anthropic key (they start with sk-ant-), so it wasn\'t saved', 'warn');
       this.setKey(v);
       if (v && (choice === 'test' || opts.intro)) this.test();
-      else if (choice === 'save') UI.toast(v ? 'API key saved' : 'API key cleared', 'good');
+      else if (choice === 'save' && (v || had)) UI.toast(v ? 'API key saved' : 'API key removed', 'good');
     }
   },
   // one hello from Dolores, so a new key is checked straight away

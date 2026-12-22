@@ -1150,9 +1150,7 @@ and the pizza box on the floor; papered walls with a picture rail and coving. Th
 drawn once and redrawn only while the bathroom door swings; the bathroom's walls keep its light out.
 
 Achievements: It's You, Last Orders and Day One. The title screen has a **Level 3** button on any
-save that has reached it, and so do the ☰ menus of Level 1 and Level 2. **For testing, for now,**
-every save gets the button (🧪 Level 3 on the title screen, 🧪 Try Level 3 in both ☰ menus), so
-you can go straight to the bedsit without playing through Level 2 first.
+save that has reached it, and so do the ☰ menus of Level 1 and Level 2.
 
 **Controls:**
 - **Look** by dragging anywhere (or with ← → on a keyboard).

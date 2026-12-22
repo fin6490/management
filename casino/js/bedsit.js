@@ -599,9 +599,10 @@ const L3 = (() => {
   function tapUse(u) { if (u && !G.busy) G.guard = performance.now() + 500; useFocus(u); } // the browser's own click after a tap: not on what just opened
   function bindInput(root) {
     const cv = G.renderer.domElement; cv.style.touchAction = 'none';
-    G.kd = e => { const k = e.key.toLowerCase(); if (document.querySelector('.l3-say,.l3-laptop')) return; if (['e', ' ', 'enter'].includes(k)) { e.preventDefault(); useFocus(pick()); return; } G.keys.add(k); };
+    G.kd = e => { const k = e.key.toLowerCase(); if (e.ctrlKey || e.metaKey || e.altKey || document.querySelector('.l3-say,.l3-laptop')) return; if (['e', ' ', 'enter'].includes(k)) { e.preventDefault(); useFocus(pick()); return; } G.keys.add(k); };
     G.ku = e => G.keys.delete(e.key.toLowerCase());
-    addEventListener('keydown', G.kd); addEventListener('keyup', G.ku);
+    G.bl = () => { if (G) G.keys.clear(); };
+    addEventListener('keydown', G.kd); addEventListener('keyup', G.ku); addEventListener('blur', G.bl);
     const pts = new Map();
     cv.addEventListener('pointerdown', e => {
       e.preventDefault(); if (G.cut) return; try { cv.setPointerCapture(e.pointerId); } catch (_) { }
@@ -785,7 +786,7 @@ const L3 = (() => {
     },
     async photo() {
       mark('src_photo');
-      await say([{ text: 'A family on a beach, laughing: a woman with her hair blowing across her face, a girl of about nine, a little boy on his dad\'s shoulders.' }, { text: 'Nora. Ellie. Sam.' }, { text: 'There\'s a sticker in the corner: SAMPLE, FRAME £4.99. It\'s the photo the frame came with. You bought it on the market and never took the picture out. You gave them names. You gave them a whole life.' }, { text: 'Nobody died. Nobody was ever here.' }]);
+      await say([{ text: 'A family on a beach, laughing: a woman with her hair blowing across her face, a girl of about nine, a little boy on your shoulders.' }, { text: 'Nora. Ellie. Sam.' }, { text: 'There\'s a sticker in the corner: SAMPLE, FRAME £4.99. It\'s the photo the frame came with. You bought it on the market and never took the picture out. You gave them names. You gave them a whole life.' }, { text: 'Nobody died. Nobody was ever here.' }]);
     },
     async list() { openList(); },
     // the microwave has blinked 12:00 since the power went off in the spring; set it and it keeps real time
@@ -1091,7 +1092,7 @@ const L3 = (() => {
     const root = h('div.l3', h('div.l3-host'),
       h('div.l3-hud', h('div.l3-drink', h('span', '🍺'), h('div.l3-bar', h('i')), h('em')), h('div.l3-right', h('b.l3-cash'), h('div.l3-goal', h('i')), h('small', `owed ${money(GOAL)}`)), h('small.l3-cans')),
       h('div.l3-prompt'), h('div.l3-cross'), h('button.l3-use', { 'aria-label': 'Use' }, '✋'), h('div.l3-stick', h('i')),
-      h('button.l3-menu', { onclick: menu, 'aria-label': 'Menu' }, '☰'), h('div.l3-hint', 'Drag to look. WASD, the arrows or the left of the screen to walk. E, Space, ✋ or a tap to use things.'),
+      h('button.l3-menu', { onclick: menu, 'aria-label': 'Menu' }, '☰'), h('div.l3-hint', matchMedia('(pointer: coarse)').matches ? 'Drag to look. Drag on the left of the screen to walk. Tap things, or ✋, to use them.' : 'Drag to look. WASD or the arrows to walk. E, Space or a click to use things.'),
       h('div.l3-vign'));
     main.append(root);
     if (typeof THREE === 'undefined') { root.append(h('p.l3-say', '3D is not available in this browser.')); return; }
@@ -1118,7 +1119,7 @@ const L3 = (() => {
   }
   function savePos() { if (G) S().pos = { x: G.x, z: G.z, yaw: G.yaw }; }
   function unmount() {
-    if (!G) return; savePos(); cancelAnimationFrame(G.raf); removeEventListener('keydown', G.kd); document.removeEventListener('click', G.ck, true); removeEventListener('keyup', G.ku); removeEventListener('resize', resize);
+    if (!G) return; savePos(); cancelAnimationFrame(G.raf); removeEventListener('keydown', G.kd); document.removeEventListener('click', G.ck, true); removeEventListener('keyup', G.ku); removeEventListener('blur', G.bl); removeEventListener('resize', resize);
     try { G.renderer.dispose(); G.renderer.forceContextLoss && G.renderer.forceContextLoss(); } catch (_) { }
     G = null; document.body.classList.remove('bedsit'); document.querySelectorAll('.l3-say,.l3-laptop,.l3-toast,.l3-fade,.l3-days,.l3-bars').forEach(n => n.remove());
   }

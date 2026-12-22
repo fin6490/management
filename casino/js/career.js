@@ -86,7 +86,7 @@ const ITEMS = {
   salDarts: { cat: 'Gear', name: "Sal's Tungsten Darts", icon: '🎯', price: 3000, requiresQuest: 'darts3', questHint: 'Ask Mick Doyle at the Spur about these', desc: '23-gram tungsten, worn smooth where Sal\'s fingers held them. Much steadier at the board, and Mick will want to see them.' },
   stratcard: { cat: 'Gear', name: 'Basic Strategy Card', icon: '🃏', price: 200, perks: ['bjhint'], desc: 'Highlights the mathematically best blackjack play.' },
   oddsbook: { cat: 'Gear', name: 'Pit Boss Odds Book', icon: '📕', price: 600, perks: ['odds'], desc: 'Shows the exact return-to-player of every bet and side bet.' },
-  pokerguide: { cat: 'Gear', name: "Doc's Poker Notebook", icon: '📓', price: 1500, perks: ['pokerhint'], desc: 'Strategy hints for Hold\'em, Mississippi Stud, Three Card Poker and Let It Ride.', requiresFlag: 'metDoc' },
+  pokerguide: { cat: 'Gear', name: "Doc's Poker Notebook", icon: '📓', price: 1500, perks: ['pokerhint'], desc: 'Strategy hints for Hold\'em, Mississippi Stud, Three Card Poker, Let It Ride and Crazy 4 Poker.', requiresFlag: 'metDoc' },
   counting: { cat: 'Gear', name: "Doc's Card Counting Course", icon: '🧮', price: 5000, perks: ['count'], desc: 'Shows the Hi-Lo running and true count at blackjack.', requiresFlag: 'metDoc' },
   tracker: { cat: 'Gear', name: 'Jackpot Tracker App', icon: '📱', price: 2500, perks: ['tracker'], desc: 'Live return-to-player for every progressive meter. Bet when it goes green.' },
   silver: { cat: 'Gear', name: 'Silver Players Card', icon: '🥈', price: 800, comp: 0.0025, desc: '0.25% cash-back on everything you wager, paid nightly.' },
@@ -715,7 +715,7 @@ const Career = {
     if (target.strikes >= 3) {
       await UI.dialog([
         { who: 'nico', text: 'Vinnie says this is the third time. Vinnie says there won\'t be a fourth.' },
-        { who: 'narrator', text: '💀 **Game over.** You wake up on a bus out of town with a black eye and Sal\'s silver dollar. Load a save or start a new career.' },
+        { who: 'narrator', text: '💀 **Game over.** You wake up on a bus out of town with a black eye and Sal\'s silver dollar. Pick this save again to come back one last time, or start a new career.' },
       ]);
       st.flags.gameOver = true; App.save(); Router.go('title'); return;
     }
@@ -736,6 +736,27 @@ const Career = {
       { who: 'narrator', text: `Nico "collects" **${fmt(take)}** from your wallet${lost ? ' and takes your **' + ITEMS[lost].name + '**' : ''}. ${fee}${target.due ? ', and the new due date is day ' + target.due : ''}.` },
     ]);
     App.save();
+  },
+
+  // carrying on after the bus out of town: one more week, at a price. The next strike puts you back on the bus
+  async comeBack() {
+    const st = App.state; if (!st.flags.gameOver) return;
+    delete st.flags.gameOver; App.count('cameBack');
+    const cut = st.bank > 200 ? round2(Math.min(st.bank / 2, st.bank - 200)) : 0, lift = Math.max(0, round2(200 - st.bank));
+    st.bank = round2(st.bank - cut + lift);
+    for (const l of st.loans) {
+      if (l.strikes > 2) l.strikes = 2;
+      if (l.id === 'vinnie') l.balance = Math.min(l.balance, this.creditLimit()); // or he'd be back tomorrow morning
+      if (l.due) l.due = st.day + 7;
+      if (l.weekly) { l.balance = round2(l.balance + l.weekly * 3); l.paidWeek = 0; }
+    }
+    App.save(); Router.hud();
+    const sal = st.loans.find(l => l.weekly);
+    await UI.dialog([
+      { who: 'narrator', text: 'The bus gets as far as the county line. The driver says somebody paid for a return.' },
+      { who: 'dolores', text: 'Don\'t thank me, sugar. I told Vinnie nobody ever collected a dime from a person in another state.' },
+      { who: 'vinnie', text: `${cut ? `I took **${fmt(cut)}** for my trouble.` : 'You had nothing worth taking, so I left you two hundred to stand up with.'}${sal ? ` Three weeks\' payments go on the marker, and I want **${fmt(this.owedNow(sal))} by day ${sal.due}**.` : ''} One more slip, kid, and it\'s a one-way ticket.` },
+    ]);
   },
 
   // if you're broke, Dolores always has a shift

@@ -741,7 +741,7 @@ const Slots = (() => {
     UI.modal({ title: `🎰 ${m.name} · paytable at ${money(B)}`, wide: true, body: h('div.sl-pay', ...parts) });
   }
   document.addEventListener('keydown', e => {
-    if (Router.screen !== 'slots' || !el || document.querySelector('.modal-bg') || e.target.tagName === 'INPUT') return;
+    if (Router.screen !== 'slots' || !el || document.querySelector('.modal-bg') || e.target.tagName === 'INPUT' || e.ctrlKey || e.metaKey || e.altKey || e.repeat) return;
     if (e.key === ' ' || e.key === 'Enter') {
       e.preventDefault();
       if (el._hsGo) { el._hsGo(); return; } // Hold & Spin: Space spins the next respin

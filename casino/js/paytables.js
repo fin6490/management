@@ -188,7 +188,7 @@
         { key: 'flush', name: 'Flush', pays: 5 },
         { key: 'straight', name: 'Straight', pays: 3 },
         { key: 'twopair', name: 'Two Pair', pays: 2 },
-        { key: 'qup', name: 'Pair of Queens or better', pays: 1 },
+        { key: 'qup', name: 'Pair of Queens+', pays: 1 },
       ],
     },
     lir: {

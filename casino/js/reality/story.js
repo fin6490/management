@@ -39,7 +39,7 @@ const L2 = (() => {
   };
   const ECHOES = [
     ['The $500,000 marker', 'The life insurance cheque you have never cashed. Half a million dollars, for them. In the dream it was a debt you could never pay off.'],
-    ['Uncle Sal, who faked his death', 'You. The man who vanished into a dream so he wouldn\'t have to be alive in this world without them.'],
+    ['Uncle Sal, who faked his death', 'You: the one who vanished into a dream, so as not to be alive in this world without them.'],
     ['Seventeen', 'The 17th of October. Ellie\'s lucky number. Room 1717.'],
     ['Lucky Lou\'s riverboat', 'The river behind the house. Ellie wanted a boat. You said next summer.'],
     ['Mel\'s cherry pie', 'Nora\'s pancakes. Double the vanilla. Don\'t tell the kids.'],

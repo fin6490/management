@@ -98,18 +98,27 @@ const App = {
   save() {
     if (!this.state || !this.slot) return;
     this.state.saved = Date.now();
-    try { localStorage.setItem(this.slotKey(this.slot), JSON.stringify(this.state)); }
+    try { localStorage.setItem(this.slotKey(this.slot), JSON.stringify(this.snapshot())); }
     catch (e) { UI.toast('Could not save (browser storage blocked). Use Export to keep your game.', 'warn'); }
+  },
+  // the game as it should be saved: chips put down for a round that hasn't started are still your money,
+  // so closing the app (which a phone may do without warning) can't lose them
+  snapshot() {
+    const t = Router.table, down = t && !t.inPlay() ? t.totalOn() : 0;
+    return down > 0 ? { ...this.state, bank: round2(this.state.bank + down) } : this.state;
   },
   // a copy of the game as it is now in another slot (you keep playing in this one); the copy remembers where it came from
   saveCopy(i) {
     if (!this.state || i === this.slot) return false;
     if (typeof World !== 'undefined' && World.savePos) World.savePos();
     this.save();
-    const copy = JSON.parse(JSON.stringify(this.state)); copy.saved = Date.now(); copy.copyOf = this.slot;
+    const copy = JSON.parse(JSON.stringify(this.snapshot())); copy.saved = Date.now(); copy.copyOf = this.slot;
     try { localStorage.setItem(this.slotKey(i), JSON.stringify(copy)); return true; } catch (e) { UI.toast('Could not save (browser storage blocked).', 'warn'); return false; }
   },
-  deleteSlot(i) { try { localStorage.removeItem(this.slotKey(i)); } catch (e) { } },
+  deleteSlot(i) {
+    if (i === this.slot) this.state = this.slot = null; // the game you just quit: or closing the page would save it back
+    try { localStorage.removeItem(this.slotKey(i)); } catch (e) { }
+  },
   exportSave() {
     // conversations can quote your personal details, so they stay in this browser and out of exports
     const out = { ...this.state, chats: {} };
