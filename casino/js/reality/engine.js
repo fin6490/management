@@ -306,15 +306,16 @@ const R3 = (() => {
   function mount(h_) {
     host = h_; cv = document.createElement('canvas'); cv.className = 'r3-cv'; ctx = cv.getContext('2d');
     dark = document.createElement('canvas'); dctx = dark.getContext('2d');
-    el = { prompt: h('div.r3-prompt'), useBtn: h('button.r3-use', { 'aria-label': 'Use', onclick: () => activate() }, '✋'), runBtn: h('button.r3-run', { 'aria-label': 'Run', 'aria-pressed': 'false', onclick: e => { runLock = !runLock; e.currentTarget.classList.toggle('on', runLock); e.currentTarget.setAttribute('aria-pressed', runLock); if (runLock && FX && FX.noRun && typeof L2 !== 'undefined') L2.toast('⚡ Too exhausted to run. Eat something, or find a coffee.'); } }, '🏃'), joy: h('div.r3-joy', h('i')), hint: h('div.r3-hint', lowPower ? 'Tap where you want to go, or tap something to use it. Drag to steer; tap 🏃 to run.' : 'Click where you want to go, or click something to use it. WASD or arrows to walk, Shift to run, E to use.') };
+    el = { prompt: h('div.r3-prompt'), useBtn: h('button.r3-use', { 'aria-label': 'Use', onclick: () => activate() }, '✋'), runBtn: h('button.r3-run', { 'aria-label': 'Run', 'aria-pressed': 'false', onclick: e => { runLock = !runLock; e.currentTarget.classList.toggle('on', runLock); e.currentTarget.setAttribute('aria-pressed', runLock); if (runLock && FX && FX.noRun && typeof L2 !== 'undefined') L2.toast('⚡ Too exhausted to run. Eat something, or find a coffee.'); } }, '🏃'), joy: h('div.r3-joy', h('i')), hint: h('div.r3-hint', lowPower || matchMedia('(pointer: coarse)').matches ? 'Tap where you want to go, or tap something to use it. Drag to steer; tap 🏃 to run.' : 'Click where you want to go, or click something to use it. WASD or arrows to walk, Shift to run, E to use.') };
     host.append(cv, el.prompt, el.useBtn, el.runBtn, el.joy, el.hint);
     setTimeout(() => el && el.hint.classList.add('fade'), 7000);
     const resize = () => { dpr = Math.min(devicePixelRatio || 1, lowPower ? 2 : 2); W = host.clientWidth; H = host.clientHeight; cv.width = W * dpr; cv.height = H * dpr; cv.style.width = W + 'px'; cv.style.height = H + 'px'; dark.width = W; dark.height = H; zoom = Math.max(.9, Math.min(1.45, Math.min(W, H) / 360)); };
     el.resize = resize; window.addEventListener('resize', resize); resize();
     const KEYS = ['w', 'a', 's', 'd', 'shift', 'arrowup', 'arrowdown', 'arrowleft', 'arrowright'];
-    el.kd = e => { if (document.querySelector('.modal-bg, .l2-over')) return; const k = e.key.toLowerCase(); if (k === 'e' || k === ' ' || k === 'enter') { e.preventDefault(); activate(); return; } if (KEYS.includes(k)) { e.preventDefault(); keys.add(k); } };
+    el.kd = e => { if (e.ctrlKey || e.metaKey || e.altKey || document.querySelector('.modal-bg, .l2-over')) return; const k = e.key.toLowerCase(); if (k === 'e' || k === ' ' || k === 'enter') { e.preventDefault(); activate(); return; } if (KEYS.includes(k)) { e.preventDefault(); keys.add(k); } };
     el.ku = e => keys.delete(e.key.toLowerCase());
-    window.addEventListener('keydown', el.kd); window.addEventListener('keyup', el.ku);
+    el.bl = () => keys.clear(); // switching away mid-step
+    window.addEventListener('keydown', el.kd); window.addEventListener('keyup', el.ku); window.addEventListener('blur', el.bl);
     // a pointer: a quick tap walks you there; a drag steers like a stick (drag further to run)
     let down = null;
     cv.addEventListener('pointerdown', e => { down = { x: e.clientX, y: e.clientY, t: performance.now(), id: e.pointerId, drag: false }; try { cv.setPointerCapture(e.pointerId); } catch (_) { } });
@@ -332,7 +333,7 @@ const R3 = (() => {
   }
   function unmount() {
     cancelAnimationFrame(raf); raf = 0;
-    if (el) { window.removeEventListener('resize', el.resize); window.removeEventListener('keydown', el.kd); window.removeEventListener('keyup', el.ku); }
+    if (el) { window.removeEventListener('resize', el.resize); window.removeEventListener('keydown', el.kd); window.removeEventListener('keyup', el.ku); window.removeEventListener('blur', el.bl); }
     M = null; area = null; updaters = []; uses = []; host = cv = ctx = el = null; keys.clear();
   }
   // build a place: fn(api) lays it out and returns { spawn: [x, y, dir], entries, rain, dark, ... }

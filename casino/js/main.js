@@ -92,7 +92,7 @@ const Router = {
     const st = App.state, set = (id, t) => { const e = document.getElementById(id); if (e) e.textContent = t; };
     if (App.inLaptop() && typeof L3 !== 'undefined') L3.lapHud();
     set('hud-bank', Math.abs(st.bank) >= 1e5 && innerWidth < 700 ? CUR + (st.bank >= 1e9 ? (st.bank / 1e9).toFixed(2) + 'B' : st.bank >= 995e3 ? (st.bank / 1e6).toFixed(2) + 'M' : (st.bank / 1e3).toFixed(1) + 'K') : fmt(st.bank)); set('hud-day', 'Day ' + st.day); set('hud-clock', (World.isNight() ? '🌙 ' : '☀️ ') + World.clockText());
-    set('hud-debt', fmt(App.debt)); set('hud-swag', '★ ' + Career.swagger());
+    set('hud-debt', fmt(App.debt, { short: innerWidth < 700 })); set('hud-swag', '★ ' + Career.swagger());
     const d = document.getElementById('hud-debt'); if (d) d.parentElement.classList.toggle('zero', App.debt === 0);
     const tired = Career.tiredness(), emax = Career.energyMax();
     for (const [id, v, max] of [['hud-hunger', st.hunger, 100], ['hud-thirst', st.thirst, 100], ['hud-stam', st.stamina, emax]]) {
@@ -141,8 +141,8 @@ const Screens = {
     main.append(h('div.title.mer',
       h('div.mer-scene', { 'aria-hidden': 'true', html: Screens.skyline() }), h('div.mer-rain', { 'aria-hidden': 'true' }),
       h('div.mer-sign', h('small', 'THE'), h('h1', { 'aria-label': 'The Meridian' }, ...'MERIDIAN'.split('').map((c, i) => h('span' + (i === 3 ? '.flk' : ''), c))), h('span.mer-sub', 'a casino story')),
-      h('p.tagline', 'Pay off Sal\'s debt. Beat the house. Find out what really happened to Sal.'),
-      h('p.greeting', Me.greeting()),
+      h('div.mer-say', h('p.tagline', 'Pay off Sal\'s debt. Beat the house. Find out what really happened to Sal.'),
+        h('p.greeting', Me.greeting())),
       h('div.slots', slots.map(slotRow)),
       h('div.title-foot', h('button.btn.ghost.sm', { onclick: () => fileIn.click() }, '⤒ Import save file'), fileIn,
         h('p.muted.small', 'Your game autosaves in this browser after every hand. Use Export in the ☰ menu to keep a backup file.'))));
@@ -194,7 +194,7 @@ const Screens = {
         h('div.lobby-h', h('button.btn.ghost.sm', { onclick: () => Router.go('world') }, '← Back to the map'), h('h2', 'Status')),
         h('div.grid',
           h('button.loc', { onclick: () => Router.go('trophies') }, h('div.loc-i', '🏅'), h('div.loc-t', h('b', 'Trophy Room'), h('span', `${Object.keys(st.achievements).length}/${ACHIEVEMENTS.filter(a => st.achievements[a.id] || !/^l[23]/.test(a.id) || (/^l2/.test(a.id) ? st.l2 : st.l3)).length} achievements`))),
-          h('button.loc', { onclick: () => Router.go('case') }, h('div.loc-i', '🔎'), h('div.loc-t', h('b', 'Case file'), h('span', App.state.ending ? 'Case closed' : `Act ${Mystery.act()} · ${Object.keys(Mystery.st().clues).length} pieces of evidence`))),
+          h('button.loc', { onclick: () => Router.go('case') }, h('div.loc-i', '🔎'), h('div.loc-t', h('b', 'Case file'), h('span', App.state.ending ? 'Case closed' : `Act ${Mystery.act()} · ${(n => `${n} piece${n === 1 ? '' : 's'} of evidence`)(Object.keys(Mystery.st().clues).length)}`))),
           h('button.loc', { onclick: () => Router.go('stats') }, h('div.loc-i', '📊'), h('div.loc-t', h('b', 'Stats'), h('span', `${st.stats.rounds.toLocaleString()} rounds played`))),
           !career ? h('button.loc', { onclick: () => { if (st.bank < 10000) { st.bank = 10000; App.save(); Router.refresh(); UI.toast('Bankroll refilled', 'good'); } else UI.toast('You already have $10,000+', 'warn'); } }, h('div.loc-i', '💵'), h('div.loc-t', h('b', 'Refill bankroll'), h('span', 'Top up to $10,000'))) : null),
         career ? Screens.legendBoard() : null,
@@ -395,6 +395,7 @@ const Screens = {
   },
   // save a copy of this game to another slot (a checkpoint before something risky), or load another slot
   async saveSlots(mode) {
+    if (mode === 'load' && !this.canSwitch()) return;
     const list = App.listSlots();
     const m = UI.modal({ title: mode === 'copy' ? '🗂️ Save a copy' : '📂 Load a slot',
       body: h('div', h('p.muted.small', mode === 'copy' ? `You keep playing in slot ${App.slot}; the copy waits in the slot you pick. If something goes badly, load it back.` : `Your game in slot ${App.slot} is saved first.`),
@@ -408,17 +409,27 @@ const Screens = {
       if (target && !(await UI.confirm('Overwrite?', `Slot ${pick} has ${target.name}'s game (${Screens.slotLine(target)}). Replace it with a copy of this one?`, 'Overwrite'))) return;
       if (App.saveCopy(pick)) UI.toast(`🗂️ A copy is safe in slot ${pick}. You're still playing slot ${App.slot}.`, 'good');
     } else {
-      if (World.savePos) World.savePos(); App.save();
-      if (Router.screen === 'world') World.unmount();
+      this.leaveGame();
       App.start(target, pick); Router.go(target.l3 && target.l3.atTable ? 'bedsit' : 'world'); UI.toast(`📂 Slot ${pick}: ${target.name}, day ${target.day}`, 'good');
     }
+  },
+  // another game can only be loaded between rounds, and chips on a table go back to the game they came from first
+  canSwitch() {
+    const why = Router.table && Router.table.inPlay() ? 'Finish the round first' : Holdem.active() ? 'Finish the tournament first' : Darts.active() ? 'Finish the match first' : Slots.busy() ? 'Let the reels stop first'
+      : typeof Originals !== 'undefined' && Originals.busy() ? 'Stop the autobet (or finish the round) first' : '';
+    if (why) UI.toast(why, 'warn');
+    return !why;
+  },
+  leaveGame() {
+    if (World.savePos) World.savePos();
+    Router.teardownTable(); App.save();
+    if (Router.screen === 'world') World.unmount();
   },
   // owner-only demos of the later levels. They play in a scratch copy of this game, kept out of the
   // save slots, so the real saves are never touched; load a slot to go back.
   demo(level) {
-    if (!App.isOwner()) return;
-    if (World.savePos) World.savePos(); App.save();
-    if (Router.screen === 'world') World.unmount();
+    if (!App.isOwner() || !this.canSwitch()) return;
+    this.leaveGame();
     const copy = JSON.parse(JSON.stringify(App.state));
     delete copy.l2; delete copy.l3; delete copy.copyOf; copy.demo = level;
     App.start(copy, 'demo');

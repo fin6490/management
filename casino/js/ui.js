@@ -260,7 +260,7 @@ class Table {
     }
   }
   key(e) {
-    if (!this.actions) return false;
+    if (!this.actions || e.ctrlKey || e.metaKey || e.altKey || e.repeat) return false; // Ctrl+R reloads, it doesn't rebet
     const k = e.key === 'Enter' ? ' ' : e.key.toLowerCase();
     const a = this.actions.find(a => a && a.key === k && !a.disabled);
     if (a) { e.preventDefault(); a.btn.click(); return true; }
@@ -323,8 +323,9 @@ class Table {
     for (const k in b) { const s = this.spots[k]; if (s && !s.locked && !s.amount) { if (!s.force(b[k])) { UI.toast('Not enough for full rebet', 'warn'); break; } s.o.onChange && s.o.onChange(s); } }
   }
   doubleBets() {
-    const live = Object.values(this.spots).filter(s => !s.locked && !s.o.passive && !s.o.fixed && s.amount > 0);
-    if (!live.length) { this.rebet(); if (!Object.values(this.spots).some(s => !s.locked && s.amount > 0)) return; return this.doubleBets(); }
+    const bets = () => Object.values(this.spots).filter(s => !s.locked && !s.o.passive && !s.o.fixed && s.amount > 0);
+    let live = bets();
+    if (!live.length) { this.rebet(); live = bets(); } // still none (say, only a mirrored bet fitted the bankroll): nothing to double
     for (const s of live) { if (!s.place(s.amount)) break; }
   }
   clearBets(keys) { for (const k of keys || Object.keys(this.spots)) this.spots[k] && !this.spots[k].locked && this.spots[k].clear(); }
@@ -332,8 +333,9 @@ class Table {
   // returns bets still on the layout (used when leaving mid-round)
   // Leaving the table: bets not yet in play go back to the bankroll. Mid-round (only possible by
   // closing the page) the bets in action are forfeited, so reloading can't undo a bad hand.
+  inPlay() { return !!(this.busy || (this.game && this.game.canLeave && this.game.canLeave())); }
   refundAll() {
-    const forfeit = this.busy || (this.game.canLeave && this.game.canLeave());
+    const forfeit = this.inPlay();
     for (const k in this.spots) { const s = this.spots[k]; if (s.amount > 0 && !forfeit) App.credit(s.amount); s.amount = 0; }
     (this.extraSpots || []).forEach(s => { s.amount = 0; });
   }
@@ -426,14 +428,22 @@ UI.night = function ({ title = 'Night', sub = '', from = 1380, to = 1860, kind =
 UI.modal = function ({ title, body, buttons, wide, closable = true, cls }) {
   let closer;
   const p = new Promise(resolve => {
-    const close = v => { bg.remove(); document.removeEventListener('keydown', esc); resolve(v); };
+    const close = v => { bg.remove(); document.removeEventListener('keydown', esc); if (from && from.isConnected && from !== document.body && from.focus) from.focus({ preventScroll: true }); resolve(v); };
     const esc = e => { if (e.key !== 'Escape' || !closable) return; const all = $$('.modal-bg'); if (all[all.length - 1] !== bg) return; e.stopImmediatePropagation(); close(null); }; // only the top modal closes
     const box = h('div.modal' + (wide ? '.wide' : '') + (cls ? '.' + cls : ''), { role: 'dialog', 'aria-modal': 'true', 'aria-label': typeof title === 'string' ? title : 'Dialog' },
       title ? h('div.modal-h', h('h2', title), closable ? h('button.x', { onclick: () => close(null), 'aria-label': 'Close' }, '×') : null) : null,
       h('div.modal-b', typeof body === 'string' ? h('p', body) : body),
       buttons ? h('div.modal-f', buttons.map(b => h('button.btn' + (b.cls ? '.' + b.cls : ''), { disabled: b.disabled, onclick: () => close(b.value !== undefined ? b.value : b.label) }, b.label))) : null);
     // ignore the tap that opened this (a phone sends its click when the finger lifts)
-    const opened = performance.now();
+    const opened = performance.now(), from = document.activeElement;
+    // Tab stays inside the box
+    box.addEventListener('keydown', e => {
+      if (e.key !== 'Tab') return;
+      const f = [...box.querySelectorAll('button, input, select, textarea, a[href], summary, [tabindex="0"]')].filter(x => !x.disabled && x.getClientRects().length);
+      if (!f.length) return;
+      const a = document.activeElement, first = f[0], last = f[f.length - 1];
+      if (e.shiftKey ? a === first : a === last) { e.preventDefault(); (e.shiftKey ? last : first).focus(); }
+    });
     const bg = h('div.modal-bg', { onclick: e => { if (e.target === bg && closable && performance.now() - opened > 450) close(null); } }, box);
     document.body.append(bg); document.addEventListener('keydown', esc);
     closer = close;
