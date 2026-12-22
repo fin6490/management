@@ -22,6 +22,12 @@ const L3 = (() => {
   // did you stay off the drink in both dreams (no drinks in the town, none when you woke in the city)? Then the dreams were
   // the part of you that knows, telling you to deal with it: you wake in the same room with the same problem, told a little differently
   const dryDreams = () => typeof App !== 'undefined' && App.counter('drinks') === 0 && App.counter('l2_drinks') === 0;
+  // the trilogy: once HADAL's third door has been opened, the mirror over the basin is a door too, and so is the front one
+  const trilogy = () => { try { return JSON.parse(localStorage.getItem('spindecks.trilogy') || '{}') || {}; } catch (e) { return {}; } };
+  const vale = () => { const t = trilogy(); return !!(t.third && t.third.unlocked); };
+  // VALE itself is hidden while it's built: only the site owner sees the port, and the way out into it
+  const valeOwner = () => vale() && !!(window.HR_HOST && window.HR_HOST.owner);
+  const markVale = k => { try { const t = trilogy(); t.vale = t.vale || {}; if (!t.vale[k]) t.vale[k] = Date.now(); localStorage.setItem('spindecks.trilogy', JSON.stringify(t)); } catch (e) { } };
   const fresh = (keep = {}) => ({ dry: dryDreams(), v: 1, cash: START, drink: 72, cans: 3, pills: 12, calm: 0, bathOpen: 0, order: 0, radio: null, tv: 0, flags: {}, pos: null, atTable: false, endings: keep.endings || {}, lost: 0 });
   const S = () => { const s = App.state; if (!s.l3) s.l3 = fresh(); if (s.l3.dry == null) s.l3.dry = dryDreams(); return s.l3; };
   const dry = () => !!S().dry;
@@ -225,10 +231,16 @@ const L3 = (() => {
       for (let f = 0; f < 4; f++) limb(V(k * (.19 + f * .009), .79, .065 + (f - 1.5) * .008), V(k * (.19 + f * .009), .72 + (f % 2) * .01, .07 + (f - 1.5) * .008), .005, .004, skin);
     }
     const can = P(new THREE.CylinderGeometry(.033, .033, .12, 14), new THREE.MeshStandardMaterial({ color: 0xc0392b, metalness: .7, roughness: .3 }), .215, .77 - 1.6, .1); can.rotation.z = -.15;
+    // the port in the left forearm: a steel ring set into the skin, a red light deep in it (VALE: only the owner sees it)
+    const port = new THREE.Group(); port.position.copy(V(-.221, .955, .07)); port.rotation.set(-.2, -.25, 0); body.add(port);
+    port.add(new THREE.Mesh(new THREE.TorusGeometry(.012, .0035, 8, 20), new THREE.MeshStandardMaterial({ color: 0xb8c0c4, metalness: .9, roughness: .25 })));
+    port.add(new THREE.Mesh(new THREE.CircleGeometry(.011, 16), new THREE.MeshBasicMaterial({ color: 0x0a0a0c })));
+    const portLed = new THREE.Mesh(new THREE.SphereGeometry(.004, 8, 6), new THREE.MeshBasicMaterial({ color: 0xff2a3a })); portLed.position.z = .002; port.add(portLed);
+    port.visible = valeOwner() && !!S().flags.port;
     // legs in pyjama bottoms; slippers trodden flat at the back
     for (const k of [-1, 1]) { limb(V(k * .07, .9, -.02), V(k * .08, .48, .0), .055, .045, pjM); limb(V(k * .08, .48, .0), V(k * .08, .07, -.02), .045, .038, pjM); const sl = P(new THREE.BoxGeometry(.09, .05, .27), new THREE.MeshStandardMaterial({ color: 0x3a3028, roughness: 1 }), k * .08, .025 - 1.6, .02); sl.scale.y = .9; }
     grp.traverse(o => { o.layers.set(1); o.castShadow = false; }); // only the mirror sees it
-    grp.userData = { head, jaw, body, jawY: MH };
+    grp.userData = { head, jaw, body, jawY: MH, port, portLed };
     return grp;
   }
 
@@ -503,7 +515,12 @@ const L3 = (() => {
       // the mirror over the basin: the only one in the flat
       const mirror = new THREE.Reflector(new THREE.PlaneGeometry(.6, .85), { clipBias: .003, textureWidth: low ? 256 : 640, textureHeight: low ? 362 : 906, color: 0xb4bcbe }); mirror.position.set(BX1 - .012, 1.55, MZ); mirror.rotation.y = -Math.PI / 2; scene.add(mirror); G.mirror = mirror;
       for (const [hh, w, y, z] of [[.04, .7, 1.995, MZ], [.04, .7, 1.105, MZ], [.93, .04, 1.55, MZ - .33], [.93, .04, 1.55, MZ + .33]]) box(.025, hh, w, M({ color: 0x8a7a5a, roughness: .6 }), BX1 - .014, y - hh / 2, z);
-      use(mirror, 'The mirror', () => A.mirror());
+      use(mirror, vale() ? 'The mirror (it gives, like water)' : 'The mirror', () => A.mirror());
+      if (vale()) { // the way back down: the glass has gone soft, and deep-sea blue moves behind your face
+        const gm = new THREE.MeshBasicMaterial({ color: 0x1a6aa8, transparent: true, opacity: .22, depthWrite: false, blending: THREE.AdditiveBlending });
+        const gl = new THREE.Mesh(new THREE.PlaneGeometry(.6, .85), gm); gl.position.set(BX1 - .02, 1.55, MZ); gl.rotation.y = -Math.PI / 2; scene.add(gl);
+        const gp = new THREE.PointLight(0x3a8aff, .5, 2.6, 1.8); gp.position.set(BX1 - .3, 1.5, MZ); scene.add(gp); G.valeGlow = { gm, gp };
+      }
       const porc = M({ color: 0xeeeee6, roughness: .2, side: THREE.DoubleSide });
       const bowl = add(new THREE.LatheGeometry([0, .05, .14, .2, .22, .225, .22].map((r, i) => new THREE.Vector2(r, [0, .005, .03, .08, .13, .15, .16][i])), 24), porc, BX1 - .24, .74, MZ); bowl.scale.z = 1.25;
       cyl(.05, .07, .74, M({ color: 0xe6e6de, roughness: .25 }), BX1 - .2, 0, MZ); // the pedestal
@@ -674,6 +691,7 @@ const L3 = (() => {
     if (!G || !G.renderer) return;
     const dt = Math.min(.05, (now - (G.last || now)) / 1000); G.last = now; const t = (now - G.t0) / 1000;
     step(dt);
+    if (G.valeGlow) { const k = .5 + .5 * Math.sin(t * 1.3); G.valeGlow.gm.opacity = .14 + .14 * k; G.valeGlow.gp.intensity = .3 + .4 * k; }
     if (!G.busy && !document.hidden) { G.acc = (G.acc || 0) + dt; if (G.acc >= 1) { drain(G.acc); G.acc = 0; hud(); } }
     const v = level(), shake = G.cut ? 0 : (v < 35 ? (35 - v) / 35 : 0) * (S().calm > 0 ? .3 : 1) + (G.jolt || 0), bob = G.cut ? 0 : Math.sin(G.walk || 0) * .025;
     if (G.jolt) G.jolt = Math.max(0, G.jolt - dt * 1.2);
@@ -771,6 +789,13 @@ const L3 = (() => {
     },
     async mirror() {
       const st = S(); mark('mirror'); Career.checkAchievements();
+      if (valeOwner() && G && G.you && G.you.userData.port) G.you.userData.port.visible = true;
+      if (valeOwner() && !st.flags.port) return portScene(st);
+      if (vale()) {
+        const c = await choose('The mirror. It\'s still your face: the dressing gown, the hunch, the red points of the eyes. But the glass has gone soft as a held breath, and behind your face there\'s water, and a long way down, a light that blinks like a buoy.', [['down', '🌊 Go back down (HADAL)'], ['stay', 'Stay in the room']]);
+        if (c === 'down') { savePos(); App.save(); await fade(1, 1200, '#06121c'); location.href = '../../hadal/play/'; }
+        return;
+      }
       if (G) { G.leanT = 1; G.stare = 0; } const back = () => { if (G) G.leanT = 0; };
       if (!st.flags.mirror) { st.flags.mirror = 1; App.save(); return say([{ text: '*You look up from the basin.*' }, { text: 'Too tall for the mirror. Starved thin, hunched, the ribs showing through a dressing gown gone grey. The head hangs forward on its neck like it\'s too heavy. Two red points where the eyes should be.' }, dry() ? { text: 'It moves when you move. It\'s you. In the dreams you kept it away: not a drop, not once, and it never got near you. But it was here all along, in the glass, waiting for you to wake up.' } : { text: 'It moves when you move. It\'s you. It was always you. The thing that hunted you through the Meridian was only ever this: a man in a room, and what the drink has made of him.' }]).then(back); }
       return say([{ text: pickOne(['It\'s still you.', 'You make yourself look. It looks back.', 'You try smiling. The jaw hangs open instead.']) }]).then(back);
@@ -778,6 +803,7 @@ const L3 = (() => {
     async door() {
       S().drink = Math.max(1, S().drink - 2); hud();
       if (S().order === 'here') { S().order = 0; S().cans += 8; mark('delivered'); App.save(); hud(); return say([{ text: '*You open the door on the chain, just wide enough to pull the carrier bag in. Eight cans. The stairwell is empty. Nobody is ever there.*' }]); }
+      if (vale() && !S().ended) return willpower();
       await say([{ text: pickOne(['Your hand on the latch. The landing beyond it, the stairs, the street, the people. Your heart goes like a bird in a box. Not today.', 'You stand at the door for a long time. You don\'t open it.', 'The last time you went out was in June. You think it was June.']) }]);
     },
     async letters() {
@@ -1009,6 +1035,61 @@ const L3 = (() => {
     for (let i = 0; i < 6; i++) mk(new THREE.BoxGeometry(.03, .9, .03), M2({ color: 0xe0d8c8 }), x0 + .06, .45, z0 + .3 + i * .36);
     mk(new THREE.BoxGeometry(.06, .05, z1 - z0 - .3), M2({ color: 0x4a2a16 }), x0 + .06, .95, cz);
   }
+  // VALE (owner only while it's built): back through the glass, the same face, and something in your arm
+  async function portScene(st) {
+    if (G) { G.leanT = 1; G.stare = 0; const u = G.you && G.you.userData; if (u && u.port) u.port.visible = true; }
+    await say([
+      { text: '*You lean in over the basin.*' },
+      { text: 'It\'s still you. The dressing gown, the hunch, the face you stopped looking at. Nothing has changed.' },
+      { text: 'Then you push the sleeve up. In the soft of your left forearm there\'s a ring of steel set into the skin, a socket the width of a coin, with a red light deep inside it that blinks when you breathe.' },
+      { text: '*It was always there. You never once looked.*' },
+      { text: 'The Meridian. The debts that never got smaller. The laptop that never closed. The dreams of the deep, and the cards, and the cards again. Every spin went somewhere. Down a cable. Into something.' },
+      { text: 'It was never about the money. It was to keep you in the chair: fed, and wired, and quiet.' },
+      { text: '*The socket is warm. Whatever it was made for is on the other side of the front door.*' },
+    ]);
+    st.flags.port = 1; App.save(); if (G) G.leanT = 0;
+  }
+  const intoVale = () => { location.href = '/vale/play/?from=bedsit'; };
+  // the third door: the same room, the same face, and this time the hand on the latch doesn't shake
+  async function willpower() {
+    if (valeOwner() && !S().flags.port) return say([{ text: 'Your hand on the latch. Your left forearm itches under the sleeve, a deep itch, like something under the skin.' }, { text: '*You want to see it in the light first. The mirror.*' }]);
+    await say([{ text: 'Your hand on the latch. The landing beyond it, the stairs, the street, the people.' }, { text: '*Your heart should be going like a bird in a box. It isn\'t.*' }, { text: 'You\'ve been further down than any street. You came back up through the glass. A door is only a door.' }]);
+    const c = await choose('This time your hand doesn\'t shake.', [['open', '🚪 Open the door'], ['no', 'Not yet']]);
+    if (c !== 'open') return;
+    markVale('doorOpened'); App.count('l3_vale_door'); savePos(); App.save();
+    if (!G) return valeOwner() ? intoVale() : valeCard();
+    G.cut = 1; G.root.classList.add('cut'); G.stare = 0; G.leanT = 0; G.lean = 0;
+    const bars = h('div.l3-bars'); G.root.append(bars); requestAnimationFrame(() => bars.classList.add('on'));
+    landing(); // the same landing as the good ending, but the window's light is the wrong colour: the green of deep water
+    G.scene.traverse(o => { if (o.isMesh && o.material && o.material.isMeshBasicMaterial && o.material.color.getHex() === 0xd2dce6) o.material.color.set(0x5fd6c4); if (o.isPointLight && o.position.z > RD) o.color.set(0x5fd6c4); });
+    await glide({ ...lookAt(5.05, 3.0, 5.05, RD, 1.2, 1.6), eye: 1.6 }, 2000);
+    SFX.creak(); tween(1600, e => { if (G) G.frontDoor.rotation.y = -1.75 * e; }); await wait(500);
+    await cue('The door opens all the way. You\'ve never seen it do that.', 3800);
+    await Promise.all([glide({ x: 5.05, z: RD + .55, pitch: 0 }, 3200), cue('*It isn\'t the landing.*', 3600)]);
+    await cue('The stairs are there, and the banister, and the window full of light. But the light is the wrong colour, and the stairs go down further than the building does.', 6000);
+    await cue('It isn\'t what you thought. It never was.', 4200);
+    if (valeOwner()) { await cue('On the outside of your front door, stencilled in red, a sign you\'ve never seen: SUBJECT HOUSING 17.', 4600); await fade(1, 1800, '#000'); return intoVale(); }
+    await fade(1, 1800, '#fff');
+    valeCard();
+  }
+  function valeCard() {
+    const o = h('div.l3-end.good', h('div.l3-end-box', h('small', 'The third door'), h('h2', 'VALE'), h('p', 'You left the room.'), h('p.muted', 'To be continued.'),
+      h('div.l3-end-btns',
+        h('button.l3-btn', { onclick: () => { o.remove(); fade(0, 10); unmount(); const st = S(); if (st) st.pos = { x: 4.61, z: RD - .9, yaw: 0 }; App.save(); Router.go('bedsit'); } }, '↩ Back into the room'),
+        h('button.l3-btn.ghost', { onclick: () => { location.href = '../../hadal/play/'; } }, '🌊 Back down to HADAL'),
+        h('button.l3-btn.ghost', { onclick: () => { o.remove(); fade(0, 10); unmount(); Router.go('title'); } }, 'Title'))));
+    document.body.append(o);
+  }
+  // in through the mirror from HADAL: the slot that woke in this room, standing at the basin, the glass still settling
+  function arrive() {
+    const slots = App.listSlots().filter(x => x.s && App.reachedL3(x.s)), pick = slots.find(x => !x.s.demo) || slots[0];
+    if (!pick) return false;
+    App.start(pick.s, pick.i); const old = App.state.l3;
+    // a room you finished is replayed as an ending: come through into the room itself (an older save gets any fields it lacks)
+    App.state.l3 = old.ended ? fresh({ endings: old.endings }) : Object.assign(fresh({ endings: old.endings }), old);
+    const st = App.state.l3; st.flags.intro = 1; st.flags.valeIn = 1; st.pos = { x: BX1 - .7, z: MZ, yaw: Math.PI / 2 }; App.save();
+    Router.go('bedsit'); return true;
+  }
   async function goodEnding(st, lines) {
     if (!G) return say(lines); // no room on the screen (no 3D): the plain telling
     const name = (App.state.name || 'you').split(' ')[0];
@@ -1086,6 +1167,8 @@ const L3 = (() => {
 
   /* ---------- the screen ---------- */
   function screen(main) {
+    // the trilogy: HADAL (same site, same browser) needs to know you made it to the room
+    if (App.state && !App.state.demo) try { const t = JSON.parse(localStorage.getItem('spindecks.trilogy') || '{}') || {}; if (!t.meridian || !t.meridian.bedsit) { t.meridian = { bedsit: Date.now() }; localStorage.setItem('spindecks.trilogy', JSON.stringify(t)); } } catch (e) { }
     const st = S();
     document.body.classList.add('bedsit');
     const fromLap = st.atTable && st.fromLaptop; back();
@@ -1100,6 +1183,11 @@ const L3 = (() => {
     bindInput(root); hud(); G.raf = requestAnimationFrame(frame);
     setTimeout(() => { const h2 = root.querySelector('.l3-hint'); if (h2) h2.classList.add('out'); }, 9000);
     if (st.ended) { const was = st.ended; st.ended = null; setTimeout(() => ending(was), 300); return; }
+    if (st.flags.valeIn) { delete st.flags.valeIn; App.save(); setTimeout(() => say([
+      { text: '*The water lets go of you. The glass closes behind you like the skin on a pond.*' },
+      { text: 'The bathroom. The basin, the lime round the plughole, the cabinet. In the mirror, the same face as ever: too tall, starved thin, the dressing gown gone grey.' },
+      { text: 'Everything is exactly where you left it. The bulb. The fridge humming. The front door.' },
+      { text: '*But something in you came back up with you. You could open that door now. You know you could.*' }]), 600); return; }
     if (!st.flags.intro) { st.flags.intro = 1; App.save(); setTimeout(() => say([
       { text: '*The rain stops being rain. It\'s the hum of a fridge.*' },
       { text: 'You\'re on the end of a bed in a room above a bookmaker\'s. The laptop is open. It\'s always open. The light from it is blue and the light from the bulb is yellow and there isn\'t any other light.' },
@@ -1126,5 +1214,5 @@ const L3 = (() => {
   // the way in: the roof of the Meridian, a reflection in the black glass of the door
   async function begin() { if (!App.state.l3) App.state.l3 = fresh(); App.save(); Router.safeGo('bedsit'); } // safeGo: not from the middle of a hand // a room you've already woken in is as you left it (☰ starts it over)
 
-  return { GOALS, goalsDone, openList, screen, unmount, begin, roundNeeds, lapHud, back, checkEnd, ending, restart, GOAL, START, money, get state() { return S(); }, get G() { return G; }, A, openLaptop, CHANNELS };
+  return { GOALS, goalsDone, openList, screen, unmount, begin, roundNeeds, lapHud, back, checkEnd, ending, restart, GOAL, START, money, get state() { return S(); }, get G() { return G; }, A, openLaptop, CHANNELS, arrive, vale };
 })();

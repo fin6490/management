@@ -1164,6 +1164,12 @@ save that has reached it, and so do the ☰ menus of Level 1 and Level 2.
 The room is drawn with three.js r128 (MIT licence), bundled in `js/vendor` so the game still works
 offline.
 
+**The trilogy.** On spindecks.app the bedsit's mirror and front door connect to HADAL and VALE through
+`localStorage['spindecks.trilogy']`: once HADAL's third door is unlocked, the mirror leads back down to HADAL
+and the front door opens. VALE itself shows only to the site owner while it's built. The hosted copy lives in
+`the-meridian/play` in the site's repository and is generated from this folder by `tools/build-host.py`, so
+change it here: before rebuilding, check whether anyone has edited the hosted copy directly.
+
 ## AI chat
 
 Everyone in town can talk back, in text: story characters, rivals, dealers (the 💬 button
