@@ -28,7 +28,7 @@ const L2Demon = (() => {
       d.phase += dt;
       const lit = d.inLight();
       if (d.mode === 'stand') d.want = dist < 5 || lit ? 0 : 1;
-      else if (d.mode === 'vanish') d.want = 0;
+      else if (d.mode === 'vanish') d.want = 0; // 'walk' (his beat) and 'stand2' (stopped, looking at you) stay solid: see night.js
       else d.want = 1;
       d.fade += (d.want - d.fade) * Math.min(1, dt * (d.want < d.fade ? (d.mode === 'vanish' ? 3 : 5) : 2.5));
       d.pose = Math.floor(d.phase / .16) % 4; // stop-motion: it doesn't move smoothly, it jumps between poses
@@ -46,7 +46,7 @@ const L2Demon = (() => {
       // flickers like a bad signal when it's coming or going
       if ((d.mode === 'vanish' || d.mode === 'appear') && Math.random() < .3) { c.restore(); return; }
       c.scale(d.dir, 1);
-      const stalk = d.mode === 'stalk', P = d.pose, step = stalk ? [-6, 2, 6, -2][P] : 0, twitch = [0, 1.5, -1, .5][P], heave = Math.sin(t * 2.2) * 1.2;
+      const stalk = d.mode === 'stalk', P = d.pose, step = stalk ? [-6, 2, 6, -2][P] : d.mode === 'walk' && Math.hypot(d.vx, d.vy) > .1 ? [-4, 0, 4, 0][Math.floor(d.phase / .3) % 4] : 0, twitch = [0, 1.5, -1, .5][P], heave = Math.sin(t * 2.2) * 1.2;
       // its shadow, too long, reaching away from you
       c.fillStyle = 'rgba(0,0,0,.55)'; c.beginPath(); c.ellipse(-16, 1, 30, 6, 0, 0, 7); c.fill();
       // a tapered limb along a few joints: thick at the root, thin as a twig at the end
@@ -247,6 +247,11 @@ const L2Demon = (() => {
       for (const f of [196, 207.7, 277.2, 293.7, 415.3]) { const o = a.createOscillator(); o.type = 'triangle'; o.frequency.value = f; o.connect(g); o.start(t); o.stop(t + 1.1); }
     } catch (e) { }
   }
+  // glass breaking: a thrown bottle, a lamp bursting, a tin hitting concrete
+  function crash(v = 1) {
+    if (!on()) return;
+    try { const a = ctx(), t = a.currentTime; for (let i = 0; i < 6; i++) { const s = a.createBufferSource(), f = a.createBiquadFilter(), g = a.createGain(), at = t + i * .035 + Math.random() * .03; s.buffer = noiseBuf(.3); f.type = 'bandpass'; f.Q.value = 7; f.frequency.value = 2200 + Math.random() * 5200; g.gain.setValueAtTime(.0001, at); g.gain.exponentialRampToValueAtTime(.4 * v / (1 + i * .4), at + .008); g.gain.exponentialRampToValueAtTime(.0001, at + .22); s.connect(f); f.connect(g); g.connect(bus); s.start(at); s.stop(at + .25); } } catch (e) { }
+  }
   // called every frame of a hunt with how close it is (0 far, 1 on you)
   function tick(dt, v) {
     near = v; startDrone();
@@ -298,5 +303,5 @@ const L2Demon = (() => {
     R3.freeze(false);
   }
 
-  return { make, remove, paintFace, tick, quiet, scream, sting, scare };
+  return { make, remove, paintFace, tick, quiet, scream, sting, scare, crash };
 })();

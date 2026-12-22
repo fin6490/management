@@ -55,7 +55,7 @@ const L2Life = (() => {
       ['gum', '🍬', 'Mints', 1, { sp: 0 }, { crave: 2 }], ['flowers', '💐', 'A bunch of carnations', 6, { sp: 3 }, { flowers: 1 }], ['nicgum', '🟩', 'Nicotine gum', 8, {}, { job: 'shona' }]] },
     vending: { title: 'A vending machine', line: 'It hums. Half the lights are out.', items: [['water', '💧', 'Water', 2, { thirst: 40 }], ['bar', '🍫', 'A chocolate bar', 2, { hunger: 22, energy: 5 }], ['crisps', '🥔', 'Crisps', 2, { hunger: 15, thirst: -5 }], ['energy', '⚡', 'An energy drink', 4, { energy: 35, thirst: 10, sp: -1 }]] },
     minibar: { title: 'The minibar', line: 'Hotel prices. Nine times what it\'s worth.', items: [['water', '💧', 'A bottle of water', 6, { thirst: 40 }], ['nuts', '🥜', 'Nuts and a chocolate bar', 9, { hunger: 30, energy: 4 }], ['juice', '🧃', 'A little orange juice', 7, { thirst: 30, energy: 4 }]] },
-    gus: { who: 'gus', title: 'Gus\'s hot dogs', line: 'Gus waves the tongs. "Onions? Of course onions."', items: [['dog', '🌭', 'A hot dog, everything on it', 4, { hunger: 35, sp: 2 }], ['two', '🌭', 'Two, and a cola', 9, { hunger: 65, thirst: 25, energy: 6, sp: 3 }], ['pretzel', '🥨', 'A warm pretzel', 3, { hunger: 22, sp: 1 }], ['coffee', '☕', 'Coffee from the flask', 2, { energy: 18, thirst: 4 }], ['cocoa', '🍫', 'Hot chocolate', 3, { thirst: 20, energy: 6, sp: 3 }]] },
+    gus: { who: 'gus', title: 'Gus\'s hot dogs', line: 'Gus waves the tongs. "Onions? Of course onions."', items: [['dog', '🌭', 'A hot dog, everything on it', 4, { hunger: 35, sp: 2 }], ['two', '🌭', 'Two, and a cola', 9, { hunger: 65, thirst: 25, energy: 6, sp: 3 }], ['pretzel', '🥨', 'A warm pretzel', 3, { hunger: 22, sp: 1 }], ['coffee', '☕', 'Coffee from the flask', 2, { energy: 18, thirst: 4 }], ['cocoa', '🍫', 'Hot chocolate', 3, { thirst: 20, energy: 6, sp: 3 }], ['stan', '🌭', 'One to go, everything on it (for Stan)', 4, {}, { job: 'stan' }]] },
   };
   const tagsOf = (e, x = {}) => [e.hunger && `🍔${e.hunger > 0 ? '+' : ''}${e.hunger}`, e.thirst && `💧${e.thirst > 0 ? '+' : ''}${e.thirst}`, e.energy && `⚡${e.energy > 0 ? '+' : ''}${e.energy}`, e.sp && `🙂${e.sp > 0 ? '+' : ''}${e.sp}`, x.alc && '🥃 alcohol', x.crave && 'eases the craving a touch'].filter(Boolean).join('  ');
   function needRows() {
@@ -65,6 +65,7 @@ const L2Life = (() => {
   // what one thing does when you buy it
   function consume(key, it) {
     const [, icon, name, price, e, x = {}] = it;
+    if (x.job === 'stan') { if (!L2Money.pay(price)) return false; S().stanDog = 1; App.save(); L2.toast('🌭 One hot dog, everything on it, wrapped up. For Stan.'); return true; }
     if (x.job === 'shona') { if (!L2Money.pay(price)) return false; S().nicgum = 1; L2.toast('🟩 Nicotine gum, for Shona.'); return true; }
     if (x.flowers) { if (!L2Money.pay(price)) return false; S().flowers = (S().flowers || 0) + 1; lift(e.sp, 'flowers'); L2.toast('💐 Carnations, wrapped in newspaper. For Greenhill.'); return true; }
     if (price && !L2Money.pay(price)) return false;
@@ -93,6 +94,7 @@ const L2Life = (() => {
           const [k, icon, name, price, e, x = {}] = it;
           if (x.alc && (sober)) continue;
           if (x.job === 'shona' && !(jobOn('shona') && !S().nicgum)) continue;
+          if (x.job === 'stan' && !(L2.has('stanDogAsk') && !L2.has('stanKey') && !S().stanDog)) continue;
           list.append(row(icon, name, tagsOf(e, x), price ? fmt(price) : 'Free', async () => {
             if (x.alc) { if (S().cash < price) return L2.toast('Not enough money.'); done(); await say([{ who: Mn.who || 'x', name: Mn.who ? undefined : Mn.title, text: pickOne(['Drink slow, hon.', 'There you go.', '...You sure? All right. Your call.']) }]); await L2Bottle.drink(key, price, x.alc); lift(3, 'a drink'); afterDrink(); return; }
             if (consume(k, it)) { if (extra.after) extra.after(k); render(); }
@@ -123,7 +125,7 @@ const L2Life = (() => {
     if (shakes) { await say([{ who: 'narr', text: '*You lie there with your hands jumping on the blanket like something trying to get out. Sleep won\'t come with the shakes. It never did.*' }]); lift(-4, 'a bad night'); L2Bottle.feed({ energy: 8 }); return; }
     await fade();
     if (c === 'nap') { L2Bottle.feed({ energy: Math.round(30 * (.6 + q * .4)), hunger: -8, thirst: -10 }); lift(3 * q, 'a rest'); }
-    else { const s = App.state; L2Bottle.feed({ hunger: -25, thirst: -25 }); s.stamina = s.staminaMax || 100; lift(12 * q, 'sleep'); if (!L2Bottle.path()) d.crave = Math.min(100, d.crave + 20); }
+    else { const s = App.state; L2Bottle.feed({ hunger: -25, thirst: -25 }); s.stamina = s.staminaMax || 100; lift(12 * q, 'sleep'); if (q >= .7) L2Night.heal('You slept. Something it took from you comes back.'); if (!L2Bottle.path()) d.crave = Math.min(100, d.crave + 20); }
     App.count('l2_sleep'); L2.hud();
     await say([{ who: 'narr', text: pickOne(q < .5 ? ['*You wake with a crick in your neck and the windows fogged. Cold, but rested. Sort of.*', '*The rain on the roof. You sleep in pieces, but you sleep.*'] : q < .9 ? ['*Hospital quiet: a monitor somewhere, rubber soles in a corridor. You sleep like a stone.*', '*You sleep, and for once you don\'t dream of anything at all.*'] : ['*A real bed. You sleep like someone who\'s allowed to.*', '*Clean sheets and the city far below. When you wake you lie still for a while, just breathing.*']) }]);
   }
@@ -201,7 +203,7 @@ const L2Life = (() => {
       L2Money.earn(2000); lift(20, 'the truth, out loud'); L2Bottle.state.crave = Math.max(0, L2Bottle.state.crave - 40); L2Bottle.apply(); App.count('l2_tulips'); App.save();
       L2.toast('🌷 The Night Watch: Hollis\'s photocopy of the door log, and $2,000 towards Eddie\'s stone.'); Career.checkAchievements(); return true;
     }
-    if (!has('satCircle')) { set('satCircle'); L2Bottle.state.crave = Math.max(0, L2Bottle.state.crave - 20); L2Bottle.apply(); lift(6, 'the circle'); App.save(); }
+    if (!has('satCircle')) { set('satCircle'); L2Night.heal('A circle of chairs. You feel less alone with it.'); L2Bottle.state.crave = Math.max(0, L2Bottle.state.crave - 20); L2Bottle.apply(); lift(6, 'the circle'); App.save(); }
     return false;
   }
 

@@ -157,9 +157,10 @@ const L2People = (() => {
     if (!S().metP) S().metP = {};
     const firstTime = !S().metP[id]; S().metP[id] = 1;
     const acts = (p.acts || []).concat(id === 'chen' && App.counter('l2_poker_harbour_win') > 0 ? ['private'] : []);
-    const opts = [['talk', '💬 Talk'], ...L2Life.rowsFor(id), ...acts.map(a => [a, ACT_LABEL[a]]), ['bye', 'Leave']];
+    const opts = [['talk', '💬 Talk'], ...L2Life.rowsFor(id), ...(id === 'stan' ? L2Case.stanRows() : []), ...acts.map(a => [a, ACT_LABEL[a]]), ['bye', 'Leave']];
     const c = await choose(`${p.name}${firstTime ? `, ${p.role}` : ''}: "${p.opener}"`, opts);
     if (c === 'talk') return talk(id);
+    if (c && c.startsWith('stan_')) return L2Case.stan(c);
     if (c && /^(job_|jobdone_|drop_|case_)/.test(c)) return L2Life.handle(id, c);
     if (c && c !== 'bye') return act(id, c);
   }

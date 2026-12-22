@@ -1,5 +1,5 @@
 /* Level 2's money. In the dream, money was the whole game: a debt to pay off, a ladder of casinos.
-   Awake, it's what it really is: what you need to get through the night. You wake with $2,400, and
+   Awake, it's what it really is: what you need to get through the night. You wake with $1,000, and
    the casino is still the only place in the city where it can turn into more.
    - Kit, at Sully's Pawn & Hardware on Harbour Road: a torch (light in the dark, which slows the
      Barman and helps you outlast it; batteries run down), running shoes (run faster), a raincoat
@@ -89,7 +89,7 @@ const L2Money = (() => {
     const c = await choose(`${fmt(RING)} to have it back. You have ${fmt(cash())}.`, [['buy', `💍 Buy it back (${fmt(RING)})`], ['no', cash() < RING ? 'You haven\'t got it. Not yet.' : 'Not yet']]);
     if (c !== 'buy') return say([{ name: 'Sully', who: 'x', text: cash() < RING ? 'It\'s kept a year. It\'ll keep another night. The Meridian\'s still open, if you\'re feeling lucky. You used to be good, they say.' : 'It\'s not going anywhere.' }]);
     if (!pay(RING)) return;
-    m.ring = 1; const d = L2Bottle.state; if (d.strikes) d.strikes--; App.count('l2_ring'); App.save();
+    m.ring = 1; L2Night.heal('The ring is warm. One of the times it caught you doesn\'t count any more.'); App.count('l2_ring'); App.save();
     await say([{ who: 'narr', text: '*It goes back on like it never came off. There\'s a pale groove in your finger where it used to be. It fits the groove.*' }, { who: 'narr', text: '*The craving is still there. But there\'s something heavier on your hand now, and it\'s on your side.*' }]);
     L2.toast('💍 The ring. The craving comes a little slower now.'); Career.checkAchievements();
   }

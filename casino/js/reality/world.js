@@ -24,7 +24,7 @@ const L2World = (() => {
   }
   const dealer = (x, y, face = 1, o = {}) => ({ x, y, face, skin: '#e0b090', hair: '#1a1210', coat: '#111', pants: '#111', shirt: '#f4f4f4', tie: '#c9a14a', ...o });
   const place = (A, id, x, y, o) => L2People.place(A, id, x, y, o);
-  const lamp = (A, x, y, col = '#ffb45a') => { A.prop('lamp', x, y, { color: col }); A.light(x + .5, y, { r: 5.5, color: col, i: .95 }); };
+  const lamp = (A, x, y, col = '#ffb45a') => { A.prop('lamp', x, y, { color: col }); A.light(x + .5, y, { r: 5.5, color: col, i: .95, lamp: true }); };
 
   /* ======================= the city ======================= */
   // The city is laid out on a 72 x 66 plan, then stretched as it's built: every road becomes two
@@ -180,6 +180,9 @@ const L2World = (() => {
     for (const [x, y] of [[26, 40], [52, 12], [12, 52], [40, 25.6]]) A.prop('steam', x, y, { solid: false });
     for (const [x, y] of [[30.6, 50.6], [46.2, 50.6], [37.5, 38.2]]) A.prop('bags', x, y, { solid: false });
     A.prop('mailbox', 27.6, 33.5); A.prop('stopsign', 28.6, 34.6); A.prop('trafficlight', 23.6, 24.4); A.prop('trafficlight', 53.6, 24.4); A.prop('trafficlight', 27.6, 50.4); A.prop('trafficlight', 50.4, 53.4);
+    // somewhere to get out of sight, when there's something to get out of sight of; and things to throw
+    for (const [x, y, l] of [[29.6, 36.2, 'Crouch behind the bus shelter'], [29.2, 40.6, 'Shut yourself in the phone box'], [18.3, 23.7, 'Get down behind the bins'], [30.6, 51, 'Get down behind the bins'], [38.6, 51, 'Get down behind the bins'], [46.5, 51, 'Get down behind the bins'], [24.4, 30.2, 'Lie flat behind the parked car'], [24.4, 43.2, 'Lie flat behind the parked car'], [12.6, 37.6, 'Stand behind the tree'], [12.6, 31, 'Stand behind the tree'], [31.6, 28, 'Duck down inside the news stand'], [45.2, 55, 'Get under the hot dog cart'], [58, 24.3, 'Crouch behind the patrol car'], [55.8, 40.6, 'Stand behind the tree'], [69.6, 44.8, 'Stand behind the tree'], [41, 58.2, 'Get down behind the bench'], [6, 55.6, 'Kneel down among the graves'], [16, 55.6, 'Kneel down among the graves'], [5, 24.2, 'Stand behind the tree'], [64, 58, 'Crouch below the embankment wall']]) L2Night.hide(A, x, y, l);
+    for (const [x, y] of [[17.2, 24], [30.2, 51.2], [38.2, 38.6], [46, 51.2], [35, 57.8], [66, 24], [28.4, 47], [60, 49]]) L2Night.bottle(A, x, y);
     traffic(A0, ST);
     // the dark: a little light from windows, more from the streetlamps
     clearOfBuildings(A0.root);
@@ -244,7 +247,13 @@ const L2World = (() => {
 
   /* ======================= the Meridian car park ======================= */
   function garage(A, mk) {
-    room(A, mk, 20, 14, { floor: 'concrete', wall: 'concrete', height: 3, hangN: [{ kind: 'door', at: 1.7, w: 1.6, y: 0, h: 2.3, color: '#9aa1a8', label: 'LIFT · CASINO', labelColor: '#e8d7a8' }] });
+    // when Mori is waiting, the lights are out (and something put them out)
+    const out = L2.has('moriGarage') && !S().clues.rabbit && !L2.has('garagePower');
+    room(A, mk, 20, 14, { floor: 'concrete', wall: 'concrete', height: 3, hangN: [{ kind: 'door', at: 1.7, w: 1.6, y: 0, h: 2.3, color: '#9aa1a8', label: 'LIFT · CASINO', labelColor: '#e8d7a8' }, { kind: 'door', at: 18.7, w: 1.1, y: 0, h: 2.2, color: '#5a5f55', label: 'SERVICE', labelColor: '#ffcf6a' }] });
+    A.use(19.2, .9, 'The service door', act('serviceDoor'), { r: 1.2 });
+    A.prop('fusebox', 18.9, 9.6, { on: !out }); A.use(19, 10.4, 'The fuse board', act('garageFuse'), { r: 1.4, when: () => out });
+    for (const [x, y] of [[7, 5.1], [12.9, 5.1], [5.6, 9.4], [12.4, 9.4], [15.8, 5.1]]) L2Night.hide(A, x, y, 'Get down between the cars');
+    L2Night.bottle(A, 19, 12.6); L2Night.bottle(A, .8, 13.2);
     for (const x of [4.5, 10.5, 16.5]) for (const y of [5.5, 9.5]) A.prop('pillar', x, y, { h: 3, color: '#6a6e74' });
     // a row of bays along the back wall, 3 m wide; the first one, by the ramp, is kept clear for the lift
     const iso = c => c.transform(32, 16, -32, 16, 0, 0); // draw on the floor in metres
@@ -265,11 +274,12 @@ const L2World = (() => {
     for (let i = 0; i < 5; i++) A.prop('car', 2.5 + i * 3.4, 11.85, { color: ['#1d1d1d', '#3a4252', '#5a4a2a', '#2b3a55', '#6a1e1e'][i] });
     A.prop('vending', 19, 7.5); A.use(18.2, 7.5, 'A vending machine', act('vending'), { r: 1.4 });
     A.use(2.5, .8, 'Take the lift up to the casino', act('toFloor', 'garage'), { r: 1.6 });
-    A.prop('counter', 1.4, 9.4, { w: 1.2, d: .9, color: '#3a4250', top: '#5a6270' }); place(A, 'stan', 2, 9, { sit: true, face: 1, r: 1.4 });
+    A.prop('counter', 1.4, 9.4, { w: 1.2, d: .9, color: '#3a4250', top: '#5a6270' }); if (!out) place(A, 'stan', 2, 9, { sit: true, face: 1, r: 1.4 });
     exit(A, 0, 7, 'The ramp up to the street', act('exitGarage'), 'e');
-    if (L2.has('moriGarage') && !S().clues.drive) { A.person({ x: 13, y: 7, face: 1, skin: '#e8c4a8', hair: '#111', coat: '#2b2f36', pants: '#1c1f24', longHair: true }); A.use(13, 7, 'Detective Mori', () => L2.act(S().clues.rabbit ? 'password' : 'moriRabbit'), { r: 1.8 }); }
-    for (const [x, y] of [[4, 4], [10, 4], [16, 4], [4, 10], [10, 10], [16, 10]]) A.light(x, y, { r: 5, color: '#d8ecff', i: .9, flicker: x === 10 && y === 4 ? .9 : 0 });
-    return { spawn: [1.2, 7, 0], entries: { street: [1.2, 7, 0], lift: [2.5, 1.8, 0] }, dark: .6, bg: '#060709', name: 'the car park' };
+    if (L2.has('moriGarage') && !S().clues.drive && !out) { A.person({ x: 13, y: 7, face: 1, skin: '#e8c4a8', hair: '#111', coat: '#2b2f36', pants: '#1c1f24', longHair: true }); A.use(13, 7, 'Detective Mori', () => L2.act(S().clues.rabbit ? 'password' : 'moriRabbit'), { r: 1.8 }); }
+    for (const [x, y] of [[4, 4], [10, 4], [16, 4], [4, 10], [10, 10], [16, 10]]) if (!out) A.light(x, y, { r: 5, color: '#d8ecff', i: .9, flicker: x === 10 && y === 4 ? .9 : 0 });
+    if (out) { A.light(19.4, 10, { r: 2, color: '#ff5a3a', i: .7, flicker: .5 }); A.light(2.5, .8, { r: 2.4, color: '#e8d7a8', i: .7 }); }
+    return { spawn: [1.2, 7, 0], entries: { street: [1.2, 7, 0], lift: [2.5, 1.8, 0], service: [19.2, 1.5, 0] }, dark: out ? .9 : .6, lurk: out ? [[16, 7.4], [11, 7.4], [14, 11]] : null, near: 8, bg: '#060709', name: 'the car park' };
   }
 
   /* ======================= the casino floor ======================= */
@@ -362,13 +372,14 @@ const L2World = (() => {
 
   /* ======================= The Eye ======================= */
   function eye(A, mk) {
-    room(A, mk, 12, 9, { floor: 'kitchen', wall: 'dark', height: 2.8 });
+    room(A, mk, 12, 9, { floor: 'kitchen', wall: 'dark', height: 2.8, hangW: [{ kind: 'door', at: 5, w: 1.3, y: 0, h: 2.2, color: '#3a4a44', label: 'ARCHIVE ↓', labelColor: '#9fe0a8' }] });
+    A.use(.8, 5.7, 'The stairs down to the archive', act('toService', 'eye'), { r: 1.3 });
     A.prop('screens', 1, .3, { w: 5 }); A.prop('screens', 6.5, .3, { w: 4 });
-    A.prop('desk', 2, 2.4, { w: 4, d: .9, screen: true }); A.use(4, 3.8, 'The CCTV archive', act('cctv'), { r: 1.6 });
-    A.prop('chair', 4, 4); A.prop('desk', 8, 4.5, { w: 1.6, d: .8, lamp: true }); A.use(8.8, 5.6, 'A mug on the desk', act('mug'), { r: 1.3 });
+    A.prop('desk', 2, 2.4, { w: 4, d: .9, screen: true }); A.use(4, 3.8, 'The tape desk', act('cctv'), { r: 1.6 });
+    A.prop('chair', 4, 4); A.prop('desk', 8, 4.5, { w: 1.6, d: .8, lamp: true }); A.use(8.8, 5.6, 'Rourke\'s desk', act('mug'), { r: 1.3 });
     exit(A, 2, 8, 'Back to the casino floor', act('toFloor', 'eye'));
     A.light(5, 1.5, { r: 6, color: '#6fc3e8', i: .9 }); A.light(8.5, 4.5, { r: 3, color: '#ffd9a0', i: .7 });
-    return { spawn: [2.5, 7.3, 0], dark: .5, bg: '#020304', name: 'The Eye' };
+    return { spawn: [2.5, 7.3, 0], entries: { service: [1.6, 5.7, 0] }, dark: .5, bg: '#020304', name: 'The Eye' };
   }
 
   /* ======================= the Salon ======================= */
@@ -401,7 +412,7 @@ const L2World = (() => {
     if (!horror) { place(A, 'lupe', 3.4, 14, { face: -1 }); A.prop('trolley', 4.1, 12.8); A.use(4.2, 12, 'Lupe\'s trolley', async () => { await L2.ui.say([{ who: 'narr', text: '*Towels, little soaps, and a box of the mints they leave on pillows. You take one. Lupe pretends not to see.*' }]); L2Bottle.state.crave = Math.max(0, L2Bottle.state.crave - 3); L2Bottle.apply(); }, { r: 1.1 }); for (const y of [4.5, 20, 27]) A.prop('plant', 4.4, y); }
     exit(A, 2, 29, horror ? 'The lift' : 'Lift down to the casino', horror ? act('horrorLift') : act('toFloor', 'lift'));
     const ls = []; for (let i = 0; i < 6; i++) ls.push(A.light(2.5, 2 + i * 5, { r: 4.5, color: horror ? '#ff2a2a' : '#ffd9a0', i: .9, flicker: horror ? .9 : 0 }));
-    return { spawn: [2.5, 28, 0], entries: { lift: [2.5, 28, 0], roof: [2.5, 1.6, 0], room: [1.6, 26.5, 0] }, dark: horror ? .7 : .5, darkColor: horror ? 'rgba(30,2,4,1)' : undefined, bg: '#0a0806', soft: true, name: 'the seventeenth floor' };
+    return { spawn: [2.5, 28, 0], entries: { lift: [2.5, 28, 0], roof: [2.5, 1.6, 0], room: [1.6, 26.5, 0], run: [2.5, 23.4, 0] }, dark: horror ? .7 : .5, darkColor: horror ? 'rgba(30,2,4,1)' : undefined, bg: '#0a0806', soft: true, name: 'the seventeenth floor' };
   }
   function hotelRoom(A, mk) {
     room(A, mk, 9, 8, { floor: 'hotel', wall: 'paper', stripes: true, hangN: [{ kind: 'window', at: 2, w: 4, y: .5, h: 2 }], hangW: [{ kind: 'tv', at: 3.2, w: 1.3, y: 1.2, h: .75 }, { kind: 'picture', at: 5.6, w: 1, y: 1.2, h: .8, color: '#3a5a6a', frame: '#c9a14a' }, { kind: 'door', at: .8, w: 1, y: 0, h: 2.2, color: '#e8e2d4', label: 'BATH', labelColor: '#c9a14a' }] });
@@ -451,9 +462,56 @@ const L2World = (() => {
     A.use(9.6, 7.2, 'Boxes, half packed', () => L2.ui.say([{ who: 'narr', text: '*KITCHEN, in Nora\'s sister\'s handwriting. She started packing the house up and couldn\'t finish. The tape is still on the roll, the roll still on the box.*' }]), { r: 1.2 });
     A.use(6.8, 6.6, 'Nora\'s red coat', async () => { await L2.ui.say([{ who: 'narr', text: '*Her red coat, on the hook by the door, where it always was. You put your face in it. It still smells of her, very faintly, under the dust.*' }]); if (!L2.has('coat')) { L2.set('coat'); L2Life.lift(5, 'her coat'); } }, { r: 1.1 });
     L2Life.keeps(A, 'house');
+    A.prop('stairs', 9.3, 4, { w: 1.6, d: 1.1 }); A.use(9, 4.6, 'The stairs', act('upstairs'), { r: 1.3 });
+    for (const [x, y, l] of [[1.4, 4.4, 'Get down behind the sofa'], [7.4, 2.2, 'Under the kitchen table'], [6.2, 6.8, 'Stand behind the coats']]) L2Night.hide(A, x, y, l);
     exit(A, 5, 8, 'Back out to Calder Street', act('toStreet', 'house'));
     A.light(5, 4, { r: 5, color: '#8a9ab8', i: .55 }); A.light(1.4, 3.4, { r: 3, color: '#ffd9a0', i: .6, z: 1.6 });
-    return { spawn: [5.5, 7.3, 0], dark: .65, bg: '#05060a', soft: true, name: '17 Calder Street' };
+    return { spawn: [5.5, 7.3, 0], entries: { stairs: [8.6, 5, 0] }, dark: .65, bg: '#05060a', soft: true, name: '17 Calder Street' };
+  }
+  // a floor plan in letters: # is a wall a person can't see or walk through, anything else is floor
+  function plan(A, mk, rows, o) {
+    mk(rows[0].length, rows.length, o.floor); A.wall(0, 0, rows[0].length, 'n', { style: o.wall, height: 2.8, hang: o.hangN || [] }); A.wall(0, 0, rows.length, 'w', { style: o.wall, height: 2.8, hang: o.hangW || [] });
+    rows.forEach((r, y) => { for (let x = 0; x < r.length; x++) if (r[x] === '#') { let n = 1; while (r[x + n] === '#') n++; A.block(x, y, n, 1, { height: o.height || 1.5, style: o.block, id: 'plan', lit: 0 }); x += n; } });
+  }
+  // upstairs: nobody has been up here in a year. Almost nobody
+  function upstairs(A, mk) {
+    plan(A, mk, ['......#........', '......#........', '......#........', '......#........', '##.######.#####', '...............', '...............', '###.#####.#####', '......#........', '......#........', '......#........'],
+      { floor: 'wood', wall: '#5a5248', block: 'partition', height: 1.45, hangN: [{ kind: 'window', at: 1.6, w: 1.8, y: .9, h: 1.3 }, { kind: 'window', at: 10, w: 2.2, y: .9, h: 1.4 }], hangW: [{ kind: 'picture', at: 1.4, w: 1.2, y: 1.1, h: .9, color: '#f4efe0', frame: '#8a5a3a', draw: crayon }] });
+    // Ellie and Sam's room
+    A.prop('rug', 1.8, 1.8, { w: 2, d: 1.4, color: '#6a4a8a' }); A.prop('bed', .3, .4, { sheet: '#8a6ab8' }); A.prop('bed', 4.6, .4, { sheet: '#b04a3a' }); A.prop('desk', 2.6, .2, { w: 1.2, d: .6, color: '#c8b088', top: '#dcc8a0' }); A.prop('toys', 4.2, 3); A.prop('wardrobe', .1, 3.3, { w: 1.1 });
+    A.use(3.2, 1.3, 'Ellie\'s desk', act('ellieDesk'), { r: 1 }); A.use(1.7, 1.4, 'Ellie\'s bed', act('ellieBed'), { r: 1 }); A.use(4.1, 1.8, 'Sam\'s bed', act('samBed'), { r: 1 });
+    // yours
+    A.prop('bed2', 9.4, .5); A.prop('wardrobe', 13.2, .1, { w: 1.4 }); A.prop('desk', 7.3, .2, { w: 1.4, d: .6, color: '#5a4632' }); A.prop('boxes', 7.4, 2.8); A.prop('bags', 12.4, 2.6, { solid: false });
+    A.use(8, 1.3, 'The dresser', act('dresser'), { r: 1.2 }); A.use(11.9, 1.4, 'Your side of the bed', act('ourBed'), { r: 1.1 });
+    // the landing, the bathroom, the box room
+    A.prop('radiator', 5.6, 5.05, { w: 1.6 }); A.use(6.4, 5.7, 'Something under the radiator', act('landing'), { r: 1.1, when: () => !S().clues.lanyard });
+    A.prop('stairs', 13.1, 5.1, { w: 1.6, d: 1.2, down: true }); A.use(12.9, 6.2, 'Back downstairs', act('downstairs'), { r: 1.2 });
+    A.prop('kitchen', .4, 8.1, { w: 1.6, color: '#e8e6e0' }); A.prop('mirror', 3, 8.1); A.prop('boxes', 8, 8.6, { label: 'LOFT' }); A.prop('bookcase', 12, 8.1, { w: 1.6 });
+    for (const [x, y, l] of [[.8, 2.9, 'Get into the wardrobe'], [4.2, 2.6, 'Under Sam\'s bed'], [13.6, 1.3, 'Get into the wardrobe'], [9.2, 2.8, 'Under the bed'], [4.8, 9.6, 'Behind the shower curtain'], [9.4, 9.6, 'In among the boxes'], [13.8, 9.4, 'Behind the bookcase']]) L2Night.hide(A, x, y, l);
+    L2Night.bottle(A, 1.2, 9.4, 'A glass bubble-bath bottle'); L2Night.bottle(A, 13.6, 3.2, 'An empty perfume bottle');
+    A.light(2.4, .8, { r: 3.4, color: '#8a9ab8', i: .5 }); A.light(11, .8, { r: 3.8, color: '#8a9ab8', i: .5 }); A.light(13.6, 6.4, { r: 2.4, color: '#8a9ab8', i: .45 });
+    const come = L2.has('houseHeard') && !(S().clues.lanyard && S().clues.search && S().clues.biskit);
+    return { spawn: [12.4, 6.2, 0], dark: .84, lurk: come ? [[3, 9.4], [10, 9.6], [9, 3], [3, 3]] : null, near: 7, bg: '#040509', soft: true, name: 'upstairs' };
+  }
+  // the service level, under the casino: laundry, plant, and a year of tapes in the dark
+  function service(A, mk) {
+    const on = L2.has('svPower');
+    plan(A, mk, ['....#......#.....#........', '....#......#.....#........', '....#......#.....#........', '#.####.######.######.#####', '..........................', '.####.####.#####.#####.###', '.#......#..#.......#......', '.#......#..#.......#......', '.#......#..#.......#......', '.###.####..####.####.##.##', '..........................', '###.#####.###########.####', '......#.........#.........', '......#.........#.........', '......#.........#.........'],
+      { floor: 'concrete', wall: 'concrete', block: 'concrete', height: 1.45, hangN: [{ kind: 'door', at: .8, w: 1.2, y: 0, h: 2.2, color: '#5a5f55', label: 'CAR PARK', labelColor: '#cfe0ff' }] });
+    A.use(1.4, .9, 'Back up to the car park', act('toGarage', 'service'), { r: 1.2 });
+    A.prop('stairs', 23.6, 12.1, { w: 1.8, d: 1.2 }); A.use(23.4, 13.7, 'The stairs up to The Eye', act('toEye'), { r: 1.3 });
+    // the racks
+    for (const [k, x, y, l] of [['doors', 6.6, .1, 'RACK 1 · DOORS'], ['cars', 21.4, 6.1, 'RACK 2 · CAR PARK'], ['rooms', .2, 12.1, 'RACK 3 · ROOMS']]) { A.prop('reels', x, y, { label: l }); A.use(x + 1.2, y + 1.2, l.charAt(0) + l.slice(1).toLowerCase(), act('rack', k), { r: 1.4 }); }
+    A.prop('fusebox', 13.6, .1, { on }); A.use(14.1, .9, 'The fuse board', act('serviceFuse'), { r: 1.6, when: () => !L2.has('svPower') });
+    A.prop('filing', 12, 12.1); A.use(11, 12.8, 'A sheet pinned to the wall', act('dayWall'), { r: 1.4 }); A.decal(10.6, 12, c => { c.fillStyle = 'rgba(240,236,220,.7)'; c.beginPath(); c.moveTo(0, 0); c.lineTo(14, 7); c.lineTo(2, 13); c.lineTo(-12, 6); c.fill(); });
+    // laundry, plant, junk
+    for (const [x, y] of [[3, 6.2], [5, 6.2]]) A.prop('trolley', x, y); for (const [x, y] of [[13.2, 6.4], [15.4, 6.4], [17.6, 6.4]]) A.prop('tank', x, y); for (const [x, y] of [[9, 1.4], [19, 1], [24.6, 1.6], [12.6, 14.4], [20, 14.4], [5.4, 14.4]]) A.prop('crate', x, y, { color: '#4a4636' }); A.prop('steam', 10.4, 7.4, { solid: false }); A.prop('steam', 20.4, 4.6, { solid: false }); A.prop('puddle', 16, 10.4, { r: .8, solid: false, depth: -1 }); A.prop('puddle', 5, 4.4, { r: .7, solid: false, depth: -1 });
+    for (const [x, y] of [[2.8, .1], [9.8, .1], [15.8, .1], [2.2, 7.9], [12.2, 7.9], [24.8, 6.1], [4.6, 12.1], [14.8, 12.1], [18, 12.1]]) { A.prop('locker', x, y); L2Night.hide(A, x + .5, y === 7.9 ? 7.5 : y + 1.1, 'Get into the locker', { r: 1.3 }); }
+    L2Night.hide(A, 5.8, 7.2, 'Get in among the laundry');
+    for (const [x, y] of [[.5, 10.5], [25.4, 4.5], [8, 14.4], [22, 2]]) L2Night.bottle(A, x, y);
+    A.light(1.4, .8, { r: 3, color: '#cfe0ff', i: .8 }); A.light(23.6, 13.4, { r: 3.4, color: '#9fe0a8', i: .8 }); A.light(14, .6, { r: 1.8, color: on ? '#6fdc84' : '#ff5a3a', i: .7, flicker: .3 }); A.light(13, 4.5, { r: 3, color: '#ffd9a0', i: .6, flicker: .9 }); A.light(11, 12.4, { r: 2, color: '#ffd9a0', i: .6 });
+    if (on) for (const [x, y] of [[7.6, 1.6], [22, 7.4], [2.6, 13.4], [5, 4.5], [20.5, 4.5], [9.8, 10.5], [19, 10.5], [3, 10.5]]) A.light(x, y, { r: 4.2, color: '#ffe6b8', i: .85 });
+    return { spawn: [1.4, 1.6, 0], entries: { garage: [1.4, 1.6, 0], eye: [23, 13.9, 0] }, dark: on ? .74 : .9, lurk: S().clues.cctv ? null : [[10, 7.5], [16, 10.5], [18, 4.5], [5, 10.5]], near: 10, bg: '#030405', name: 'the service level' };
   }
   function familyPhoto(c, q, z) { const [a, b, cc] = q; const mx = (a[0] + cc[0]) / 2, my = (a[1] + cc[1]) / 2; const ppl = [[-12, 0, 9], [-3, 3, 7], [5, 5, 5], [13, 0, 9]]; for (const [dx, dy, r] of ppl) { c.fillStyle = '#7a6a5a'; c.beginPath(); c.arc(mx + dx * z, my + (dy - 6) * z, r * .45 * z, 0, 7); c.fill(); c.fillRect(mx + (dx - r * .4) * z, my + (dy - 2) * z, r * .8 * z, r * 1.2 * z); } }
   function crayon(c, q, z) { const [a, b, cc] = q; const mx = (a[0] + cc[0]) / 2, my = (a[1] + cc[1]) / 2; c.fillStyle = '#8a3ab8'; c.beginPath(); c.arc(mx + 8 * z, my - 10 * z, 5 * z, 0, 7); c.fill(); c.strokeStyle = '#222'; c.lineWidth = 1; for (let i = 0; i < 4; i++) { c.beginPath(); c.arc(mx + (-12 + i * 7) * z, my, 2 * z, 0, 7); c.moveTo(mx + (-12 + i * 7) * z, my + 2 * z); c.lineTo(mx + (-12 + i * 7) * z, my + 9 * z); c.stroke(); } }
@@ -582,5 +640,5 @@ const L2World = (() => {
     return { spawn: [5.5, 8.4, 0], dark: .25, bg: '#0a0604', soft: true, name: 'the Rusty Spur' };
   }
 
-  return { city, clinic, garage, floor, eye, salon, corridor, room: hotelRoom, roof, house, lowtide, diner, shop, pawn, police, chapel, cemetery, spur };
+  return { city, clinic, garage, floor, eye, salon, corridor, room: hotelRoom, roof, house, upstairs, service, lowtide, diner, shop, pawn, police, chapel, cemetery, spur };
 })();
