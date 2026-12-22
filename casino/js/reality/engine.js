@@ -65,7 +65,7 @@ const R3 = (() => {
     wall(x, y, len, side, o = {}) { const t = { kind: 'wall', x, y, len, side, h: o.height || 2.8, style: o.style || 'plaster', o }; M.things.push(t); return t; },
     prop(kind, x, y, o = {}) { const t = { kind, x, y, o, foot: o.solid === false ? null : (o.foot || null) }; M.things.push(t); if (ISOART.solidProp(kind)) { const f = ISOART.foot(kind, x, y, o); t.box = f; if (o.solid !== false && !o.foot) t.foot = f; } return t; },
     person(o) { const t = { kind: 'person', x: o.x, y: o.y, o, face: o.face != null ? o.face : 1, phase: Math.random() * 9 }; t.foot = [o.x - .25, o.y - .25, o.x + .25, o.y + .25]; M.things.push(t); return t; },
-    light(x, y, o = {}) { const l = { x, y, z: o.z != null ? o.z : 2.5, r: o.r || 5, color: o.color || '#ffcf8a', i: o.i != null ? o.i : 1, flicker: o.flicker || 0, base: o.i != null ? o.i : 1 }; M.lights.push(l); return l; },
+    light(x, y, o = {}) { const l = { x, y, z: o.z != null ? o.z : 2.5, r: o.r || 5, color: o.color || '#ffcf8a', i: o.i != null ? o.i : 1, flicker: o.flicker || 0, base: o.i != null ? o.i : 1, lamp: !!o.lamp }; M.lights.push(l); return l; },
     use(x, y, label, fn, o = {}) { const u = { x, y, label, fn, r: o.r || 1.3, when: o.when }; uses.push(u); return u; },
     sign(x, y, text, o = {}) { if (o.glow !== false) api.light(x + .5, y + .6, { r: Math.min(4, 1.5 + text.length * .12), color: o.color || '#ff3b6b', i: .55, z: o.z || 2.6 }); return api.add({ kind: 'sign', x, y, o: { text, ...o } }); },
   };
@@ -150,7 +150,8 @@ const R3 = (() => {
   const UPRIGHT = new Set(['stool', 'chair', 'bin', 'lamp', 'plant', 'hydrant', 'mailbox', 'trafficlight', 'stopsign', 'floorlamp', 'ivstand', 'coatrack', 'cafetable', 'grave', 'tree', 'phone', 'column']); // small things that stand up, with no footprint of their own
   function drawMe(t) {
     const [sx, sy] = toScreen(P.x, P.y);
-    ISOART.person(ctx, sx, sy, zoom, me(), P.dir, t, P.moving ? P.step : 0, V, true);
+    ctx.save(); if (P.hidden) ctx.globalAlpha = .22; // tucked in somewhere (night.js)
+    ISOART.person(ctx, sx, sy, zoom, me(), P.dir, t, P.moving ? P.step : 0, V, true); ctx.restore();
   }
   function me() {
     const L = typeof Looks !== 'undefined' ? Looks.get() : {}; const s = typeof Looks !== 'undefined' ? Looks.sprite(L) : {};
@@ -347,6 +348,7 @@ const R3 = (() => {
     const sp = typeof at === 'string' ? (info.entries && info.entries[at]) || info.spawn : at || info.spawn || [1, 1, 0];
     P.x = sp[0]; P.y = sp[1]; P.yaw = sp[2] || 0; P.vx = P.vy = 0;
     const [cx, cy] = iso(P.x, P.y, 1); cam.x = cx; cam.y = cy;
+    if (typeof L2Night !== 'undefined') L2Night.enter(name); // who else is in here
     if (host) { host.classList.remove('fading'); if (el) { el.prompt.textContent = ''; el.prompt.classList.remove('on'); el.useBtn.classList.remove('on'); } }
   }
   // look at a spot (for the games on the floor); view(null) gives the camera back

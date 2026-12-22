@@ -702,12 +702,45 @@ tables, roulette, craps, baccarat, Crazy 4 Poker, Ultimate Texas Hold'em, Three 
 It Ride. The high-limit Salon has blackjack, Crazy 4 Poker and Mississippi Stud. The poker games
 (the Thursday game at Sully's, Mr. Chen's table) use the same engine as the dream's Back Room.
 
-**Puzzles:**
-- **The count.** Count a shoe of cards with Hi-Lo to get your old badge switched back on.
-- **The footage.** Pick the three camera log entries that break a man's alibi.
-- **The ledger.** Spot the laundering sessions in the high-limit ledger.
-- **The password.** Your daughter set it. Her drawing has the answer.
-- **What you know.** Put the whole case together before you go up to the roof.
+**The case is open.** Once you've been through the box in your car, Level 2 stops telling you where to go.
+The 📓 notebook's **Leads** tab (`js/reality/case.js`) holds questions, what you've heard about each, and
+nothing else: who knew you'd be away, what they wanted in the house, where everybody was, what you'd found
+before the trip, and more as you dig. Work them in any order, and pin one to see it at the top of the
+screen. Stuck? **Think it through** gives a nudge, and pressing it again says it plainly.
+- **Detective Mori** rings when you have three solid things (of the footage, Tommy's confession, the
+  ledger, the lanyard clip and the searched bedroom), whichever three they are.
+- **Two ways to the tapes.** Tommy switches your badge back on if you can count for him; or Stan in the
+  car park booth lends you the service key, for a game of dice or one of Gus's hot dogs.
+- **Three ways into the Salon.** Show $10,000, win the Harbour game at Sully's, or do Raj's favour.
+
+**Puzzles and wagers:**
+- **Tommy's shoe.** Three runs through the deck, each harder, and you call the exact Hi-Lo count. Two out
+  of three does it, and you can bet up to $500 on yourself each time.
+- **Stan's dice.** First to 50: roll as often as you dare, but a one loses the turn. $200 against the key.
+- **The archive.** A dark service level under the casino. Reels are filed by the day of the year, and
+  you need the three for 17 October. Pull the wrong one and the noise carries.
+- **The tape desk.** Scrub through three cameras to find who used Rourke's badge and when the grey car
+  really left and came back. One recorder's clock is wrong; something on all three tapes tells you by how much.
+- **The ledger.** Thirteen lines from the high-limit room, four of them washing money. Margaux takes bets
+  of up to $5,000 on you getting it right first time.
+- **The fuse boards.** Balance the generator to get the lights back in the car park and the archive.
+- **The password.** Your daughter set it. Her drawing has half the answer; the rest is in her room.
+- **The roof.** Augustin Vale lies five times. Answer each lie with something you found. Break three and
+  he's finished; lose your nerve and you go back down to find what you're missing.
+
+**The long night** (`js/reality/night.js`). The Barman isn't only what the craving brings. He walks the city,
+and he's waiting in the dark places: the archive, the car park with the lights out, upstairs at Calder
+Street, the hotel corridor.
+- **He has senses.** He sees you further off when you're in the light, running or carrying a lit torch, and
+  hardly at all from behind. He hears running. A line under your bars says how much he knows.
+- **Getting away.** Break his line of sight and hide (lockers, wardrobes, behind cars and bins), and hold
+  your breath while he's close. Public places are safe; dark ones aren't, because he follows you in. A cab works too.
+- **Light and noise.** Lamps slow him until they burst. A thrown bottle (Q, or 🍾) sends him to the sound.
+- **The night gets later** with every big piece of the case, not with the clock on your wall: more streetlights
+  dead, sharper eyes, faster feet.
+- **Three hearts.** Each catch costs one. A proper sleep in a real bed, the circle at St Brigid's and your
+  wedding ring each win one back.
+- **If you never drank in the dream** he's slower, blinder and rarer. Sober, he can't see you at all.
 
 **Endings.** On the roof the paths split three ways. Each ending closes with a scene with your
 doctor.
@@ -724,7 +757,7 @@ for all three.
   dream.
 - The **fragments** you found in the dream are waiting in a box in your car.
 - **Home.** 17 Calder Street is still there, the police tape still on the gatepost. Your key still
-  fits. Nothing in it is needed for the story; it's there if you want it.
+  fits. Downstairs is memories. Upstairs, in the dark, is evidence.
 
 **Playing for real money.** You can sit down at the tables and slots with the money in your
 wallet. Your dream bankroll is kept safe and comes back when you return to the dream.
@@ -854,7 +887,7 @@ where the Thursday meeting happens) and the river take the edge off the craving.
 
 **Money, awake.** In the dream, money was the whole game. Awake, it's what gets you through the
 night, and the Meridian is still the only place in the city where it can turn into more: the tables,
-the slots and the floor games all use your real wallet (you wake with $2,400). The 📓 notebook's
+the slots and the floor games all use your real wallet (you wake with $1,000). The 📓 notebook's
 Money page keeps track.
 - **Kit**, at Sully's Pawn & Hardware. The basics:
   - 🔦 a torch ($120): your own light, so the Barman slows down and you only have to outlast it for
