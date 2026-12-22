@@ -1311,3 +1311,20 @@ spots and buttons; the arrow keys change the selected chip; Enter or Space on a 
 chip and Backspace takes one off. Each spot announces its name and current bet, and results and the
 session profit and loss are read out as they change. On touch screens the buttons are sized for
 fingers.
+
+## Tests
+
+```
+node tests/run.js                 # everything, about three minutes
+node tests/run.js level2          # one level
+node tests/run.js level3 ending   # anything matching all the words
+```
+
+They need Node and Playwright with Chromium. Each case plays the real game in its own browser: a new
+player's first steps, saves, every table (the bankroll has to match the wins and losses to the penny),
+the slots, a poker tournament, Level 2's case through its real panels and all its endings, the Barman,
+everything you can use in the bedsit and Level 3's endings. `files.test.js` also builds the website copy
+and the private copy and starts a game in each. `PAGE=<url>` tests another copy, `JOBS=2` runs fewer at
+once. Nothing in a test reaches the internet, so real AI chat isn't covered.
+
+`tools/build-artifact.py <new-folder>` packages the private copy for claude.ai.
