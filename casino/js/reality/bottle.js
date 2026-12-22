@@ -264,7 +264,7 @@ const L2Bottle = (() => {
       h('p.l2-obj2', d.path === 'sober' ? 'Sober. One day at a time.' : d.path === 'gaveIn' ? 'You stopped fighting it.' : `A drinking problem (${SEV[d.sev]}).`),
       h('p.l2-read', d.path ? (d.path === 'sober' ? 'You told the truth, poured it out, called for help and said no. The cravings have let go of you, for today.' : `${d.drinks} drinks since you woke. The cravings come back faster each time, and you meet them at the bar.`) : `It comes back if you go without: sweats, then nausea, then the shakes. How hard it hits comes from how much you drank in the dream. ${d.drinks ? `${d.drinks} drink${d.drinks > 1 ? 's' : ''} since you woke.` : ''}`),
       !d.path ? h('div.l2-clue', h('b', 'Getting through it'),
-        
+
         h('p', `${tick(d.steps.admit)} Tell Dr. Okafor the truth`), h('p', `${tick(d.steps.flask)} The flask in your glovebox`), h('p', `${tick(d.steps.sponsor)} ${d.steps.sponsorOffered ? 'Call Detective Mori when it gets loud (☰ menu)' : 'Someone who understands'}`), h('p', `${tick(refusals() >= 3)} Turn down three drinks (${refusals()} of 3)`)) : null,
       L2Night.rules(),
       !d.path ? h('p.l2-hint', `Or don't. Six drinks and the struggle is over, one way.`) : null,

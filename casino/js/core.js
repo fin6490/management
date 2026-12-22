@@ -149,6 +149,15 @@ const SFX = (() => {
     beep(n = 1) { for (let i = 0; i < n; i++) tone(2100, 0.09, 'square', 0.04, i * 0.17); },
     hum(dur = 30) { wash(dur, 90, 110, 0.035, 0.4, 'lowpass', 1.2); },
     kettle(dur = 4) { wash(dur, 320, 2400, 0.09, dur * 0.6, 'bandpass', 1.1); wash(0.9, 1200, 500, 0.07, 0.05, 'lowpass', 0.7, dur - 0.3); tone(1700, 0.08, 'square', 0.03, dur); },
+    // a can: opened, drunk, crushed, dropped; a footstep on carpet (0) or lino (1); the fridge's seal; a car going by in the wet; a body
+    can() { noise(0.03, 3200, 4, 0.4); wash(0.42, 5200, 2600, 0.12, 0.02, 'highpass', 0.7, 0.03); },
+    gulp() { for (let i = 0; i < 3; i++) { tone(150 - i * 12, 0.09, 'sine', 0.09, i * 0.36); tone(95, 0.12, 'sine', 0.07, i * 0.36 + 0.06); } },
+    crush() { for (let i = 0; i < 5; i++) setTimeout(() => noise(0.03, 1800 + Math.random() * 2400, 5, 0.3), i * 28); },
+    tink(v = 1) { noise(0.03, 2600, 6, 0.22 * v); tone(1900 + Math.random() * 500, 0.06, 'sine', 0.02 * v); },
+    step(hard) { noise(hard ? 0.05 : 0.07, hard ? 520 : 190, 1, hard ? 0.07 : 0.1); },
+    fridge(open) { noise(open ? 0.08 : 0.12, open ? 700 : 240, 1, open ? 0.2 : 0.35); if (open) tone(58, 1.6, 'sine', 0.03, 0.1); },
+    car() { wash(3.3, 240, 700, 0.045, 1.5, 'lowpass', 0.7); },
+    thud() { tone(62, 0.28, 'sine', 0.22); noise(0.12, 160, 1, 0.5); },
     ring() { for (const w of [0, 0.4]) { tone(400, 0.35, 'sine', 0.045, w); tone(450, 0.35, 'sine', 0.045, w); } },
   };
 })();
