@@ -14,7 +14,8 @@ class Case {
     const b = await pw.chromium.launch({ args: gl ? ['--use-gl=swiftshader', '--enable-webgl', '--ignore-gpu-blocklist'] : [] }); this.browsers.push(b);
     const c = await b.newContext(phone ? { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true } : { viewport: { width: w, height: h } });
     if (init) await c.addInitScript(init);
-    await c.route(/^https?:/, r => r.abort()); // a test never talks to the outside
+    const home = /^http/.test(PAGE) ? new URL(PAGE).origin + '/' : null; // PAGE=http://localhost:8000/ plays a served copy, pictures and all
+    await c.route(/^https?:/, r => home && r.request().url().startsWith(home) ? r.continue() : r.abort()); // a test never talks to the outside
     const p = await c.newPage(); p.errs = []; this.pages.push(p);
     p.on('pageerror', e => p.errs.push((e.stack || e.message).split('\n').slice(0, 3).join(' | ')));
     p.on('console', m => { if (m.type() === 'error' && !/ERR_|Failed to load|CORS policy/.test(m.text())) p.errs.push(m.text().slice(0, 300)); });

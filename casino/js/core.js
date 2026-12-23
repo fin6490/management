@@ -169,3 +169,6 @@ const SFX = (() => {
 
 // Game modules register themselves here: GAMES[id] = { id, name, icon, blurb, mount(table, ctx) }
 const GAMES = {};
+
+// Pictures' own notes (what's where on a sheet). A copy opened straight from a folder can't fetch, and draws everything itself
+const artNotes = url => typeof location === 'undefined' || location.protocol === 'file:' ? Promise.reject(new Error('no pictures here')) : fetch(url).then(r => { if (!r.ok) throw new Error(url + ' ' + r.status); return r.json(); });

@@ -690,10 +690,57 @@ const World = (() => {
     if (v === 'salon') for (let i = 0; i < W; i += 2) { R(i * T, 4, T * 2 - 2, 22, '#2a2018'); R(i * T + 2, 6, T * 2 - 6, 18, '#1d1a14'); if (i % 6 === 2) { c.fillStyle = '#ffd98a'; c.beginPath(); c.arc(i * T + T, 12, 3, 0, 7); c.fill(); } }
   }
 
+  /* ======================= the modelled town ======================= */
+  // Every map as built and lit in Blender (the-meridian/art), laid exactly over the tiles above: one picture of the
+  // whole place, and a sheet of everything in it that stands up, so you can walk behind a tree or a card table.
+  // Until a picture has arrived (or if it can't), the painted tiles are what you see.
+  const AV = 'a1', AURL = 'assets/map/', pic = u => new Promise((ok, no) => { const i = new Image(); i.onload = () => (i.decode ? i.decode().catch(() => {}) : Promise.resolve()).then(() => ok(i)); i.onerror = no; i.src = AURL + u + '?v=' + AV; });
+  const ART = {};
+  function loadArt(m) {
+    if (ART[m.id]) return ART[m.id]; const n = m.id.replace(':', '_'), town = m.id === 'town', a = ART[m.id] = { ready: false };
+    a.job = Promise.all([artNotes(`${AURL}${n}.json?v=${AV}`), pic(town ? 'town_day.webp' : n + '.webp'), pic(town ? 'town_day_up.webp' : n + '_up.webp')])
+      .then(([j, base, up]) => { Object.assign(a, { px: j.px, up: j.up, base, sheet: felted(m, up), ready: true }); if (felt() !== 'green') a.base = felted(m, base); if (S && S.m === m) resize();
+        if (town) Promise.all([pic('town_night.webp'), pic('town_night_up.webp')]).then(([b, u]) => { a.night = b; a.nsheet = u; }).catch(() => {}); }).catch(() => { a.failed = 1; });
+    return a;
+  }
+  const felt = () => (App.state && App.state.equipped && App.state.equipped.felt) || 'green';
+  // the tables are modelled in green; whoever has bought another cloth sees theirs
+  function felted(m, img) {
+    const f = felt(); if (f === 'green' || !m.tables.length) return img; const t = { blue: [.55, 1.05, 2.0], red: [2.6, .35, .8], black: [.6, .42, .62] }[f]; if (!t) return img;
+    const cv = document.createElement('canvas'); cv.width = img.width; cv.height = img.height; const c = cv.getContext('2d', { willReadFrequently: true }); c.drawImage(img, 0, 0); const d = c.getImageData(0, 0, cv.width, cv.height), p = d.data;
+    for (let i = 0; i < p.length; i += 4) { const R = p[i], G1 = p[i + 1], B = p[i + 2]; if (G1 > R * 1.6 && G1 > B * 1.35 && G1 > 24) { p[i] = f === 'red' ? G1 * 1.05 : R * t[0]; p[i + 1] = f === 'red' ? R * .9 : G1 * t[1] * .62; p[i + 2] = f === 'blue' ? G1 * 1.1 : f === 'red' ? B * .8 : G1 * .42; if (f === 'black') p[i] = G1 * .4, p[i + 1] = G1 * .4; } }
+    c.putImageData(d, 0, 0); return cv;
+  }
+  // people: one modelled figure in layers of plaster, coloured in to each person's look and kept
+  const PPL = { cache: new Map() };
+  Promise.all([artNotes(`${AURL}people.json?v=${AV}`), pic('people.webp')]).then(([j, img]) => { PPL.j = j; PPL.img = img; }).catch(() => {});
+  const mk = (w, hh) => { const cv = document.createElement('canvas'); cv.width = w; cv.height = hh; return cv; };
+  function figure(L, pose, dark) {
+    const id = pose + (dark ? '*' : '') + JSON.stringify([L.shirt, L.pants, L.skin, L.hair, L.style, L.beard, L.glasses, L.shades, L.tie, L.bow, L.chain, L.vest, L.hat]); let cv = PPL.cache.get(id); if (cv) return cv;
+    const { j, img } = PPL; cv = mk(j.w, j.h); const c = cv.getContext('2d'), tmp = mk(j.w, j.h), q = tmp.getContext('2d');
+    if (dark) { c.drawImage(figure(L, pose), 0, 0); c.globalCompositeOperation = 'source-in'; c.fillStyle = '#0a1238'; c.fillRect(0, 0, j.w, j.h); }
+    else {
+      const lay = (n, col) => { const a = j.at[n] && j.at[n][pose]; if (!a || !col) return; q.globalCompositeOperation = 'source-over'; q.clearRect(0, 0, j.w, j.h); q.drawImage(img, a[0], a[1], a[2], a[3], a[4], a[5], a[2], a[3]); q.globalCompositeOperation = 'multiply'; q.fillStyle = col; q.fillRect(a[4], a[5], a[2], a[3]); q.globalCompositeOperation = 'destination-in'; q.drawImage(img, a[0], a[1], a[2], a[3], a[4], a[5], a[2], a[3]); c.drawImage(tmp, 0, 0); };
+      const st = L.style || 'short', H = lift(L.hair || '#3a2a1e');
+      lay('pants', lift(L.pants)); lay('shoes', '#3a302c'); lay('shirt', lift(L.shirt)); lay('white', '#fafafa'); lay('vest', L.vest && lift(L.vest)); lay('tie', L.tie && '#c03040'); lay('bow', L.bow && '#1c1c20'); lay('chain', L.chain && '#ffd25a');
+      lay('skin', L.skin); lay('mouth', '#a4564c'); lay('eyes', '#2a2222'); if (L.beard) { if (L.beard === 'stubble') c.globalAlpha = .35; lay('beard_' + L.beard, H); c.globalAlpha = 1; } lay('brows', H);
+      if (st !== 'bald') lay(j.at['hair_' + st] ? 'hair_' + st : 'hair_short', H); if (L.shades) lay('shades', '#1c1c20'); else if (L.glasses) lay('glasses', '#2a2628'); if (L.hat) { lay('hat', '#6a5446'); lay('band', '#2a201c'); }
+    }
+    if (PPL.cache.size > 900) PPL.cache.clear(); PPL.cache.set(id, cv); return cv;
+  }
+  const lift = hex => { if (!/^#[0-9a-f]{3,6}$/i.test(hex || '')) return hex; const s = hex.length === 4 ? [...hex.slice(1)].map(x => x + x).join('') : hex.slice(1); return '#' + [0, 2, 4].map(i => Math.min(255, Math.round(parseInt(s.slice(i, i + 2), 16) * .92 + 22)).toString(16).padStart(2, '0')).join(''); }; // black cloth still has folds
+  // stood with their feet on (x + .5, y + .78) of the map; TS is a tile on the screen
+  function drawFigure(c, sx, sy, TS, dir, frame, L, dark = 0) {
+    const j = PPL.j, k = TS / j.px, w = j.w * k, hh = j.h * k, left = dir === 'left', pose = (dir === 'up' ? 'up' : dir === 'down' ? 'down' : 'side') + [0, 1, 0, 2][(frame || 0) % 4], x = sx + TS / 2, y = sy + TS * .78;
+    c.fillStyle = 'rgba(0,0,0,.30)'; c.beginPath(); c.ellipse(x + TS * .05, y - TS * .015, TS * .27, TS * .13, 0, 0, 7); c.fill();
+    c.save(); c.imageSmoothingEnabled = true; c.imageSmoothingQuality = 'high'; c.translate(x, y - hh + j.foot * TS); if (left) c.scale(-1, 1); c.drawImage(figure(L, pose), -w / 2, 0, w, hh); if (dark) { c.globalAlpha = dark; c.drawImage(figure(L, pose, true), -w / 2, 0, w, hh); } c.restore();
+  }
+
   /* ======================= sprites ======================= */
   function playerLook() { return Looks.sprite(); }
   // 16x16 pixel person; u = screen pixels per art pixel
   function drawPerson(c, sx, sy, u, dir, frame, L, sil) {
+    if (PPL.j) { if (!sil) drawFigure(c, sx, sy + 3 * u, T * u, dir, frame, L); return; }
     const p = (x, y, w, hh, col) => { c.fillStyle = sil || col; c.fillRect(Math.round(sx + x * u), Math.round(sy + y * u), Math.ceil(w * u), Math.ceil(hh * u)); };
     if (!sil) { c.fillStyle = 'rgba(0,0,0,.28)'; c.beginPath(); c.ellipse(sx + 8 * u, sy + 15 * u, 5 * u, 1.6 * u, 0, 0, 7); c.fill(); }
     const step = frame % 2 ? 1 : 0, side = dir === 'left' || dir === 'right';
@@ -733,6 +780,7 @@ const World = (() => {
   const maps = {};
   function getMap(id) {
     if (!maps[id]) { maps[id] = id === 'town' ? buildTown() : id.startsWith('r:') ? buildRoom(id.slice(2)) : buildInterior(id.slice(2)); prerender(maps[id]); }
+    loadArt(maps[id]);
     return maps[id];
   }
   let S = null; // live state while the world screen is up
@@ -786,10 +834,11 @@ const World = (() => {
   function savePos() { if (!S) return; Object.assign(App.state.world, { map: S.m.id, x: S.p.x, y: S.p.y, dir: S.p.dir }); }
 
   function resize() {
-    const r = S.root.getBoundingClientRect(), dpr = Math.min(2, window.devicePixelRatio || 1); // pixel art gains nothing past 2x
+    const r = S.root.getBoundingClientRect(), art = ART[S.m && S.m.id] && ART[S.m.id].ready, dpr = Math.min(art ? 2.5 : 2, window.devicePixelRatio || 1); // painted tiles gain nothing past 2x
     S.cv.width = Math.round(r.width * dpr); S.cv.height = Math.round(r.height * dpr);
     S.cv.style.width = r.width + 'px'; S.cv.style.height = r.height + 'px';
-    let css = Math.max(2, Math.floor(Math.min(r.width / (16 * 18), r.height / (16 * 12))));
+    let css = Math.max(art ? 2.6 : 2, Math.floor(Math.min(r.width / (16 * 18), r.height / (16 * 12)) * (art ? 4 : 1)) / (art ? 4 : 1));
+    S.cv.style.imageRendering = art ? 'auto' : '';
     if (S.m && S.m.room) css = Math.max(css, Math.min(css + 2, Math.floor(Math.min(r.width / (16 * (S.m.w + .5)), r.height / (16 * (S.m.h + .5))) * 4) / 4)); // a small room fills the screen, not a corner of it
     S.u = css * dpr; S.dpr = dpr;
   }
@@ -1139,8 +1188,9 @@ const World = (() => {
   }
 
   function draw(now) {
-    const { c, cv, m, p, u } = S, TS = T * u;
-    c.imageSmoothingEnabled = false;
+    const { c, cv, m, p, u } = S, TS = T * u, art = ART[m.id] && ART[m.id].ready ? ART[m.id] : null, clk = (App.state.clock || 540) % 1440;
+    const dark = m.id !== 'town' ? 0 : clk >= 1260 || clk < 300 ? .42 : clk >= 1140 ? (clk - 1140) / 120 * .42 : clk < 420 ? (420 - clk) / 120 * .42 : 0, nk = art && art.night ? dark / .42 : 0;
+    c.imageSmoothingEnabled = !!art; c.imageSmoothingQuality = 'high';
     c.fillStyle = m.id === 'town' ? '#2d6aa8' : '#000'; c.fillRect(0, 0, cv.width, cv.height);
     // camera centred on the player, clamped to the map
     const vw = cv.width / TS, vh = cv.height / TS;
@@ -1148,20 +1198,24 @@ const World = (() => {
     cx = m.w <= vw ? (m.w - vw) / 2 : clamp(cx, 0, m.w - vw);
     cy = m.h <= vh ? (m.h - vh) / 2 : clamp(cy, 0, m.h - vh);
     const ox = -cx * TS, oy = -cy * TS;
-    if (m.id !== 'town') backdrop(c, cv, m, u, ox, oy, TS); // the room's own wallpaper round it, not a black void
-    c.drawImage(m.canvas, Math.round(ox), Math.round(oy), m.w * TS, m.h * TS);
+    if (m.id !== 'town') { if (art) { const g = c.createRadialGradient(cv.width / 2, cv.height / 2, 0, cv.width / 2, cv.height / 2, Math.max(cv.width, cv.height) * .7); g.addColorStop(0, '#1c1512'); g.addColorStop(1, '#070505'); c.fillStyle = g; c.fillRect(0, 0, cv.width, cv.height); } else backdrop(c, cv, m, u, ox, oy, TS); } // the room's own wallpaper round it, not a black void
+    if (art) { // only the part you can see
+      const x0 = Math.max(0, cx), y0 = Math.max(0, cy), x1 = Math.min(m.w, cx + vw), y1 = Math.min(m.h, cy + vh), q = art.px, put = (img, a) => { c.globalAlpha = a; c.drawImage(img, x0 * q, y0 * q, (x1 - x0) * q, (y1 - y0) * q, ox + x0 * TS, oy + y0 * TS, (x1 - x0) * TS, (y1 - y0) * TS); };
+      if (nk < 1) put(art.base, 1); if (nk > 0) put(art.night, nk); c.globalAlpha = 1;
+    } else c.drawImage(m.canvas, Math.round(ox), Math.round(oy), m.w * TS, m.h * TS);
     const sx = x => ox + x * TS, sy = y => oy + y * TS;
     // animated bits
     const blink = Math.floor(now / 400) % 2;
-    for (const b of m.buildings) if (['spur', 'palace', 'salon', 'motel'].includes(b.style)) {
+    if (!art) for (const b of m.buildings) if (['spur', 'palace', 'salon', 'motel'].includes(b.style)) {
       const roofH = Math.max(2, Math.round(b.h * 0.42));
       for (let i = 0; i < b.w * 2; i++) { c.fillStyle = (i + blink) % 2 ? '#fff3b0' : '#e0a030'; c.fillRect(sx(b.x + i / 2 + .2), sy(b.y + roofH) - 2 * u, 2 * u, 2 * u); }
     }
     if (m.id === 'town') { // water glints
-      for (let i = 0; i < 18; i++) { const wx = 48 + ((i * 7 + Math.floor(now / 900)) % 8), wy = (i * 5 + Math.floor(now / 1300)) % 42; c.fillStyle = 'rgba(255,255,255,.35)'; c.fillRect(sx(wx) + 3 * u, sy(wy) + 6 * u, 5 * u, u); }
-      const smoke = (now / 40) % 30; c.fillStyle = 'rgba(220,220,220,.5)'; c.beginPath(); c.arc(sx(49.7), sy(14) - smoke * u, (3 + smoke / 6) * u, 0, 7); c.fill();
+      for (let i = 0; i < 18; i++) { const wx = 48 + ((i * 7 + Math.floor(now / 900)) % 8), wy = (i * 5 + Math.floor(now / 1300)) % 42; c.fillStyle = art ? `rgba(220,240,255,${.16 + .1 * Math.sin(now / 300 + i)})` : 'rgba(255,255,255,.35)'; if (art && wx < 55.4 && wy > 13 && wy < 25) continue; c.fillRect(sx(wx) + 3 * u, sy(wy) + 6 * u, 5 * u, art ? u * .4 : u); }
+      if (art) for (const fx of [50.55, 52.45]) for (let i = 0; i < 4; i++) { const k = ((now / 5200) + i / 4 + fx) % 1, r = (.14 + k * .5) * TS, X = sx(fx + k * k * 1.3), Y = sy(13.35 - k * 2.6), g = c.createRadialGradient(X, Y, 0, X, Y, r); g.addColorStop(0, `rgba(190,188,184,${.34 * (1 - k)})`); g.addColorStop(1, 'rgba(190,188,184,0)'); c.fillStyle = g; c.fillRect(X - r, Y - r, 2 * r, 2 * r); }
+      const smoke = (now / 40) % 30; if (!art) { c.fillStyle = 'rgba(220,220,220,.5)'; c.beginPath(); c.arc(sx(49.7), sy(14) - smoke * u, (3 + smoke / 6) * u, 0, 7); c.fill(); }
     }
-    for (const pr of m.props) if (pr.type === 'slot') { c.fillStyle = ['#ff4d4d', '#ffe066', '#4dff88'][(Math.floor(now / 250) + pr.y) % 3]; c.fillRect(sx(pr.x) + 5 * u, sy(pr.y) + 5 * u, 6 * u, 3 * u); }
+    if (!art) for (const pr of m.props) if (pr.type === 'slot') { c.fillStyle = ['#ff4d4d', '#ffe066', '#4dff88'][(Math.floor(now / 250) + pr.y) % 3]; c.fillRect(sx(pr.x) + 5 * u, sy(pr.y) + 5 * u, 6 * u, 3 * u); }
     // people, sorted by row so overlaps look right
     const people = m.npcs.map(n => {
       let fx = n.x, fy = n.y, fr = 0;
@@ -1170,14 +1224,22 @@ const World = (() => {
     });
     people.push({ fx: p.fx, fy: p.fy, dir: p.dir, fr: p.moving ? p.frame : 0, look: playerLook(), me: true });
     people.sort((a, b) => a.fy - b.fy);
+    const ups = []; // whatever stands in front of somebody is drawn again over them
+    if (art) { const q = art.px; for (const t of art.up) { const [by, X, Y, w, hh] = t, x0 = X / q, y0 = Y / q, x1 = x0 + w / q, y1 = y0 + hh / q; if (people.some(g => g.fy + .78 < by && g.fx + .85 > x0 && g.fx + .15 < x1 && g.fy + .8 > y0 && g.fy - .75 < y1)) ups.push(t); } ups.sort((a, b) => a[0] - b[0]); }
+    const over = by => { while (ups.length && ups[0][0] < by) { const [, X, Y, w, hh, ax, ay] = ups.shift(), k = TS / art.px, at = [ax, ay, w, hh, ox + X * k, oy + Y * k, w * k, hh * k]; if (nk < 1) c.drawImage(art.sheet, ...at); if (nk > 0 && art.nsheet) { c.globalAlpha = nk; c.drawImage(art.nsheet, ...at); c.globalAlpha = 1; } } };
+    const hy = PPL.j ? 14 : 4; // how far over their feet a mark floats
     for (const q of people) {
+      over(q.fy + .78);
+      if (PPL.j) drawFigure(c, sx(q.fx), sy(q.fy), TS, q.dir, q.fr, q.look, dark * (art ? 1.15 : 0));
       // an inked outline first, so people read clearly against busy floors
-      for (const [ox2, oy2] of [[-.6, 0], [.6, 0], [0, -.6], [0, .6]]) drawPerson(c, sx(q.fx) + ox2 * u, sy(q.fy) - 3 * u + oy2 * u, u, q.dir, q.fr, q.look, 'rgba(14,10,8,.75)');
-      drawPerson(c, sx(q.fx), sy(q.fy) - 3 * u, u, q.dir, q.fr, q.look);
-      if (q.rival) { c.fillStyle = '#ff6b6b'; c.font = `bold ${6 * u}px sans-serif`; c.textAlign = 'center'; c.fillText('♦', sx(q.fx + .5), sy(q.fy) - 4 * u + Math.sin(now / 260) * u); }
-      if (q.errand) { c.font = `${7 * u}px sans-serif`; c.textAlign = 'center'; c.fillText('💼', sx(q.fx + .5), sy(q.fy) - 4 * u + Math.sin(now / 220) * u); }
-      if (q.story) { c.fillStyle = '#ffe066'; c.font = `bold ${7 * u}px sans-serif`; c.textAlign = 'center'; c.fillText('!', sx(q.fx + .5), sy(q.fy) - 4 * u + Math.sin(now / 200) * u); }
+      else for (const [ox2, oy2] of [[-.6, 0], [.6, 0], [0, -.6], [0, .6]]) drawPerson(c, sx(q.fx) + ox2 * u, sy(q.fy) - 3 * u + oy2 * u, u, q.dir, q.fr, q.look, 'rgba(14,10,8,.75)');
+      if (!PPL.j) drawPerson(c, sx(q.fx), sy(q.fy) - 3 * u, u, q.dir, q.fr, q.look);
+      if (q.rival) { c.fillStyle = '#ff6b6b'; c.font = `bold ${6 * u}px sans-serif`; c.textAlign = 'center'; c.fillText('♦', sx(q.fx + .5), sy(q.fy) - hy * u + Math.sin(now / 260) * u); }
+      if (q.errand) { c.font = `${7 * u}px sans-serif`; c.textAlign = 'center'; c.fillText('💼', sx(q.fx + .5), sy(q.fy) - hy * u + Math.sin(now / 220) * u); }
+      if (q.story) { c.fillStyle = '#ffe066'; c.font = `bold ${7 * u}px sans-serif`; c.textAlign = 'center'; c.fillText('!', sx(q.fx + .5), sy(q.fy) - hy * u + Math.sin(now / 200) * u); }
     }
+    over(Infinity);
+    if (art) for (const pr of m.props) if (pr.type === 'slot') { const k = .5 + .5 * Math.sin(now / 260 + pr.y * 2.1), X = sx(pr.x + .6), Y = sy(pr.y - .72), g = c.createRadialGradient(X, Y, 0, X, Y, TS * .5); g.addColorStop(0, `rgba(${['255,120,90', '255,220,120', '120,255,160'][(Math.floor(now / 900) + pr.y) % 3]},${.5 * k})`); g.addColorStop(1, 'rgba(255,200,120,0)'); c.fillStyle = g; c.fillRect(X - TS / 2, Y - TS / 2, TS, TS); } // the lamps on the machines
     for (const c0 of m.caseSpots || []) { // something worth a closer look
       if (c0.board) { // a dartboard on the wall, with an oche line on the floor
         const bx = sx(c0.x + .5), by = sy(c0.y + .45);
@@ -1203,17 +1265,16 @@ const World = (() => {
     if (m.venue || m.room) { // inside: warm light pooled over the tables and the counters, and the corners in shadow
       c.save(); c.globalCompositeOperation = 'lighter';
       const pool = (x, y, r, a, col = '255,200,120') => { const g = c.createRadialGradient(sx(x), sy(y), 0, sx(x), sy(y), r * TS); g.addColorStop(0, `rgba(${col},${a})`); g.addColorStop(1, `rgba(${col},0)`); c.fillStyle = g; c.fillRect(sx(x - r), sy(y - r), 2 * r * TS, 2 * r * TS); };
-      for (const tb of m.tables) pool(tb.x + tb.w / 2, tb.y + tb.h / 2, 3.2, .1 + .02 * Math.sin(now / 900 + tb.x));
-      if (m.venue) pool(3, 7, 3.5, .1, '255,170,90');
+      if (!art) for (const tb of m.tables) pool(tb.x + tb.w / 2, tb.y + tb.h / 2, 3.2, .1 + .02 * Math.sin(now / 900 + tb.x));
+      if (m.venue && !art) pool(3, 7, 3.5, .1, '255,170,90');
       for (const pr of m.props) if (pr.type === 'furn' && (pr.kind === 'jukebox' || pr.kind === 'tv')) pool(pr.x + .5, pr.y + .5, 2, .14, pr.kind === 'tv' ? '120,190,255' : '255,120,200');
       c.restore();
       const vg = c.createRadialGradient(cv.width / 2, cv.height / 2, Math.min(cv.width, cv.height) * .35, cv.width / 2, cv.height / 2, Math.max(cv.width, cv.height) * .75);
-      vg.addColorStop(0, 'rgba(0,0,0,0)'); vg.addColorStop(1, 'rgba(0,0,0,.4)'); c.fillStyle = vg; c.fillRect(0, 0, cv.width, cv.height);
+      vg.addColorStop(0, 'rgba(0,0,0,0)'); vg.addColorStop(1, art ? 'rgba(0,0,0,.28)' : 'rgba(0,0,0,.4)'); c.fillStyle = vg; c.fillRect(0, 0, cv.width, cv.height);
     }
     if (m.id === 'town') { // the sky follows the in-game clock
-      const t = (App.state.clock || 540) % 1440, dark = t >= 1260 || t < 300 ? .42 : t >= 1140 ? (t - 1140) / 120 * .42 : t < 420 ? (420 - t) / 120 * .42 : 0;
       if (dark > 0) {
-        c.fillStyle = `rgba(10, 16, 48, ${dark})`; c.fillRect(0, 0, cv.width, cv.height);
+        if (!nk) { c.fillStyle = `rgba(10, 16, 48, ${dark})`; c.fillRect(0, 0, cv.width, cv.height); }
         // doorways glow when the place behind them is open; closed ones stay dark
         for (const [k, d] of Object.entries(m.doors)) {
           const key = d.room || d.venue; if (!key || !openNow(key) || (d.venue === 'salon' && !isNight() && Career.needsOn())) continue;
@@ -1221,8 +1282,8 @@ const World = (() => {
           g.addColorStop(0, `rgba(255, 200, 110, ${dark * 1.1})`); g.addColorStop(1, 'rgba(255,200,110,0)'); c.fillStyle = g; c.fillRect(sx(x - 1.5), sy(y - 1.5), 4 * TS, 4 * TS);
         }
         // lit windows: warm at night, most of them, and a few that stay dark
-        for (const b of m.buildings) for (const [wx, wy] of b.wins || []) { if (hash(wx, wy, 5) < .25) continue; c.fillStyle = `rgba(255, 214, 130, ${Math.min(.85, dark * 1.9)})`; c.fillRect(ox + wx * u, oy + wy * u, 10 * u, 9 * u); const g = c.createRadialGradient(ox + (wx + 5) * u, oy + (wy + 5) * u, 0, ox + (wx + 5) * u, oy + (wy + 5) * u, 14 * u); g.addColorStop(0, `rgba(255,200,110,${dark * .5})`); g.addColorStop(1, 'rgba(255,200,110,0)'); c.fillStyle = g; c.fillRect(ox + (wx - 9) * u, oy + (wy - 9) * u, 28 * u, 28 * u); }
-        for (const pr of m.props) if (pr.type === 'lamp') { const g = c.createRadialGradient(sx(pr.x + .5), sy(pr.y + .2), 0, sx(pr.x + .5), sy(pr.y + .2), 2.5 * TS); g.addColorStop(0, `rgba(255, 220, 120, ${dark * .9})`); g.addColorStop(1, 'rgba(255,220,120,0)'); c.fillStyle = g; c.fillRect(sx(pr.x - 2), sy(pr.y - 2), 5 * TS, 5 * TS); }
+        if (!nk) for (const b of m.buildings) for (const [wx, wy] of b.wins || []) { if (hash(wx, wy, 5) < .25) continue; c.fillStyle = `rgba(255, 214, 130, ${Math.min(.85, dark * 1.9)})`; c.fillRect(ox + wx * u, oy + wy * u, 10 * u, 9 * u); const g = c.createRadialGradient(ox + (wx + 5) * u, oy + (wy + 5) * u, 0, ox + (wx + 5) * u, oy + (wy + 5) * u, 14 * u); g.addColorStop(0, `rgba(255,200,110,${dark * .5})`); g.addColorStop(1, 'rgba(255,200,110,0)'); c.fillStyle = g; c.fillRect(ox + (wx - 9) * u, oy + (wy - 9) * u, 28 * u, 28 * u); }
+        if (!nk) for (const pr of m.props) if (pr.type === 'lamp') { const g = c.createRadialGradient(sx(pr.x + .5), sy(pr.y + .2), 0, sx(pr.x + .5), sy(pr.y + .2), 2.5 * TS); g.addColorStop(0, `rgba(255, 220, 120, ${dark * .9})`); g.addColorStop(1, 'rgba(255,220,120,0)'); c.fillStyle = g; c.fillRect(sx(pr.x - 2), sy(pr.y - 2), 5 * TS, 5 * TS); }
       }
     }
     // signs and labels (crisp text at screen resolution)
@@ -1231,11 +1292,12 @@ const World = (() => {
     for (const b of m.buildings) {
       const roofH = Math.max(2, Math.round(b.h * 0.42));
       c.font = `bold ${fs}px "Trebuchet MS", sans-serif`;
-      c.fillStyle = '#fff'; c.fillText(b.name, sx(b.x + b.w / 2), sy(b.y + roofH) + 8.5 * u);
+      c.fillStyle = '#fff'; if (!art) c.fillText(b.name, sx(b.x + b.w / 2), sy(b.y + roofH) + 8.5 * u);
       const locked = { spur: 'spur', palace: 'palace', salon: 'salon' }[b.key];
       if (locked && !Career.venueOpen(locked)) { c.font = `${fs * 1.1}px sans-serif`; c.fillText('🔒', sx(b.x + b.door + .5), sy(b.y + b.h - 1.6)); }
     }
-    if (m.id === 'town') {
+    if (m.id === 'town' && art && !Career.venueOpen('riverboat')) { c.font = `${fs * 1.1}px sans-serif`; c.fillText('🔒', sx(47.5), sy(18.4)); }
+    if (m.id === 'town' && !art) {
       c.font = `bold ${fs}px "Trebuchet MS", sans-serif`; c.fillStyle = '#fff';
       const bw = c.measureText("LUCKY LOU'S").width + 8 * u; // a name board, or white on a cream deck can't be read
       c.fillStyle = '#7a0c1c'; c.fillRect(sx(51.5) - bw / 2, sy(17.75) - fs * 1.35, bw, fs * 2.7); c.strokeStyle = '#c9a14a'; c.lineWidth = u; c.strokeRect(sx(51.5) - bw / 2, sy(17.75) - fs * 1.35, bw, fs * 2.7);
@@ -1249,12 +1311,12 @@ const World = (() => {
       const art = GameArt.img(tb.game), ic = art ? fs * 1.25 : 0, gap = art ? 3 * u : 0;
       const label = art ? g.name.replace("Ultimate Texas Hold'em", "Ultimate Hold'em") : `${g.icon} ${g.name.replace("Ultimate Texas Hold'em", "Ultimate Hold'em")}`;
       const tw = c.measureText(label).width + 6 * u + ic + gap, cx0 = sx(tb.x + tb.w / 2), top = sy(tb.y + tb.h) + 1 * u;
-      c.fillStyle = 'rgba(0,0,0,.6)'; c.fillRect(cx0 - tw / 2, top, tw, fs * 1.4);
+      c.fillStyle = 'rgba(10,6,5,.72)'; c.beginPath(); c.roundRect ? c.roundRect(cx0 - tw / 2, top, tw, fs * 1.4, art ? fs * .4 : 0) : c.rect(cx0 - tw / 2, top, tw, fs * 1.4); c.fill();
       if (art) c.drawImage(art, cx0 - tw / 2 + 3 * u - ic * .05, top + fs * .7 - ic / 2, ic, ic);
       c.fillStyle = '#ffe9a8'; c.fillText(label, cx0 + (ic + gap) / 2, top + fs * .72);
     }
     for (const L of m.labels) {
-      if (L.street) continue;
+      if (L.street || art) continue;
       const acc = (m.theme && m.theme.accent) || '#ffe9a8';
       c.font = `bold ${fs * 1.5}px Georgia, serif`;
       const lw = c.measureText(L.text).width + 10 * u; // a board behind the name, so the pictures on the wall don't run through it
@@ -1270,7 +1332,7 @@ const World = (() => {
     const m = getMap('town'), wpx = Math.min(innerWidth - 48, 640), k = wpx / (m.w * T);
     const cv = h('canvas.town-map'); cv.width = Math.round(m.w * T * k * 2); cv.height = Math.round(m.h * T * k * 2); cv.style.width = wpx + 'px';
     const c = cv.getContext('2d'), z = k * 2;
-    c.imageSmoothingEnabled = false; c.drawImage(m.canvas, 0, 0, cv.width, cv.height);
+    const art = ART.town && ART.town.ready && ART.town; c.imageSmoothingEnabled = !!art; c.imageSmoothingQuality = 'high'; c.drawImage(art ? art.base : m.canvas, 0, 0, cv.width, cv.height);
     c.textAlign = 'center'; c.textBaseline = 'middle';
     const tag = (text, x, y) => { c.font = `bold ${Math.max(10, 7.5 * z)}px "Trebuchet MS", sans-serif`; const tw = c.measureText(text).width + 8; c.fillStyle = 'rgba(0,0,0,.7)'; c.fillRect(x - tw / 2, y - 9 * Math.max(1, z / 2), tw, 18 * Math.max(1, z / 2)); c.fillStyle = '#ffe9a8'; c.fillText(text, x, y); };
     for (const b of m.buildings) tag(b.name.replace("Lucky Strike Outfitters", 'Outfitters').replace("Vinnie's Pawn & Loan", "Vinnie's").replace('Downtown Apartments', 'Apartments'), (b.x + b.w / 2) * T * z, (b.y + b.h / 2) * T * z);

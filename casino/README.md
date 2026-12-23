@@ -1217,8 +1217,11 @@ save that has reached it, and so do the ☰ menus of Level 1 and Level 2.
 - ☰ saves, switches to lighter graphics for slower phones, turns the sound off, or starts the
   level over.
 
-The room is drawn with three.js r128 (MIT licence), bundled in `js/vendor` so the game still works
-offline.
+The room is drawn with three.js r149 (MIT licence), bundled in `js/vendor` so the game still works
+offline. It's modelled and lit in Blender: `js/pack.js` loads it (`assets/bedsit*`, `assets/tex`), with the
+bulb, the television and the window kept apart in the light map so each can flicker or go out. The man in the
+mirror (`assets/man.bin`) and your hands (`assets/hands.bin`) are sculpted. The plain room in `js/bedsit.js` is
+what you walk into until they arrive, and what's left if they can't.
 
 **Hands, weight and light** (`js/bedsit-fx.js`). You have hands now, in the dressing gown's sleeves. They
 swing as you walk, reach for what you use, and tremble in front of you when the drink runs low. They crack
@@ -1250,6 +1253,22 @@ and the front door opens. The endings lead on too:
 VALE itself shows only to the site owner while it's built. The hosted copy lives in
 `the-meridian/play` in the site's repository and is generated from this folder by `tools/build-host.py`, so
 change it here: before rebuilding, check whether anyone has edited the hosted copy directly.
+
+## The pictures
+
+Everything in `assets/` is made by Python scripts driving Blender, kept in the website's repository under
+`the-meridian/art` (they share tools with the other two games there).
+
+| Folder | What | Drawn by | Until it loads |
+|---|---|---|---|
+| `assets/map` | the town by day and night, the rooms in it, the people | `js/world.js` | the painted tiles |
+| `assets/iso` | every Level 2 place, its people and props | `js/reality/isopic.js` | `js/reality/isoart.js` |
+| `assets/people` | portraits, in layers dyed to each look | `js/busts.js` | `js/portraits.js` |
+| `assets/slots` | reel symbols and game crests | `js/slotart.js`, `js/gameart.js` | drawings in the same files |
+| `assets/*.bin`, `assets/tex` | the bedsit, the man in the mirror, your hands | `js/pack.js` | `js/bedsit.js` |
+
+They need a web server: opened straight from a folder, the game draws everything itself, as before. Each set
+has a version letter next to its address in the script (`?v=a1`); change it when the pictures change.
 
 ## AI chat
 
@@ -1359,7 +1378,8 @@ They need Node and Playwright with Chromium. Each case plays the real game in it
 player's first steps, saves, every table (the bankroll has to match the wins and losses to the penny),
 the slots, a poker tournament, Level 2's case through its real panels and all its endings, the Barman,
 everything you can use in the bedsit and Level 3's endings. `files.test.js` also builds the website copy
-and the private copy and starts a game in each. `PAGE=<url>` tests another copy, `JOBS=2` runs fewer at
+and the private copy and starts a game in each. `PAGE=<url>` tests another copy
+(`PAGE=http://localhost:8000/` with a local server plays it with the pictures), `JOBS=2` runs fewer at
 once. Nothing in a test reaches the internet, so real AI chat isn't covered.
 
 `tools/build-artifact.py <new-folder>` packages the private copy for claude.ai.
