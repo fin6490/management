@@ -42,7 +42,7 @@ const L2Photo = (() => {
     g.fillStyle = '#111'; g.font = 'bold 24px "Courier New", monospace'; g.textBaseline = 'middle'; g.fillText('VLH', 182, 320); g.fillText('917', 252, 320);
     // the big man in the dark coat, getting out
     g.fillStyle = '#07070a'; g.beginPath(); g.ellipse(92, 226, 15, 18, 0, 0, 7); g.fill(); g.beginPath(); g.moveTo(62, 248); g.lineTo(122, 248); g.lineTo(130, 380); g.lineTo(54, 380); g.closePath(); g.fill();
-    // rain, the window frame, a reflection of the room, and the phone's timestamp
+    // rain, the window frame, a reflection of the room, and the date her instant camera burns into the corner
     g.strokeStyle = 'rgba(200,210,230,.18)'; g.lineWidth = 1; for (let i = 0; i < 260; i++) { const x = Math.random() * SIZE, y = Math.random() * SIZE; g.beginPath(); g.moveTo(x, y); g.lineTo(x - 3, y + 14); g.stroke(); }
     g.fillStyle = 'rgba(255,230,200,.06)'; g.fillRect(300, 360, 140, 100);
     g.fillStyle = '#e8e2d4'; g.fillRect(0, 0, SIZE, 10); g.fillRect(0, SIZE - 10, SIZE, 10); g.fillRect(0, 0, 10, SIZE); g.fillRect(SIZE - 10, 0, 10, SIZE); g.fillRect(SIZE / 2 - 4, 0, 8, 150); // the window

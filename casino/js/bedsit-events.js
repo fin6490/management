@@ -362,7 +362,7 @@ const L3Ev = (() => {
   function frame(t, dt) {
     const g = G(); if (!g || g.day) return;
     if (g.off) { const c = g.camera.position; g.tvLight.position.set(c.x - Math.sin(g.yaw) * .25, c.y - .1, c.z - Math.cos(g.yaw) * .25); stalk(dt); if (g.lapLight) g.lapLight.intensity = flat() ? 0 : .6; }
-    else if (shade && shade.left != null && (shade.left -= dt) <= 0) vanish();
+    else if (shade && shade.left != null) { shade.t0 = shade.t0 || performance.now(); shade.n = (shade.n || 0) + 1; if ((shade.left -= dt) <= 0 || (shade.n > 3 && performance.now() - shade.t0 > 1500)) vanish(); } // or a slow phone would have it standing there for ten seconds
     if (R && R.phone && cur && cur.type === 'call') { const on = (t * 1.2) % 1 < .7; R.phone.rotation.y = .35 + (on ? Math.sin(t * 90) * .02 : 0); }
     if (R && R.ring) R.ring(!!(cur && cur.type === 'call'));
   }

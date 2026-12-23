@@ -82,7 +82,7 @@ const WHISPERS = [
     keys: /drifter|homeless|eddie|marsh|blamed|arrested|jar|tips?\b|the man they/i,
     asks: [
       { q: 'Why would you care about him now? A year, and nobody asked. Everybody says it happened around ten. You had a message from Nora that night: what time did she leave it?', a: /\b9[:.\s]?41\b|nine[- ]forty[- ]one|\b21[:.]?41\b/i, know: 'the time of Nora\'s last message (her voicemail)',
-        give: 'Then you know they had it wrong from the start. His name was Eddie. Eddie Marsh. He came in most nights at closing for soup and the heater and never once caused me trouble. The jar is for his sister, June. She\'s still paying for his plot.' },
+        give: 'Then you know they had it wrong from the start. His name was Eddie. Eddie Marsh. He came in most nights at closing for soup and the heater and never once caused me trouble. The jar is for his sister, June. She\'s saving up to put his name on something.' },
       { q: 'The paper said where they picked Eddie up the next morning. You read it? Where was it?', a: /calder|bus shelter|bus stop/i, know: 'where Eddie was arrested (the newspaper cutting)' },
     ],
     secret: 'At ten past ten that night Eddie came into the Low Tide soaked through and shaking, saying "I called them, I called them, they didn\'t come in time." He had been sheltering at the bus stop on Calder Street, across from the player\'s house, and saw a big man and a grey car, and phoned for help from the payphone there. He was in front of you, by the heater, from ten past ten until you closed. You told the police. Nobody wrote it down.',
@@ -107,8 +107,8 @@ const WHISPERS = [
     asks: [
       { q: 'If you could say one thing to his family, what would it be? Take your time. Say it to me first.', a: /sorry|thank|truth|cleared?|his name|innocent|he called|tried to help|tried to save|wasn'?t him/i, know: 'what you would say to Eddie\'s family' },
     ],
-    secret: 'You know Eddie\'s sister, June Marsh: she comes to the hospital chapel group on Thursdays, the same one you suggested to the player. She buried Eddie at Greenhill, the same cemetery as Nora and the children, second row from the gate, under a tree. She has never believed he did it. Tell the player gently that she would want to hear what they just said, and that she visits on Saturday mornings.',
-    text: 'Eddie\'s sister June comes to the hospital chapel on Thursdays. Eddie is buried at Greenhill, the same cemetery as Nora and the children, second row from the gate.',
+    secret: 'You know Eddie\'s sister, June Marsh: she comes to the group at St Brigid\'s chapel on Thursdays, the same one you suggested to the player. She buried Eddie at Greenhill, the same cemetery as Nora and the children, second row from the gate, under a tree. She has never believed he did it. Tell the player gently that she would want to hear what they just said, and that she visits on Saturday mornings.',
+    text: 'Eddie\'s sister June comes to the group at St Brigid\'s chapel on Thursdays. Eddie is buried at Greenhill, the same cemetery as Nora and the children, second row from the gate.',
     perk: () => { L2.set('june'); return 'You know where Eddie is buried'; } },
 
   /* ---------- Level 2: the white tulips (found only by talking: Ida, then Hollis, then Ruth) ---------- */
@@ -117,8 +117,8 @@ const WHISPERS = [
     topic: 'flowers, white tulips, the graves at Greenhill, or who has been leaving flowers',
     keys: /flower|tulip|grave|greenhill|cemetery|lilies|bouquet|who.*(leav|bring)/i,
     asks: [{ q: 'Flowers, is it? I sell a few from the bucket. A man buys some for three graves, every week. Before I tell you anything about anybody: whose graves would those be? Their names, love.', a: /(ellie|nora)[\s\S]*(sam|ellie|nora)/i, know: 'the names on the three graves (Nora, Ellie and Sam)' }],
-    secret: 'Every Saturday at six in the morning a big man with a grey moustache, limping on his left side, buys the early edition and three white tulips from your bucket. He pays in Meridian dollar coins and wears a Meridian security jacket under his raincoat. He told you once he works the back door, nights. He catches the 14 bus towards Greenhill. He always looks like he has not slept.',
-    text: 'A big man in a Meridian security jacket, grey moustache, limping on his left side, buys three white tulips from Ida every Saturday and takes the bus to Greenhill. He works the casino\'s back door, nights.',
+    secret: 'Every Saturday at six in the morning a big man with close-cropped black hair, limping on his left side, buys the early edition and three white tulips from your bucket. He pays in Meridian dollar coins and wears a Meridian security jacket under his raincoat. He told you once he works the back door, nights. He catches the 14 bus towards Greenhill. He always looks like he has not slept.',
+    text: 'A big man in a Meridian security jacket, close-cropped black hair, limping on his left side, buys three white tulips from Ida every Saturday and takes the bus to Greenhill. He works the casino\'s back door, nights.',
     perk: () => { L2.set('wTulips'); return 'A man from the Meridian leaves the tulips'; } },
   { id: 'backdoor', l2: true, who: 'l2p:hollis', icon: '🚪', name: 'The back door', ready: () => L2.has('wTulips'),
     hint: 'Hollis limps on his left side. He used to work nights on the back door.',

@@ -39,6 +39,7 @@ const Originals = (() => {
 
   /* ---------- money: a bet settles into the bank and the stats ---------- */
   function settle(bet, payout, mult) {
+    if (!Number.isFinite(payout)) payout = bet; // never let a bad sum into the bank: call it a push
     if (payout > 0 && typeof L3Promo !== 'undefined') payout = r2(payout * L3Promo.boost()); // LuckyStrike's Originals Power Hour
     const st = App.state; st.bank = r2(st.bank - bet + payout);
     App.roundDone('orig_' + S.game, { wagered: bet, returned: payout, net: r2(payout - bet) });
@@ -297,14 +298,14 @@ const Originals = (() => {
     let raf = 0; const loop = () => { paint(); raf = requestAnimationFrame(loop); }; raf = requestAnimationFrame(loop);
     S.stopLoop = () => cancelAnimationFrame(raf);
     S.play = (bet, auto) => new Promise(done => {
-      S.live = 1; paintButton();
+      S.live = 1; paintButton(); const pays = PLINKO[rows][risk]; rowsSel.disabled = riskSel.disabled = true; // the board you dropped it on is the board that pays
       const path = Array.from({ length: rows }, () => Math.random() < .5 ? 0 : 1), bin = path.reduce((a, b) => a + b, 0), G2 = geo(), b = { x: G2.x(0, 0), y: G2.y(0) - 20 }; balls.push(b);
       const T = auto ? 45 : 95; let r = 0, i = 0, t0 = performance.now();
       const tick = now => {
         if (!S) return; const k = Math.min(1, (now - t0) / T);
         const x0 = r === 0 ? G2.x(0, 0) : G2.x(r, i), y0 = r === 0 ? G2.y(0) - 20 : G2.y(r), ni = r < rows ? i + path[r] : i, x1 = r < rows ? G2.x(r + 1, ni) : x0, y1 = r < rows ? G2.y(r + 1) : y0 + 30;
         b.x = x0 + (x1 - x0) * k; b.y = y0 + (y1 - y0) * k - Math.sin(k * Math.PI) * G2.gap * .35;
-        if (k >= 1) { if (r >= rows) { balls.splice(balls.indexOf(b), 1); hitBin = bin; hitT = performance.now(); const m = PLINKO[rows][risk][bin]; S.live = null; const ok = settle(bet, r2(bet * m), m); if (m >= 2 && SFX.win) SFX.win(); paintButton(); return done(ok); } i = ni; r++; t0 = now; SFX.click && !auto && SFX.click(); }
+        if (k >= 1) { if (r >= rows) { balls.splice(balls.indexOf(b), 1); hitBin = bin; hitT = performance.now(); const m = pays[bin]; S.live = null; rowsSel.disabled = riskSel.disabled = false; const ok = settle(bet, r2(bet * m), m); if (m >= 2 && SFX.win) SFX.win(); paintButton(); return done(ok); } i = ni; r++; t0 = now; SFX.click && !auto && SFX.click(); }
         requestAnimationFrame(tick);
       };
       requestAnimationFrame(tick);
@@ -340,9 +341,9 @@ const Originals = (() => {
     S.play = async (bet, auto) => {
       if (!auto) { reset(); board = { bet, m: deal() }; k = 0; S.live = board; S.manual = () => cashOut(); minesSel.disabled = true; paintButton(); paintInfo(); return null; }
       if (!picks.size) { UI.toast('Pick the tiles to turn first', 'warn'); S.auto.on = false; return false; }
-      reset(); const bm = deal(); let hit = -1;
+      reset(); const n0 = n, bm = deal(); let hit = -1; minesSel.disabled = true;
       for (const i of picks) { cells[i].classList.add('open'); if (bm.has(i)) { hit = i; break; } cells[i].textContent = '💎'; cells[i].classList.add('gem'); await wait(40); }
-      reveal(bm, hit); const win = hit < 0, m = minesMult(n, picks.size);
+      reveal(bm, hit); const win = hit < 0, m = minesMult(n0, picks.size); minesSel.disabled = false;
       const ok = settle(bet, win ? r2(bet * m) : 0, win ? m : 0); await wait(260); reset(); return ok;
     };
     reset(); paintInfo();

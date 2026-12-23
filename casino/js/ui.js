@@ -278,7 +278,7 @@ class Table {
     if (this._roundDone) { this._roundDone = false; this.roundLog = []; this.renderResults(); }
     this.round.wagered += wager; this.round.returned += back;
     if (spot && spot.o.noComp) this.round.noComp = (this.round.noComp || 0) + wager; // zero-edge bets earn no comps
-    if (spot && wager > 0) {
+    if (spot && (wager > 0 || back > 0)) {
       const side = /\b(side|prog)\b/.test(spot.o.cls || '') || !!spot.o.sideBet;
       (this.roundLog = this.roundLog || []).push({ key: spot.o.key, label: spot.o.label, note, wager, net: round2(back - wager), side });
       this.renderResults();

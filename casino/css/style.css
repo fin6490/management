@@ -176,6 +176,9 @@ table.paytable td.num { text-align: right; color: var(--gold); white-space: nowr
 .toast-sub { display: block; margin-top: .25rem; font-weight: 400; font-size: .85rem; color: var(--muted, #cbb98f); }
 @keyframes toast-pop { from { transform: scale(.85); opacity: 0; } to { transform: none; opacity: 1; } }
 @media (prefers-reduced-motion: reduce) { .toast.award { animation: none; } }
+/* a note never sits on the buttons of a conversation */
+body:has(.modal.dlg) #toasts { bottom: auto !important; top: calc(64px + env(safe-area-inset-top)); }
+.chat { position: relative; } .chat-x { position: absolute; top: -.35rem; right: -.35rem; z-index: 2; min-width: 40px; min-height: 40px; }
 
 /* ---------- table ---------- */
 .table-screen { display: flex; flex-direction: column; gap: .5rem; }

@@ -93,6 +93,7 @@ const ISOPIC = (() => {
     if (!folk) return false; const { j } = folk, walk = step ? Math.sin(step) : 0, pose = o.sit ? 'sit' : Math.abs(walk) < .38 ? 'stand' : walk > 0 ? 'a' : 'b', view = o.back && !o.sit ? 'b' : 'f', k = 64 * Math.SQRT1_2 / j.pxm * z * (o.height || 1), w = j.w * k * (o.build === 'broad' ? 1.1 : o.build === 'slim' ? .94 : 1), h = j.h * k * .985;
     ctx.save(); ctx.fillStyle = 'rgba(0,0,0,.38)'; ctx.beginPath(); ctx.ellipse(sx + 1.5 * z, sy, 13 * z, 5.6 * z, 0, 0, 7); ctx.fill(); if (isMe) { ctx.strokeStyle = 'rgba(232,213,160,.4)'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.ellipse(sx, sy, 17 * z, 7.5 * z, 0, 0, 7); ctx.stroke(); }
     if (o.sit && o._seat !== false && !cur) return ctx.restore(), false;
+    if (o.sit && o._seat && o.stool !== false && typeof ISOART !== 'undefined') ISOART.prop(ctx, 'stool', sx, sy, z, {}, t, 64, 32, 40, {}); // seated on nothing? bring a stool
     const bob = step ? Math.abs(Math.cos(step)) * 1.1 * z : Math.sin(t * 1.6) * .25 * z, right = view === 'f' ? dir >= 0 : dir < 0; ctx.translate(sx, sy - h + j.foot * j.pxm * k * .985 - bob + (o.sit ? 2 * z : 0)); if (!right) ctx.scale(-1, 1); ctx.imageSmoothingQuality = 'high';
     ctx.drawImage(figure(o, view, pose, cur ? lightAt(wx, wy, lamp) : null), -w / 2, 0, w, h); ctx.restore(); return true;
   }

@@ -24,7 +24,7 @@ const L2Money = (() => {
 
   /* ---------- kit ---------- */
   const KIT = {
-    torch: { icon: '🔦', name: 'A torch', price: 120, desc: 'Your own light, wherever you go. The Barman slows in it, and you only have to outlast it for 20 seconds, not 30. Batteries run down (faster while it hunts you).' },
+    torch: { icon: '🔦', name: 'A torch', price: 120, desc: 'Your own light, wherever you go. The Barman slows in it, and gives up on you sooner. Batteries run down (faster while it hunts you).' },
     shoes: { icon: '👟', name: 'Running shoes', price: 220, desc: 'Somebody\'s, barely worn. You run a quarter faster.' },
     coat: { icon: '🧥', name: 'A raincoat', price: 160, desc: 'Out in the rain without one, your energy drains half as fast again.' },
     // the proper stuff: Sully gets it in once you've needed it (and it costs what it's worth)

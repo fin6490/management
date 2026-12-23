@@ -38,3 +38,13 @@ exports['a poker tournament plays through'] = async t => {
     while (Date.now() - t0 < 45000) { await W(15); const T = Holdem._T(), H = Holdem._H(); if (!T) return { over: 1, moves, bad }; const c = [...document.querySelectorAll('.modal-bg .modal-f .btn, .pk-ctl button, .pk-actions button, main button')].filter(x => !x.disabled && x.offsetParent && !/Leave|Talk|Chat|💬|☰|Concede/.test(x.textContent) && !x.closest('header')); if (c.length) c[Math.random() * c.length | 0].click(); const sig = (H && H.n || '') + T.log[0] + T.log.length; if (sig !== last) { last = sig; since = Date.now(); moves++; } if (Date.now() - since > 6000) return { stuck: T.log[0], moves, bad }; if (T.seats.some(x => x && (x.stack < 0 || !isFinite(x.stack)))) bad++; } return { moves, bad }; });
   t.ok('it moves along', r.moves > 5, r); t.ok('never stuck', !r.stuck, r.stuck); t.ok('no stack goes below nothing', !r.bad, r);
 };
+exports['changing the board mid-round never changes what it pays'] = async t => {
+  const p = await t.open({ state: 's.bank=1e5;' });
+  const r = await p.evaluate(async () => { const m = document.createElement('div'); document.body.append(m); Originals.screen(m, 'plinko'); await W(100); const rows = [...m.querySelectorAll('select')].find(s => [...s.options].some(o => o.value === '16')), pr = Originals.session.play(100, true); await W(50); const locked = rows.disabled; rows.value = '8'; rows.dispatchEvent(new Event('change')); await pr; return { locked, bank: App.state.bank }; });
+  t.ok('the board is locked while a ball falls', r.locked, r); t.ok('the bank stays a number', Number.isFinite(r.bank), r);
+};
+exports['closing the app in a tournament cashes you out'] = async t => {
+  const p = await t.open({ state: "s.bank=1e5;s.flags.pokerRoom=true;s.chapter=4;" });
+  const r = await p.evaluate(async () => { App.state.tourney = { name: 'Test', share: 100 }; App.save(); const s = JSON.parse(localStorage.getItem(App.slotKey(1))), b = s.bank; App.start(s, 1); return { got: App.state.bank - b, again: !!App.state.tourney }; });
+  t.ok('the share is paid once', r.got === 100 && !r.again, r);
+};

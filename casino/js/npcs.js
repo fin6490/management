@@ -531,7 +531,7 @@ const Chat = {
       }
       const offer = Quests.offerFor(who), active = Quests.activeFor(who);
       if (offer) box.append(h('div.job-card', h('b', '📝 Side job: ' + QUESTS[offer].title), h('p', QUESTS[offer].offer), h('p.muted.small', `${QUESTS[offer].desc} Reward ${QUESTS[offer].reward.cash ? fmt(QUESTS[offer].reward.cash) + ' and ' : ''}★ ${QUESTS[offer].reward.swagger}.`),
-        h('button.btn.sm.primary', { onclick: () => { Quests.accept(offer); api.say('Good. Don\'t make me wait.'); render(); } }, 'Take the job')));
+        h('button.btn.sm.primary', { onclick: () => { Quests.accept(offer); api.say(['Good. Come and find me when it\'s done.', 'You\'re a star. I mean it.', 'Knew I could ask you.', 'Take your time. Not too much time.'][Math.floor(Math.random() * 4)]); render(); } }, 'Take the job')));
       else if (active) { const q = Quests.state()[active]; box.append(h('p.muted.small', `📝 ${QUESTS[active].title}: ${QUESTS[active].desc}${QUESTS[active].need ? ` (${q.n || 0}/${QUESTS[active].need})` : ''}`)); }
       else if (Quests.lockedFor(who)) box.append(h('p.muted.small', `🔒 ${Rel.name(who)} has something personal to ask, once you're friends.`));
       if (typeof Fragments !== 'undefined' && Fragments.awake() && Fragments.missing().length) box.append(h('div.ev-row', h('span.muted.small', `🧩 ${Fragments.missing().length} of ${FRAGMENTS.length} still missing.`), h('button.btn.sm', { onclick: () => api.say(Fragments.hint(who)) }, '🧩 Ask about the lost things')));
@@ -649,7 +649,7 @@ const Chat = {
     hist.push({ role: 'assistant', content: opener }); trim();
     hist.slice(-6).forEach(m => bubble(m.role === 'user' ? 'me' : 'them', m.content));
     const panels = h('div.chat-panels', sp.panel ? sp.panel(api) : null, Mystery.panel(sp.id, api));
-    const input = h('input.field#chat-in', { placeholder: `Say something to ${sp.name.split(' ')[0].replace(/"/g, '')}…`, maxlength: 300, autocomplete: 'off' });
+    const input = h('input.field#chat-in', { placeholder: `Say something to ${sp.name.split(' ')[0].replace(/[",]/g, '')}…`, maxlength: 300, autocomplete: 'off' });
     const send = h('button.btn.primary', 'Send');
     const note = h('p.muted.small.chat-note');
     let open = true;
@@ -682,7 +682,8 @@ const Chat = {
       }
     });
     const body = h('div.chat', h('div.dialog', h('div.portrait', Portrait.el(sp)), h('div.d-text', h('div.d-name', sp.name), h('p.muted.small', sp.subtitle || ''))), log, panels, form, note);
-    const pop = UI.modal({ title: null, body, cls: 'dlg' });
+    const pop = UI.modal({ title: null, body, cls: 'dlg' }), bye = body.closest('.modal-bg'); // tapping outside isn't obvious: a way out you can see
+    if (bye) body.prepend(h('button.x.chat-x', { 'aria-label': 'Close', onclick: () => bye.click() }, '×'));
     setTimeout(() => { if (!input.disabled) input.focus(); log.scrollTop = log.scrollHeight; }, 50);
     await pop;
     open = false;

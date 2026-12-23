@@ -87,6 +87,7 @@ GAMES.ms = (() => {
   }
   async function deal() {
     if (sp.ante.amount < ctx.limits.min) return UI.toast(`Minimum ante is ${fmt(ctx.limits.min)}`, 'warn');
+    if (App.bank < sp.ante.amount) return UI.toast('Keep enough back to raise 1x your ante, or you could only fold', 'warn');
     t.busy = true; t.setActions([]); Object.values(sp).forEach(s => s.setLocked(true));
     t.saveBets(['ante', 'bonus', 'prog']);
     if (sp.prog.amount) Progressives.contribute('ms');
@@ -206,6 +207,7 @@ GAMES.tcp = (() => {
     if (!sp.ante.amount && !sp.pp.amount) return UI.toast('Bet the Ante or Pair Plus', 'warn');
     if (sp.ante.amount && sp.ante.amount < ctx.limits.min) return UI.toast(`Minimum ante is ${fmt(ctx.limits.min)}`, 'warn');
     if ((sp.six.amount || sp.prog.amount) && !sp.ante.amount && !sp.pp.amount) return UI.toast('Side bets need a main bet', 'warn');
+    if (sp.ante.amount && App.bank < sp.ante.amount) return UI.toast('Keep enough back to Play: it matches your Ante, or you could only fold', 'warn');
     t.busy = true; t.setActions([]); Object.values(sp).forEach(s => s.setLocked(true));
     t.saveBets(['pp', 'ante', 'six', 'prog']);
     if (sp.prog.amount) Progressives.contribute('tcp');
@@ -243,7 +245,7 @@ GAMES.tcp = (() => {
       if (folded) { sp.ante.lose(); text = 'Folded.'; }
       else {
         const ab = payRow(PAY.tcp.anteBonus, tcpKey(me) === 'mini' ? 'sf' : tcpKey(me));
-        if (ab) { App.credit(round2(sp.ante.amount * ab.pays)); t.addResult(0, round2(sp.ante.amount * ab.pays)); UI.toast(`Ante bonus: ${me.name} pays ${ab.pays} to 1`, 'good'); }
+        if (ab) { App.credit(round2(sp.ante.amount * ab.pays)); t.addResult(0, round2(sp.ante.amount * ab.pays), sp.ante, 'Ante bonus'); UI.toast(`Ante bonus: ${me.name} pays ${ab.pays} to 1`, 'good'); }
         if (!q) { sp.ante.win(1, 'No qualify'); sp.play.push(); text = 'Dealer doesn\'t qualify: Ante wins, Play pushes.'; }
         else if (me.score > dl.score) { sp.ante.win(1); sp.play.win(1); text = `You win with ${me.name}!`; }
         else if (me.score < dl.score) { sp.ante.lose(); sp.play.lose(); text = `Dealer wins with ${dl.name}.`; }

@@ -79,11 +79,12 @@ const App = {
     return out;
   },
   start(state, slot) {
-    this.state = this.migrate(state); this.slot = slot; Rivals.ensure(); this.save();
+    this.state = this.migrate(state); this.slot = slot; this.held = 0; Rivals.ensure(); if (typeof Holdem !== 'undefined') Holdem.settleLeft(); this.save();
   },
   migrate(s) {
     const d = this.defaultState(s.mode, s.name);
     for (const k in d) if (s[k] === undefined) s[k] = d[k];
+    if (!Number.isFinite(s.bank)) s.bank = Number.isFinite(s.stats && s.stats.peakBank) ? Math.min(s.stats.peakBank, 10000) : d.bank; // a bank an old bug could spoil
     for (const k in d.stats) if (s.stats[k] === undefined) s.stats[k] = d.stats[k];
     for (const k in d.settings) if (s.settings[k] === undefined) s.settings[k] = d.settings[k];
     if (!s.world || !s.world.map) s.world = d.world;
@@ -121,9 +122,9 @@ const App = {
   },
   exportSave() {
     // conversations can quote your personal details, so they stay in this browser and out of exports
-    const out = { ...this.state, chats: {} };
+    const out = { ...this.snapshot(), chats: {} };
     const blob = new Blob([JSON.stringify(out, null, 1)], { type: 'application/json' });
-    const a = h('a', { href: URL.createObjectURL(blob), download: `high-roller-${this.state.name.replace(/\W+/g, '_')}-day${this.state.day}.json` });
+    const a = h('a', { href: URL.createObjectURL(blob), download: `the-meridian-${this.state.name.replace(/\W+/g, '_')}-day${this.state.day}.json` });
     document.body.append(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 500);
   },
   async importSave(file, slot) {
