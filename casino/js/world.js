@@ -96,8 +96,8 @@ const World = (() => {
     m.props.push({ type: 'sign', x: 30, y: 16, text: 'THE STRIP' }); m.blockRect(30, 16, 1, 1);
     m.act(30, 16, { talk: 'The Strip: The Gilded Palace and the Monte Royale. Dress code strictly enforced.', label: 'Signpost' });
     m.areas = [
-      { name: 'Old Town', x: 0, y: 0, w: 26, h: 34 }, { name: 'The Strip', x: 29, y: 0, w: 19, h: 17 },
-      { name: 'Riverfront', x: 29, y: 17, w: 27, h: 17 }, { name: 'Lucky Park', x: 0, y: 34, w: 26, h: 8 }, { name: 'Steakhouse Row', x: 29, y: 34, w: 19, h: 8 },
+      { name: 'Old Town', x: 0, y: 0, w: 26, h: 34 }, { name: 'The Strip', x: 29, y: 0, w: 19, h: 18 },
+      { name: 'Riverfront', x: 29, y: 18, w: 27, h: 16 }, { name: 'Lucky Park', x: 0, y: 34, w: 26, h: 8 }, { name: 'Steakhouse Row', x: 29, y: 34, w: 19, h: 8 },
     ];
     // townsfolk
     const lines = [

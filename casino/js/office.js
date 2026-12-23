@@ -389,7 +389,7 @@ const Office = (() => {
       buttons: [{ label: 'Not now', value: false, cls: 'ghost' }, { label: o.shiftsToday >= 2 ? 'Done for today' : `Work a shift (${r.hours}h)`, value: true, cls: 'primary', disabled: o.shiftsToday >= 2 }] });
     if (!c) return;
     const why = busy(); if (why) return UI.toast(why, 'warn');
-    spend(r.hours); o.shifts++; o.shiftsToday++; const tips = r.tips ? Math.round(r.tips * (.5 + RNG.float())) : 0; App.credit(pay + tips); App.count('spurShifts'); SFX.cash();
+    spend(r.hours); o.shifts++; o.shiftsToday++; const tips = r.tips ? Math.round(r.tips * (.5 + RNG.float())) : 0; App.credit(pay + tips); App.count('spurShifts'); Quests.event('shift'); SFX.cash();
     const lines = { 'Glass collector': 'You collect glasses, wipe tables and laugh at Tex\'s jokes for the tip he never leaves.', Barback: 'You change kegs, cut limes and carry ice until your arms forget they ever didn\'t.', Bartender: 'You pour, you listen, you remember who drinks what. Dolores watches you like a hawk and says "not bad, sugar" once.', 'Floor manager': 'You run the floor: the dealers, the doors, the drunk at table three. Nothing catches fire.', 'Night manager': 'The Spur is yours from ten till close. You count the till at four and it\'s right to the cent.' }[r.name];
     const up = rank(o.shifts); App.save(); Router.hud(); Career.checkAchievements();
     await say([{ who: 'narrator', text: lines }, { who: 'dolores', text: `${fmt(pay)}${tips ? ` and ${fmt(tips)} in tips` : ''}, sugar. ${up !== r ? `And from tomorrow you're ${up.name}. Sal would be proud. Don't tell him I said so.` : RNG.pick(['Same time tomorrow?', 'You\'re better at this than at blackjack.', 'Go eat something.'])}` }]);

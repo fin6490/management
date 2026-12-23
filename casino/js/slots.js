@@ -373,7 +373,10 @@ const Slots = (() => {
     el.banner.className = 'sl-banner show ' + cls; el.banner.textContent = text;
     clearTimeout(banner._t); banner._t = setTimeout(() => el && (el.banner.className = 'sl-banner'), ms * Math.max(.6, App.speedFactor()));
   }
+  // a bonus is banked before its show, so closing the app can't lose it; the balance at the top waits for the end
+  const hold = x => { App.held = (App.held || 0) + x; }, release = () => { App.held = 0; Router.hud(); };
   async function countUp(amount, B) {
+    release();
     const tier = amount >= 100 * B ? ['EPIC WIN', 'epic'] : amount >= 50 * B ? ['MEGA WIN', 'mega'] : amount >= 15 * B ? ['BIG WIN', 'big'] : null;
     if (tier) { banner(`${tier[0]}! ${money(amount)}`, tier[1], 2600); SFX.big(); }
     const steps = tier ? 24 : 8;
@@ -410,6 +413,7 @@ const Slots = (() => {
         await sleep(1800);
       }
       renderMeters();
+      if (!promo && !App.offStory()) { const td = App.state.today, w = B - cover; td.wagered = round2(td.wagered + w); td.net = round2(td.net + paid - w); td.byVenue = td.byVenue || {}; td.byVenue[App.state.venue] = round2((td.byVenue[App.state.venue] || 0) + w); } // the players club rates slots too
       if (promo) L3Promo.round({ wagered: B - cover, returned: paid, net: paid - (B - cover) });
       s.won += paid; if (paid / B > s.best) s.best = Math.round(paid / B);
       if (paid >= 100 * B) App.count('slotEpic');
@@ -419,7 +423,7 @@ const Slots = (() => {
       App.state.stats.biggestWin = Math.max(App.state.stats.biggestWin || 0, paid - B);
     } finally {
       Quests.bump('slots1'); Quests.event('spin', { venue: V }); Career.drain('round', .12);
-      Career.checkAchievements(); App.save(); Router.hud();
+      App.held = 0; Career.checkAchievements(); App.save(); Router.hud();
       busy = false; if (el) { el.spin.disabled = false; el.back.disabled = false; }
     }
     if (feature && auto) { auto = 0; renderAuto(); }
@@ -439,7 +443,7 @@ const Slots = (() => {
       f.stickyBefore = before; f.stickyAfter = { ...fs.sticky }; plays.push(f); owed += f.ev.total * B;
       if (f.ev.sc >= 3) k += retrig;
     }
-    owed = Math.min(owed, M.CAP * B); App.credit(owed); App.save(); Router.hud();
+    owed = Math.min(owed, M.CAP * B); hold(owed); App.credit(owed); App.save();
     let total = 0, i = 0;
     for (const f of plays) {
       i++; n--;
@@ -470,7 +474,7 @@ const Slots = (() => {
     const name = V === 'palace' ? 'DRAGON PEARLS' : 'GOLD RUSH';
     banner(`${name}: HOLD & SPIN!`, 'hs', 2000); SFX.big(); await sleep(1800);
     const res = mach.holdAndSpin(Math.random, grid);
-    App.credit(res.total * B); App.save(); Router.hud(); // banked before the show
+    hold(res.total * B); App.credit(res.total * B); App.save(); // banked before the show
     // the booster: three closed boxes, one is yours
     // three of the six boosters are in the boxes this time, in a random order
     const boxes = h('div.sl-picks.boosts'), others = RNG.shuffle(M.BOOSTS.filter(b => b !== res.boost)).slice(0, 2);
@@ -562,7 +566,7 @@ const Slots = (() => {
   async function pickBonus(B) {
     const tiles = mach.pickBoard(Math.random), order = tiles.map((_, i) => i).sort(() => Math.random() - .5);
     const seq = order.map(i => tiles[i]), win = mach.pickValue(tiles, order) * B;
-    App.credit(win); App.save(); Router.hud();
+    hold(win); App.credit(win); App.save();
     let total = 0, n = 0, done = false, star = 0;
     const grid = h('div.sl-picks');
     const cards = Array.from({ length: 12 }, (_, i) => h('button.sl-pick', { onclick: () => { if (!done && !cards[i].classList.contains('open') && el._tap) el._tap(i); } }, h('span.sl-pick-b', h('span', { html: art(M.B) }))));
@@ -618,7 +622,7 @@ const Slots = (() => {
     const idx = mach.wheelSpin(Math.random), [val] = M.WHEEL[idx];
     const innerIdx = val === 'UP' ? mach.innerSpin(Math.random) : -1, prize = val === 'UP' ? M.INNER[innerIdx][0] : val;
     const cash = prize === 'FS' ? 0 : mach.wheelPays(prize) * B;
-    if (cash) { App.credit(cash); App.save(); Router.hud(); }
+    if (cash) { hold(cash); App.credit(cash); App.save(); }
     const W = wheelSvg(M.WHEEL), btn = h('button.btn.primary.sl-spinbtn', 'HOLD TO SPIN');
     const msg = h('div.sl-over-s', 'Hold the button to wind it up, then let go. Land on ⬆ UP to spin the Captain\'s Wheel.');
     overlay('THE PADDLEWHEEL', 'Wedges are sized by how often they land', h('div.sl-wheel-wrap', h('div.sl-wheel-ptr'), W.el, msg, btn));
@@ -642,7 +646,7 @@ const Slots = (() => {
   // Crack the Vault: open safes until three match
   async function vaultBonus(B) {
     const run = mach.vaultRun(Math.random), win = run.pays * B;
-    App.credit(win); App.save(); Router.hud();
+    hold(win); App.credit(win); App.save();
     const pays = M.VAULT_PAY, found = { MINI: 0, MINOR: 0, MAJOR: 0, GRAND: 0 };
     const tally = h('div.sl-tally'), status = h('div.sl-over-s', 'Open safes. Match three jackpots to win that jackpot.');
     const drawTally = () => { tally.innerHTML = ''; for (const t of ['GRAND', 'MAJOR', 'MINOR', 'MINI']) tally.append(h('div.sl-t.' + t.toLowerCase(), h('b', t), h('span', money(pays[t] * B)), h('i', '●'.repeat(found[t]) + '○'.repeat(3 - found[t])))); };

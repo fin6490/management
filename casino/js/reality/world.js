@@ -99,7 +99,7 @@ const L2World = (() => {
     A.sign(39.5, 22, 'MERIDIAN', { color: '#ffcf6a', z: 4.6, size: 30, font: '600', depth: 70.7 });
     A.sign(39.5, 22, 'CASINO · HOTEL', { color: '#ff5a8a', z: 3.4, size: 10, depth: 70.7 });
     A.use(39.5, 23, 'The Meridian casino', act('toFloor', 'street'), { r: 1.8 });
-    A.sign(33, 22, 'CAR PARK ↓', { color: '#9fd3ff', z: 3.1, size: 9, depth: 70.7 });
+    A.sign(33, 22, 'CAR PARK ↓', { color: '#cfeaff', z: 3.5, size: 13, depth: 70.7 });
     A.use(33, 23, 'The Meridian car park', act('toGarage', 'street'), { r: 1.6 });
     A.sign(46.5, 22, 'HOTEL', { color: '#e8d7a8', z: 2.8, size: 10, depth: 70.7 });
     A.use(46.5, 23, 'The hotel entrance', act('hotelLift'), { r: 1.6 });
@@ -191,7 +191,7 @@ const L2World = (() => {
   }
   const dash = c => { c.fillStyle = 'rgba(220,210,170,.35)'; c.beginPath(); c.moveTo(0, 15); c.lineTo(20, 25); c.lineTo(17, 26.5); c.lineTo(-3, 16.5); c.fill(); };
   const dashV = c => { c.fillStyle = 'rgba(220,210,170,.35)'; c.beginPath(); c.moveTo(0, 15); c.lineTo(-20, 25); c.lineTo(-17, 26.5); c.lineTo(3, 16.5); c.fill(); };
-  const zebra = c => { c.fillStyle = 'rgba(230,230,230,.3)'; for (let i = 0; i < 4; i++) { c.save(); c.translate(-24 + i * 14, 10 + i * 7); c.fillRect(0, 0, 8, 16); c.restore(); } };
+  const zebra = c => { c.fillStyle = 'rgba(230,230,230,.3)'; for (let i = 0; i < 4; i++) { const x = 3 + i * 8, y = 1.5 + i * 4; c.beginPath(); c.moveTo(x, y); c.lineTo(x + 5, y + 2.5); c.lineTo(x - 24, y + 17); c.lineTo(x - 29, y + 14.5); c.closePath(); c.fill(); } }; // stripes lying on the road, not standing up in it
   // a black cat with somewhere to be
   function catAt(A, pts) {
     const t = A.prop('cat', pts[0][0], pts[0][1], { solid: false }); let i = 1, wait = 0; t.dir = 1;
@@ -603,7 +603,7 @@ const L2World = (() => {
     A.prop('altar', 6, 1.6); for (let i = 0; i < 3; i++) { A.prop('pew', 1.5, 4 + i * 1.6); A.prop('pew', 7, 4 + i * 1.6); }
     for (let i = 0; i < 8; i++) { const a = i * Math.PI / 4, c = Math.cos(a), s = Math.sin(a); A.prop('chair', 3.2 + c * 1.35, 9.6 + s * 1.05, { color: '#5a4a3a', back: Math.abs(c) > Math.abs(s) ? (c > 0 ? 'e' : 'w') : (s > 0 ? 's' : 'n') }); } // facing in
     A.use(4.5, 9.6, 'A circle of chairs. A sign: "Thursdays, 8pm. All welcome."', act('chapel', 'circle'), { r: 1.8 });
-    A.prop('column', 2, 2.4, { h: .95 }); L2Life.keeps(A, 'chapel'); A.prop('candles', 9, 2.4, { lit: 3 + (L2.has('candle') ? 4 : 0) }); A.use(9, 3.4, 'Light a candle', act('chapel', 'candle'), { r: 1.6 });
+    A.prop('column', 2, 2.4, { h: .95 }); L2Life.keeps(A, 'chapel'); A.prop('candles', 9, 2.4, { lit: 3 + (L2.has('candleLit') ? 4 : 0) }); A.use(9, 3.4, 'Light a candle', act('chapel', 'candle'), { r: 1.6 });
     place(A, 'tom', 4, 2.6, { face: 1 }); place(A, 'ruth', 6.4, 9.6, { face: -1 });
     exit(A, 6, 11, 'Out to the park', act('toStreet', 'chapel'));
     A.light(6, 2, { r: 6, color: '#ffd9a0', i: .9 }); A.light(5, 8, { r: 5, color: '#ffe0b0', i: .5 });

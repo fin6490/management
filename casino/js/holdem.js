@@ -559,7 +559,7 @@ const Holdem = (() => {
       if (me.stack <= 0) { await finish(me.place); return; }
       if (alive() === 1) { await finish(1); return; }
       if (T.field.length) { simulateField(); balance(); }
-      T.hand++;
+      T.hand++; keep(); App.save();
       if (T.hand > 1 && (T.hand - 1) % T.def.perLevel === 0 && T.level < LEVELS.length - 1) { T.level++; const [s, b, a] = blinds(); log(`⏫ Blinds up: ${fmtc(s)}/${fmtc(b)}${a ? ' ante ' + fmtc(a) : ''}.`); }
       T.fast = false;
       Career.drain('round', .25); App.state.clock = (App.state.clock || 540) + 1.5;
@@ -569,7 +569,7 @@ const Holdem = (() => {
   }
   const ordinal = n => n + (n % 10 === 1 && n % 100 !== 11 ? 'st' : n % 10 === 2 && n % 100 !== 12 ? 'nd' : n % 10 === 3 && n % 100 !== 13 ? 'rd' : 'th');
   async function finish(place) {
-    T.over = true;
+    T.over = true; delete App.state.tourney;
     const pays = PAYOUTS(T.entrants), prize = place <= pays.length ? Math.round(T.pool * pays[place - 1]) : 0;
     const st = App.state;
     if (prize) App.credit(prize);
@@ -684,9 +684,12 @@ const Holdem = (() => {
     const d = TOURNEYS[key];
     if (!(await UI.confirm(`Register: ${d.name}`, `Buy-in ${fmt(d.buyin)} plus ${fmt(d.fee)} fee. ${d.field} players, ${fmt(d.stack)} starting chips. Leaving before the end forfeits your seat.`, 'Register'))) return;
     if (!App.debit(d.buyin + d.fee)) return UI.toast('Not enough bankroll', 'warn');
-    create(key);
+    create(key); keep(); App.save();
     Router.go('pokertable');
   }
+  // a tournament lives in memory: if the page goes, you're cashed out for your share of the chips in play
+  function keep() { const me = T.seats.find(p => p && p.me); if (!T.def.l2 && me) App.state.tourney = { name: T.def.name, share: Math.round(T.pool * me.stack / (T.entrants * T.def.stack)) }; }
+  function settleLeft() { const t = App.state.tourney; if (!t) return; delete App.state.tourney; if (t.share > 0) { App.state.bank = round2(App.state.bank + t.share); setTimeout(() => UI.toast(`♠️ ${t.name}: you left the table, and were paid ${fmt(t.share)} for your chips.`, 'good'), 1200); } }
   function table(main) {
     if (!T) { Router.go('poker'); return; }
     el = {};
@@ -729,5 +732,5 @@ const Holdem = (() => {
   }
   // Level 2 sits you straight down at one of its games
   function startL2(key) { create(key); Router.go('pokertable'); }
-  return { lobby, table, spots, TOURNEYS, brief, startL2, _owed: p => owed(p), _think: p => thinkAI(p), active: () => !!T, _T: () => T, _H: () => H, _equity: equity, _chen: chen };
+  return { lobby, table, spots, TOURNEYS, brief, startL2, settleLeft, _owed: p => owed(p), _think: p => thinkAI(p), active: () => !!T, _T: () => T, _H: () => H, _equity: equity, _chen: chen };
 })();

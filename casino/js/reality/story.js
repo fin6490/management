@@ -62,9 +62,9 @@ const L2 = (() => {
     confession: ['Tommy\'s confession', 'Rourke made him swipe the badge, so Rourke would be "in the building" all night. Vale told Rourke to get "the drive" back from your house. Tommy has hated himself every day since.'],
     ledger: ['The ledger', 'Four high-limit "players" bought in big, barely played, and cashed out as winnings: textbook laundering. Every one traces to V. Holdings, Augustin Vale. A year ago you flagged it: "Escalate. Evidence on drive." Then you went on your trip.'],
     rabbit: ['Mr. Buttons', 'Ellie\'s rabbit. Detective Mori took it home from the evidence room because something felt wrong. Inside a seam in its back: a USB drive. You put it there for safekeeping before your flight.'],
-    drive: ['The drive', 'Your escalation report, the ledger exports, and a recording of Vale in his office: "Get the drive back from his house. Tonight. I don\'t care how." The date on the recording: 17 October, 8:52 PM.'],
+    drive: ['The drive', 'Your escalation report, the ledger exports, and the login for a recorder you left running behind the books in Vale\'s office. It ran until the battery died. Mori plays the last night on it. Vale\'s voice: "Get the drive back from his house. Tonight. I don\'t care how." 17 October, 8:52 PM.'],
     cutting: ['A newspaper cutting', '"DRIFTER HELD OVER MERIDIAN HEIGHTS DEATHS." Edward Marsh, 52, of no fixed address, was arrested at the bus shelter on Calder Street, across the road from your house, the morning after, in a wet coat. Police say he phoned 999 himself at 10:07 PM "to cover his tracks". Marsh died in custody nine days later. Case closed.'],
-    nora: ['Nora\'s photograph', 'Put back together from the pieces you dreamed. Taken through your front window at 9:38 PM: a grey saloon at the kerb, a big man in a dark coat getting out, a Meridian staff permit on the windscreen. The plate: VLH 917.'],
+    nora: ['Nora\'s photograph', 'Put back together from the pieces you dreamed: one of Nora\'s instant photos, taken through your front window at 9:38 PM. A grey saloon at the kerb, a big man in a dark coat getting out, a Meridian staff permit on the windscreen. The plate: VLH 917.'],
     eddie: ['What Eddie saw', 'Eddie Marsh, the man they blamed, was at the Low Tide from 10:10 that night, soaked and shaking: "I called them, I called them." He had seen a big man and a grey car from the bus shelter on Calder Street, and phoned for help from the payphone there.'],
     call: ['The 9:47 call', 'The emergency call came from the Calder Street payphone at 9:47 PM, from a man who gave his name as Eddie. Someone changed the log to 10:07 that night to make him look guilty. The car he described, VLH 917, is registered to V. Holdings. Mori kept the original printout.'],
     photo: ['Room 1717', 'On the desk: a photograph of your house, taken from across the street the week before. And a note in Vale\'s hand: "Roof. Bring it. Come alone."'],
@@ -238,7 +238,7 @@ const L2 = (() => {
         items.forEach(([k, ic, nm]) => wrap.append(h('button.l2-item' + (S().clues[k] ? '.seen' : ''), { onclick: e => { clue(k); e.currentTarget.classList.add('seen'); read.textContent = CLUES[k][1]; hud(); } }, h('span', ic), h('small', nm))));
         if (typeof FRAGMENTS !== 'undefined') FRAGMENTS.forEach((f, i) => { if (Fragments.has(i)) wrap.append(h('button.l2-item.frag', { onclick: () => { read.textContent = `${f.name}. ${f.text} You dreamed this. It was here all along. Taped to the back: a torn square of photograph.`; } }, h('span', f.icon), h('small', f.name))); });
         // every fragment you found in the dream has a piece of Nora's last photograph on the back
-        const photo = n ? h('button.l2-btn', { onclick: () => done('photo') }, `🧩 The torn photograph (${Math.min(n, 17)} of 17 pieces)`) : h('p.l2-hint', 'At the bottom of the box, an empty envelope from a photo shop, addressed in Nora\'s writing. Whatever was in it is gone. Maybe you dreamed it.');
+        const photo = n ? h('button.l2-btn', { onclick: () => done('photo') }, `🧩 The torn photograph (${Math.min(n, 17)} of 17 pieces)`) : h('p.l2-hint', 'At the bottom of the box, an empty packet of film for Nora\'s instant camera. She never went anywhere without it. Whatever she took last is gone. Maybe you dreamed it.');
         return h('div', wrap, read, photo);
       }, { wide: true });
       if (S().clues.badge && S().clues.drawing && S().clues.voicemail) {
@@ -337,7 +337,7 @@ const L2 = (() => {
     async chapel(k) {
       if (k === 'candle') { L2Bottle.state.crave = Math.max(0, L2Bottle.state.crave - 15); L2Bottle.apply(); if (!has('candleLit')) { set('candleLit'); L2Life.lift(8, 'four candles'); } return say([{ who: 'narr', text: '*You light three candles, and then, after a moment, a fourth. You don\'t know who the fourth is for. Yes you do.*' }]); }
       if (await L2Life.circle()) return;
-      await say([{ who: 'narr', text: '*A circle of plastic chairs and a box of leaflets: "One day at a time." It\'s not Thursday. You sit in one of the chairs anyway, and the craving gets a little quieter, the way a room does when someone else is in it.*' }]);
+      await say([{ who: 'narr', text: '*A circle of plastic chairs and a box of leaflets: "One day at a time." Nobody else is here yet. You sit in one of the chairs anyway, and the craving gets a little quieter, the way a room does when someone else is in it.*' }]);
     },
     async portrait() { await say([{ who: 'narr', text: '*Augustin Vale, painted larger than life, smiling at his casino like a man who owns the weather.*' }, { who: 'narr', text: '*In the dream he had another name. He wore a top hat and rigged a card game. Your mind is not subtle.*' }]); },
     async slots() {
@@ -625,7 +625,7 @@ const L2 = (() => {
       { who: 'okafor', text: 'Without a drink you\'ll feel it tonight. Sweats, then nausea, then the shakes. And don\'t white-knuckle it alone: withdrawal can be dangerous. That\'s a medical fact, not a lecture.' }]);
     const c = await choose(again ? 'Dr. Okafor looks at your hands, and waits.' : 'She waits.', [['admit', 'Tell her the truth: it\'s bad.'], ['deny', '"I\'m fine."']]);
     if (c === 'admit') {
-      await say([{ who: 'you', text: 'It\'s bad. It\'s been bad since before. The dream just gave me somewhere to do it.' }, { who: 'okafor', text: 'Thank you. That\'s the hardest sentence there is, and you\'ve said it.' }, { who: 'okafor', text: 'Take these: they\'ll keep you safe tonight and take the edge off. There\'s a meeting in the hospital chapel on Thursdays. And find someone you can call when it gets loud.' }]);
+      await say([{ who: 'you', text: 'It\'s bad. It\'s been bad since before. The dream just gave me somewhere to do it.' }, { who: 'okafor', text: 'Thank you. That\'s the hardest sentence there is, and you\'ve said it.' }, { who: 'okafor', text: 'Take these: they\'ll keep you safe tonight and take the edge off. There\'s a meeting at St Brigid\'s, the chapel by the park, on Thursdays. And find someone you can call when it gets loud.' }]);
       await L2Bottle.step('admit');
     } else await say([{ who: 'okafor', text: '...All right. My door\'s open. It doesn\'t close because you lied to me once.' }]);
     L2Bottle.apply();
@@ -682,11 +682,12 @@ const L2 = (() => {
   const LEGACY = { truth: 'good', hollow: 'horror', dark: 'horror' }; // endings from before there were three
   const endingKey = e => LEGACY[e] || e;
   const found = () => { const st = S(); st.endings = st.endings || {}; if (LEGACY[st.ending] && !Object.keys(st.endings).length) st.endings[endingKey(st.ending)] = 1; return st.endings; };
+  const chosen = () => Object.keys(found()).filter(k => k !== 'death'); // dying isn't an ending you chose: it opens nothing
   // the moment before the choice is kept, so any ending can be replayed from it
   function checkpoint() { const st = S(), { checkpoint: _c, endings: _e, games: _g, ...keep } = st; st.checkpoint = JSON.parse(JSON.stringify({ ...keep, ending: null, horrorTries: 0, flags: { ...keep.flags, finale: false, done: false } })); App.save(); }
   async function replay() {
     const st = S();
-    if (!st.checkpoint && Object.keys(found()).length) checkpoint(); // an ending from before replays existed
+    if (!st.checkpoint && chosen().length) checkpoint(); // an ending from before replays existed
     const cp = st.checkpoint; if (!cp) return toast('There is no way back up there yet.');
     const keepV = VERSION, keepCash = st.cash, keepGames = st.games, keepEndings = found();
     Object.keys(st).forEach(k => { if (k !== 'checkpoint') delete st[k]; });
@@ -703,10 +704,10 @@ const L2 = (() => {
       { who: 'rourke', text: '*says nothing, rain running off his face, one hand inside his coat*' },
       ...(S().met.rourke ? [] : [meet('rourke')].filter(Boolean)),
       { who: 'vale', text: 'Five million dollars. Tonight. For the drive, and your silence, and your future. You could go anywhere. Start again. Sleep without dreaming.' },
-      { who: 'narr', text: '*Ten storeys of rain between you and the street. The city glitters like the dream town did, only colder. Somewhere under the noise, very faintly, a jukebox is playing.*' },
+      { who: 'narr', text: '*Seventeen floors of rain between you and the street. The city glitters like the dream town did, only colder. Somewhere under the noise, very faintly, a jukebox is playing.*' },
     ]));
     const opts = [['good', has('calledMori') ? 'Take him apart, one lie at a time. (Mori is eight minutes out.)' : 'Take him apart, one lie at a time.'], ['horror', 'Take the money. Hand him the drive.'], ['mystery', 'Ask him about the seventeenth card.']];
-    if (Object.keys(found()).length && typeof L3 !== 'undefined') opts.push(['mirror', '🪞 Look at your reflection in the black glass of the roof door.']); // the true ending: Level 3
+    if (chosen().length && typeof L3 !== 'undefined') opts.push(['mirror', '🪞 Look at your reflection in the black glass of the roof door.']); // the true ending: Level 3
     const c = await choose('The drive is in your hand.', opts);
     if (c === 'mirror') return mirrorDoor();
     if (c === 'good' && !(await L2Case.confront())) return say([{ who: 'vale', text: 'Go home. Think about my offer. Come back when you\'ve something to say, or when you\'re ready to be sensible. I\'ll be up here. I like the air.' }, { who: 'narr', text: '*He isn\'t afraid of you yet. The stairs are still there, and so is the rest of the night. What haven\'t you found?*' }]);
@@ -739,14 +740,15 @@ const L2 = (() => {
     L3.begin();
   }
   const eddieLines = () => S().clues.call ? [{ who: 'mori', text: 'And Calvin: the 9:47 call. Calder Street. VLH 917. I kept the printout.' }, { who: 'rourke', text: '*for the first time all night, he looks afraid*' }, { who: 'mori', text: 'Eddie Marsh called for help. You let him die for it. That\'s going in front of a judge too.' }] : [];
+  const stone = () => !!(S().money && S().money.stone);
   async function epilogue() {
     const e = S().ending;
-    await say([{ who: 'narr', text: '*Three stones in a row. Somebody has been leaving flowers. Delia, probably. Or Mori.*' },
+    await say([{ who: 'narr', text: `*Three stones in a row. ${L2.has('hollisCame') ? 'White tulips, three of them. You know who leaves them now. He was here at six this morning, the way he always is.' : 'White tulips, three of them. You still don\'t know who leaves them.'}*` },
       { who: 'you', text: 'Hi, Nora. Hi, Ellie. Hey, Sammy.' },
       { who: 'you', text: 'They know now. Everybody knows. It wasn\'t a stranger. It wasn\'t random. And it wasn\'t you, El. Having a cold wasn\'t your fault.' },
       { who: 'you', text: 'I was asleep for a year. I dreamed about a town where everyone I lost was only missing. I\'m awake now.' },
       { who: 'narr', text: '*You leave the drawing on Ellie\'s stone. BISKIT and the purple sun. The wind tries to take it, and you weigh it down with a pebble, the way she used to with her homework.*' }]);
-    if (S().clues.call) await say([{ who: 'narr', text: '*Second row from the gate, under the tree, there is a smaller stone. EDWARD MARSH. Somebody has scratched underneath, by hand: HE CALLED FOR HELP.*' },
+    if (S().clues.call) await say([{ who: 'narr', text: `*Second row from the gate, under the tree, ${stone() ? 'there is a new stone, cut and set. EDWARD "EDDIE" MARSH. HE CALLED FOR HELP. You paid for every letter.' : 'there is a marker with a number on it, 417. Somebody has scratched underneath, by hand: EDWARD MARSH. HE CALLED FOR HELP.'}*` },
       ...(has('june') ? [{ who: 'narr', text: '*A woman in a green coat is kneeling there with a trowel and a tray of pansies. She looks up. She knows your face from the newspapers, the way you knew his.*' }, { name: 'June Marsh', who: 'x', text: 'Detective Mori rang me this morning. She said it was you who kept asking.' }, { who: 'you', text: 'He saw. He tried to help them. I\'m sorry it took me a year to ask.' }, { name: 'June Marsh', who: 'x', text: '*holds out the trowel* Help me plant these. He always liked a bit of colour.' }]
         : [{ who: 'narr', text: '*There are fresh pansies on it. You don\'t know who leaves them. You stand there for a while anyway, and say thank you to a man you never met.*' }])]);
     await ending();
@@ -799,7 +801,7 @@ const L2 = (() => {
   // the death was a nightmare inside a nightmare, or a second chance: either way, back to the clinic
   async function retry() {
     const st = S(), d = st.drink || {};
-    st.drink = { sev: d.sev || 2, crave: 40, buzz: 0, drinks: 0, refused: {}, steps: {}, path: null, stage: 0, called: 0, strikes: 0, glimpsed: 1, hunts: d.hunts || 0 };
+    st.drink = { sev: d.sev || 2, crave: 40, buzz: 0, drinks: 0, refused: {}, steps: d.steps && d.steps.sponsorOffered ? { sponsorOffered: 1 } : {}, path: null, stage: 0, called: 0, strikes: 0, glimpsed: 1, hunts: d.hunts || 0 };
     st.ending = null; st.flags.done = false; App.save();
     await goArea('clinic');
     await say([{ who: 'narr', text: 'beep. beep. beep.' }, { who: 'okafor', text: `${first()}? You're back. Your heart stopped for two minutes. Two minutes.` }, { who: 'okafor', text: 'Whatever you saw, you don\'t have to see it again. But you can\'t do this alone. Let me help this time.' }]);
@@ -873,7 +875,7 @@ const L2 = (() => {
     if (L2Bottle.ready()) opts.splice(1, 0, ['mori', '📞 Call Detective Mori']);
     if (S().clues.rabbit || has('okafor')) opts.splice(1, 0, ['phone', '💬 Phone someone to talk']);
     if (R3.area === 'city') opts.splice(1, 0, ['taxi', '🚕 Hail a cab']);
-    if (Object.keys(found()).length) opts.push(['roof', '↺ Back to the roof: choose again']);
+    if (chosen().length) opts.push(['roof', '↺ Back to the roof: choose again']);
     if (typeof L3 !== 'undefined' && App.reachedL3()) opts.push(['l3', '🪞 The room']);
     opts.push(['restart', '↺ Start Level 2 again'], ['title', 'Title screen']);
     const c = await choose('Menu', opts);

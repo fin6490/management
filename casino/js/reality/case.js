@@ -225,7 +225,7 @@ const L2Case = (() => {
     ['Ms. Lane', 400000, 'cash', 7600, 398000, 'cheque'], ['R. Castellano', 120000, 'cash', 410000, 296000, 'cheque'], ['G. Whitlock', 310000, 'marker', 8800, 303000, 'cheque'], ['Mr. Holt', 320000, 'cash', 6200, 318900, 'cheque'], ['S. Ng', 260000, 'cash', 158000, 241000, 'cheque'],
   ], BAD = new Set([1, 5, 8, 11]);
   function ledger(stake) {
-    return panel('The Salon ledger · 12 to 18 October', done => {
+    return panel('The Salon ledger · 6 to 12 October', done => {
       const picked = new Set(); let tries = 0, money = stake;
       const msg = h('p.l2-read', `"Some of these people came to play," Margaux says. "Some of them came to do laundry."${stake ? ` ${fmt(stake)} says you can tell me which, first time.` : ''}`);
       const tbl = h('table.l2-ledger', h('tr', ['Player', 'Bought in', 'Wagered', 'Left with'].map(t => h('th', t))), ROWS.map((r, i) => h('tr', { tabindex: 0, onclick: e => { picked.has(i) ? picked.delete(i) : picked.add(i); e.currentTarget.classList.toggle('on'); }, onkeydown: e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.stopPropagation(); e.currentTarget.click(); } } }, h('td', r[0]), h('td', fmt(r[1]), h('small', r[2])), h('td', fmt(r[3])), h('td', fmt(r[4]), h('small', r[5])))));

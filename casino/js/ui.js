@@ -1,6 +1,9 @@
 /* Shared UI pieces: playing cards, chips, betting spots, table scaffold, modals, toasts. */
 const UI = {};
 
+// the modelled chips, wheel, dice, rail and court cards take over once they've arrived; until then (or with no pictures) the drawn ones do
+{ const im = new Image(); im.onload = () => { UI.pics = true; const on = () => document.body.classList.add('pics'); document.body ? on() : addEventListener('DOMContentLoaded', on); }; im.src = 'assets/tables/chips.webp?v=t1'; }
+
 /* ---------- Playing cards ---------- */
 const PIP_LAYOUT = {
   2: [[50, 16], [50, 84]],
@@ -29,6 +32,7 @@ UI.card = function (card, faceDown = false) {
   }
   const el = h('div.card' + (red ? '.red' : '.black') + (faceDown ? '.down' : ''),
     h('div.card-in', face, h('div.back')));
+  if (card.r > 10 && card.r < 14) face.querySelector('.court').style.setProperty('--n', card.s * 3 + card.r - 11); // its picture on the sheet
   el.dataset.card = cardName(card);
   el.card = card;
   return el;
@@ -94,7 +98,7 @@ UI.stack = function (amount) {
   // each chip sits on the one below it: later chips cover earlier ones, and only the top chip
   // shows its value (the rest show their striped edges)
   const vals = UI.chipsFor(amount, 9);
-  vals.forEach((v, i) => { const c = UI.chip(v, '.mini' + (i < vals.length - 1 ? '.under' : '')); c.style.bottom = (i * 4) + 'px'; c.style.zIndex = i + 1; st.append(c); });
+  vals.forEach((v, i) => { const c = UI.chip(v, '.mini' + (i < vals.length - 1 ? '.under' : '')); c.style.bottom = (i * (UI.pics ? 3 : 4)) + 'px'; c.style.zIndex = i + 1; st.append(c); });
   return st;
 };
 
@@ -274,7 +278,7 @@ class Table {
     if (this._roundDone) { this._roundDone = false; this.roundLog = []; this.renderResults(); }
     this.round.wagered += wager; this.round.returned += back;
     if (spot && spot.o.noComp) this.round.noComp = (this.round.noComp || 0) + wager; // zero-edge bets earn no comps
-    if (spot && wager > 0) {
+    if (spot && (wager > 0 || back > 0)) {
       const side = /\b(side|prog)\b/.test(spot.o.cls || '') || !!spot.o.sideBet;
       (this.roundLog = this.roundLog || []).push({ key: spot.o.key, label: spot.o.label, note, wager, net: round2(back - wager), side });
       this.renderResults();

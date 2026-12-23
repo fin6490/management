@@ -278,7 +278,7 @@ const ACHIEVEMENTS = [
   { id: 'sEpic', name: 'Epic Win', desc: 'Win 100× your bet or more on one spin', test: () => App.counter('slotEpic') >= 1, reward: 500, swagger: 2 },
   { id: 'sGrand', name: 'Fill the Screen', desc: 'Fill all 15 spots in Hold & Spin for the GRAND', test: () => App.counter('slotGrand') >= 1, reward: 0, swagger: 8 },
   { id: 'sBonus', name: 'Bonus Round', desc: 'Trigger a slot bonus game (posters, wheel or vault)', test: () => App.counter('slotBonus') >= 1, reward: 150 },
-  { id: 'sVault', name: 'Safecracker', desc: 'Crack the GRAND in Kessler\'s Vault', test: () => App.counter('slotVaultGrand') >= 1, reward: 0, swagger: 5 },
+  { id: 'sVault', name: 'The Combination', desc: 'Crack the GRAND in Kessler\'s Vault', test: () => App.counter('slotVaultGrand') >= 1, reward: 0, swagger: 5 },
   { id: 's1000', name: 'Iron Butt', desc: 'Spin a slot machine 1,000 times', test: () => App.counter('slotSpins') >= 1000, reward: 300, swagger: 1 },
   // darts
   { id: 'dWin', name: 'On the Oche', desc: 'Win a darts match', test: () => App.counter('dartWins') >= 1, reward: 100, swagger: 1 },
@@ -619,6 +619,9 @@ const Career = {
     const spot = drunk && typeof World !== 'undefined' && World.wakeSomewhere ? World.wakeSomewhere() : null;
     if (!spot) await UI.dialog([{ who: 'narrator', text: `You collapse on the sidewalk and sleep where you fall.${robbed ? ` When you wake up, **${fmt(robbed)}** is missing from your wallet.` : ''} Next time, find a bed before you hit empty.` }]);
     await this.endDay({ name: spot ? 'Somewhere outside' : 'The sidewalk', energy: 0.5, grace: 5, base: 35, hours: 7, out: true }, 0);
+    if (st.flags.gameOver) return; // Nico came while you slept
+    const out = spot || (st.world && st.world.map !== 'town' && World.wakeSomewhere && World.wakeSomewhere()); // you don't wake up indoors after a night on the sidewalk
+    if (!spot && out) { if (Router.screen === 'world') World.unmount(); st.world = { map: 'town', x: out.x, y: out.y, dir: 'down' }; App.save(); Router.go('world'); }
     if (spot) {
       if (Router.screen === 'world') World.unmount();
       st.world = { map: 'town', x: spot.x, y: spot.y, dir: 'down' }; App.count('wokeOutside'); App.save();

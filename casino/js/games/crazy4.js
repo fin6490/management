@@ -46,6 +46,7 @@ GAMES.c4 = (() => {
     const a = sp.ante.amount;
     if (a < ctx.limits.min) return UI.toast(`Minimum ante is ${fmt(ctx.limits.min)}`, 'warn');
     if (App.bank < a) return UI.toast('The Super Bonus has to match your Ante: not enough bankroll', 'warn');
+    if (App.bank < a * 2) return UI.toast('Keep enough back to Play 1x your ante, or you could only fold', 'warn');
     t.busy = true; t.setActions([]); Object.values(sp).forEach(s => s.setLocked(true));
     t.saveBets(['ante', 'qu']);
     if (!sp.sb.force(a)) { t.busy = false; Object.values(sp).forEach(s => s.setLocked(false)); return UI.toast('Not enough bankroll for the Super Bonus', 'warn'); }

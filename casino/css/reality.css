@@ -13,6 +13,7 @@ body.reality main.screen { padding: 0; max-width: none; margin: 0; }
   border: 1px solid var(--l2-line); font-size: .82rem; letter-spacing: .04em; opacity: 0; transition: opacity .2s; pointer-events: none; white-space: nowrap; }
 .r3-prompt.on { opacity: 1; }
 .r3-prompt.on::before { content: "E"; display: inline-block; margin-right: .5rem; padding: 0 .35rem; border: 1px solid var(--l2-dim); border-radius: 3px; font-size: .7rem; color: var(--l2-dim); }
+@media (pointer: coarse) { .r3-prompt.on::before { display: none; } .r3-prompt { white-space: normal; width: max-content; max-width: 62vw; text-align: center; } }
 .r3-use { position: absolute; right: max(18px, env(safe-area-inset-right)); bottom: max(28px, env(safe-area-inset-bottom)); width: 68px; height: 68px; border-radius: 50%;
   border: 1px solid var(--l2-line); background: var(--l2-glass); font-size: 1.6rem; display: none; cursor: pointer; }
 .r3-use.on { display: block; animation: l2pulse 1.8s infinite; }

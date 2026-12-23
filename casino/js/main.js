@@ -89,7 +89,7 @@ const Router = {
   },
   hud() {
     if (!App.state) return;
-    const st = App.state, set = (id, t) => { const e = document.getElementById(id); if (e) e.textContent = t; };
+    const st = { ...App.state, bank: App.state.bank - (App.held || 0) }, set = (id, t) => { const e = document.getElementById(id); if (e) e.textContent = t; };
     if (App.inLaptop() && typeof L3 !== 'undefined') L3.lapHud();
     set('hud-bank', Math.abs(st.bank) >= 1e5 && innerWidth < 700 ? CUR + (st.bank >= 1e9 ? (st.bank / 1e9).toFixed(2) + 'B' : st.bank >= 995e3 ? (st.bank / 1e6).toFixed(2) + 'M' : (st.bank / 1e3).toFixed(1) + 'K') : fmt(st.bank)); set('hud-day', 'Day ' + st.day); set('hud-clock', (World.isNight() ? '🌙 ' : '☀️ ') + World.clockText());
     set('hud-debt', fmt(App.debt, { short: innerWidth < 700 })); set('hud-swag', '★ ' + Career.swagger());
@@ -177,7 +177,12 @@ const Screens = {
     const st = App.state, career = st.mode === 'career';
     const ch = CHAPTERS[st.chapter];
     const owned = Object.keys(st.items).filter(k => st.items[k] && ITEMS[k]);
+    const goal = career && ch ? h('section.panel.story',
+      h('div.kicker', `Chapter ${st.chapter + 1}`), h('h3', ch.title), h('p', ch.goalText),
+      Screens.goalProgress()) : null;
     main.append(h('div.hub',
+      h('div.lobby-h', h('button.btn.ghost.sm', { onclick: () => Router.go('world') }, '← Back to the map'), h('h2', 'Status')),
+      goal,
       h('section.panel.me',
         h('div.avatar', { html: Avatar.svg() }),
         h('div.me-info',
@@ -187,11 +192,7 @@ const Screens = {
       career ? Mood.panel() : null,
       career ? Rel.panel() : null,
       career ? Fragments.panel() : null,
-      career && ch ? h('section.panel.story',
-        h('div.kicker', `Chapter ${st.chapter + 1}`), h('h3', ch.title), h('p', ch.goalText),
-        Screens.goalProgress()) : null,
       h('section.locs',
-        h('div.lobby-h', h('button.btn.ghost.sm', { onclick: () => Router.go('world') }, '← Back to the map'), h('h2', 'Status')),
         h('div.grid',
           h('button.loc', { onclick: () => Router.go('trophies') }, h('div.loc-i', '🏅'), h('div.loc-t', h('b', 'Trophy Room'), h('span', `${Object.keys(st.achievements).length}/${ACHIEVEMENTS.filter(a => st.achievements[a.id] || !/^l[23]/.test(a.id) || (/^l2/.test(a.id) ? st.l2 : st.l3)).length} achievements`))),
           h('button.loc', { onclick: () => Router.go('case') }, h('div.loc-i', '🔎'), h('div.loc-t', h('b', 'Case file'), h('span', App.state.ending ? 'Case closed' : `Act ${Mystery.act()} · ${(n => `${n} piece${n === 1 ? '' : 's'} of evidence`)(Object.keys(Mystery.st().clues).length)}`))),
@@ -315,7 +316,8 @@ const Screens = {
   loans(main) {
     const st = App.state, limit = Career.creditLimit();
     const vin = st.loans.find(l => l.id === 'vinnie'), vinBal = vin ? vin.balance : 0;
-    const room = Math.max(0, Math.floor(limit - vinBal));
+    const early = st.mode === 'career' && st.chapter === 0 && !st.flags.firstVig && vinBal <= 0; // or you could pay Vinnie's first week with Vinnie's own money
+    const room = early ? 0 : Math.max(0, Math.floor(limit - vinBal));
     const amt = h('input.field', { type: 'number', min: 0, step: 100, 'aria-label': 'Amount to borrow', value: Math.min(room, 500) });
     main.append(h('div.loans',
       h('div.lobby-h', h('button.btn.ghost.sm', { onclick: () => Router.go('world') }, '← Map'),
@@ -335,7 +337,7 @@ const Screens = {
             h('div.payrow', pay,
               h('button.btn.primary.sm', { onclick: () => { Career.repay(l.id, +pay.value || 0); Router.refresh(); } }, 'Pay'),
               l.weekly && owed > 0 ? h('button.btn.sm', { onclick: () => { Career.repay(l.id, owed); Router.refresh(); } }, 'Pay this week') : null,
-              h('button.btn.sm', { onclick: () => { Career.repay(l.id, l.balance); Router.refresh(); } }, 'Pay all')));
+              h('button.btn.sm', { onclick: async () => { if (st.bank < l.balance && !(await UI.confirm('Pay all?', `You can't cover all of it. This would hand over everything you have: ${fmt(st.bank)}.`, 'Hand it over'))) return; Career.repay(l.id, l.balance); Router.refresh(); } }, 'Pay all')));
         })) : h('p.muted', 'You don\'t owe anybody. Enjoy the feeling.')),
       h('section.panel', h('h3', 'Borrow'),
         h('p', `Credit line ${fmt(limit)} (grows with swagger and story) · Vinnie's rate ${pctStr(Career.vinnieRate(), 0)} per day, compounding · go over 150% of your line and Nico pays a visit.`),

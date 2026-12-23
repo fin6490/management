@@ -63,7 +63,7 @@ GAMES.craps = (() => {
 
   function setDie(el, v) {
     const pips = { 1: [5], 2: [1, 9], 3: [1, 5, 9], 4: [1, 3, 7, 9], 5: [1, 3, 5, 7, 9], 6: [1, 3, 4, 6, 7, 9] }[v];
-    el.innerHTML = ''; for (let i = 1; i <= 9; i++) el.append(h('i' + (pips.includes(i) ? '.on' : '')));
+    el.dataset.n = v; el.innerHTML = ''; for (let i = 1; i <= 9; i++) el.append(h('i' + (pips.includes(i) ? '.on' : '')));
   }
 
   // which bets may be touched right now
