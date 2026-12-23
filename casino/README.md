@@ -1236,7 +1236,7 @@ the ceiling. On high graphics, metal and glass reflect the room and there's a so
 and a colour split that worsens with the shakes. Low graphics leaves out the reflections, the dust and
 that pass, and the pass turns itself off if the device can't keep up. Reduced motion calms the camera.
 
-**The trilogy.** On spindecks.app the bedsit's mirror and front door connect to HADAL and VALE through
+**The trilogy.** On spindecks.app the bedsit's mirror and front door connect to HADAL through
 `localStorage['spindecks.trilogy']`: once HADAL's third door is unlocked, the mirror leads back down to HADAL
 and the front door opens. The endings lead on too:
 
@@ -1246,11 +1246,11 @@ and the front door opens. The endings lead on too:
   offer the same way down, and each has a line that belongs to HADAL.
 - **What you paid stays paid.** Come back up through the third door after the good ending and the room is
   tidy and owes nothing (`l3.free`): the drink doesn't run down, nobody knocks, the laptop has nothing for you,
-  and there's a packed holdall by the front door. The way out is that door, and it goes to VALE.
-- **Reach the £500,000 after you've been to HADAL** and the ending goes out of the front door into VALE, not to the bus.
+  and there's a packed holdall by the front door. The way out is that door.
+- **Reach the £500,000 after you've been to HADAL** and the ending goes out of the front door, not to the bus.
 - **Joyce and the man with the clipboard** have different lines once you've been down: nobody is really "downstairs".
 
-VALE itself shows only to the site owner while it's built. The hosted copy lives in
+What's past the door isn't written yet: it ends on a card. The hosted copy lives in
 `the-meridian/play` in the site's repository and is generated from this folder by `tools/build-host.py`, so
 change it here: before rebuilding, check whether anyone has edited the hosted copy directly.
 

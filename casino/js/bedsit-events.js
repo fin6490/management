@@ -61,7 +61,7 @@ const L3Ev = (() => {
     if (!e.paid) { L.push('call:vinnie'); if (n('call:vinnie')) L.push('knock:collector'); }
     if (n('call:vip')) L.push('call:okafor');
     if (n('call:wrong') < 2) L.push('call:wrong');
-    if (e.joyce < 3 || (L3.vale() && !e.deep)) L.push('knock:joyce');
+    if (e.joyce < 3 || (L3.below() && !e.deep)) L.push('knock:joyce');
     if (stage() >= 2) L.push('knock:nobody', 'call:you');
     const total = Object.values(e.n).reduce((a, b) => a + b, 0), first = ['call:vip', 'knock:joyce', 'call:vinnie'][total];
     if (first && L.includes(first)) return first;
@@ -194,7 +194,7 @@ const L3Ev = (() => {
   }
   const VISIT = {
     async joyce(e) {
-      if (L3.vale() && !e.deep) { // you've been down to HADAL and back: she knows, and she stops pretending about the stairs
+      if (L3.below() && !e.deep) { // you've been down to HADAL and back: she knows, and she stops pretending about the stairs
         await K().say([{ who: 'Joyce', text: e.joyce >= 2 ? `${name()}? Only me.` : 'Only me, Upstairs. It\'s Joyce.' }, { text: 'She looks past you, at the bathroom mirror, and then at your hair. It\'s wet.' }, { who: 'Joyce', text: 'You\'ve been down, haven\'t you? It\'s eleven, all the way. I counted.' }, { text: '*You\'d thought she meant stairs.*' }]);
         e.deep = 1; bold(-20); steady(120); const c = await K().choose('Behind her, a long way under the landing, there\'s water.', [['how', '"How do I get out?"'], ['who', '"You\'re not from downstairs, are you?"']]);
         return K().say([...(c === 'who' ? [{ who: 'Joyce', text: 'I say I\'m underneath, love. It\'s easier. I\'m two doors along. We\'re all on the one floor.' }, { text: 'There aren\'t two doors along. There\'s only ever been yours.' }] : []), { who: 'Joyce', text: 'Same way as anybody. You open it all the way. I never could. I just knock.' }]);
@@ -274,7 +274,7 @@ const L3Ev = (() => {
   async function spy(who) {
     const g = G(), cv = document.createElement('canvas'); cv.width = cv.height = 420; const o = h('div.l3-spy', cv), t0 = performance.now(); let run = true, stung = false; document.body.append(o); L3FX.peer([5.05, 1.55, RD], .5);
     const draw = now => { if (!run) return; const t = Math.max(0, (now - t0) / 1000); paintSpy(cv.getContext('2d'), who, t); if (who === 'nobody' && t > 2.25 && !stung) { stung = true; sting(); } requestAnimationFrame(draw); }; requestAnimationFrame(draw);
-    try { const L = SPY[who]; await K().say([{ text: L3.vale() && DEEP[who] && !(who === 'joyce' && E().deep) ? DEEP[who] : L[who === 'joyce' ? Math.min(2, E().joyce) : 0] }]); if (who === 'nobody' && G() === g) { while (!stung && G() === g) await K().wait(100); await K().say([{ text: '*An eye. Yellow, bloodshot, right up against the glass. You know that eye.*' }]); } }
+    try { const L = SPY[who]; await K().say([{ text: L3.below() && DEEP[who] && !(who === 'joyce' && E().deep) ? DEEP[who] : L[who === 'joyce' ? Math.min(2, E().joyce) : 0] }]); if (who === 'nobody' && G() === g) { while (!stung && G() === g) await K().wait(100); await K().say([{ text: '*An eye. Yellow, bloodshot, right up against the glass. You know that eye.*' }]); } }
     finally { run = false; o.remove(); L3FX.peer(null); }
   }
   const sting = () => { if (G()) G().jolt = 1; if (typeof L2Demon !== 'undefined' && L2Demon.sting) try { L2Demon.sting(); } catch (_) { } };

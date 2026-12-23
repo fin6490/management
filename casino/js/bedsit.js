@@ -14,7 +14,7 @@
      the other bad true ending.
    - The endings lead on to the other two games (spindecks.app): HADAL's MOTHER is the voice on the helpline, and
      a year after the good ending you wake to it. Come back through HADAL's third door and the debt you paid
-     stays paid (S().free): nothing drains, nobody knocks, and the front door is the way out, into VALE.
+     stays paid (S().free): nothing drains, nobody knocks, and the front door is the way out.
    - Things in the room are the dreams' sources: the TV's channels (Dolores, Lou, Mori, Vinnie, a film
      called The Seventeenth Card), the dartboard and the friend who isn't there to throw against, the
      stock photo in the frame, the letters by the door, the fridge postcards, the radio. */
@@ -27,10 +27,10 @@ const L3 = (() => {
   const dryDreams = () => typeof App !== 'undefined' && App.counter('drinks') === 0 && App.counter('l2_drinks') === 0;
   // the trilogy: once HADAL's third door has been opened, the mirror over the basin is a door too, and so is the front one
   const trilogy = () => { try { return JSON.parse(localStorage.getItem('spindecks.trilogy') || '{}') || {}; } catch (e) { return {}; } };
-  const vale = () => { const t = trilogy(); return !!(t.third && t.third.unlocked); };
-  // VALE itself is hidden while it's built: only the site owner sees the port, and the way out into it
-  const valeOwner = () => vale() && !!(window.HR_HOST && window.HR_HOST.owner);
-  const markVale = k => { try { const t = trilogy(); t.vale = t.vale || {}; if (!t.vale[k]) t.vale[k] = Date.now(); localStorage.setItem('spindecks.trilogy', JSON.stringify(t)); } catch (e) { } };
+  const below = () => { const t = trilogy(); return !!(t.third && t.third.unlocked); };
+  // what's past the front door isn't written yet. The host can hand the owner's account a draft of it (bridge.js); nobody else gets one
+  const draft = () => (below() && window.HR_HOST && window.HR_HOST.owner && window.HR_HOST.door) || null;
+  const markThird = k => { try { const t = trilogy(); t.third = t.third || {}; if (!t.third[k]) t.third[k] = Date.now(); localStorage.setItem('spindecks.trilogy', JSON.stringify(t)); } catch (e) { } };
   // what HADAL needs to know: that you woke in this room, and that you rang the number and walked out of it
   const markMeridian = k => { if (!App.state || App.state.demo) return; try { const t = trilogy(); t.meridian = t.meridian || {}; if (!t.meridian[k]) { t.meridian[k] = Date.now(); localStorage.setItem('spindecks.trilogy', JSON.stringify(t)); } } catch (e) { } };
   const nextDoor = () => !!window.HR_HOST; // HADAL is only next door on the site
@@ -242,12 +242,12 @@ const L3 = (() => {
       for (let f = 0; f < 4; f++) limb(V(k * (.19 + f * .009), .79, .065 + (f - 1.5) * .008), V(k * (.19 + f * .009), .72 + (f % 2) * .01, .07 + (f - 1.5) * .008), .005, .004, skin);
     }
     const can = P(new THREE.CylinderGeometry(.033, .033, .12, 14), new THREE.MeshStandardMaterial({ color: 0xc0392b, metalness: .7, roughness: .3 }), .215, .77 - 1.6, .1); can.rotation.z = -.15;
-    // the port in the left forearm: a steel ring set into the skin, a red light deep in it (VALE: only the owner sees it)
+    // something for the draft: hidden from everybody else
     const port = new THREE.Group(); port.position.copy(V(-.221, .955, .07)); port.rotation.set(-.2, -.25, 0); body.add(port);
     port.add(new THREE.Mesh(new THREE.TorusGeometry(.012, .0035, 8, 20), new THREE.MeshStandardMaterial({ color: 0xb8c0c4, metalness: .9, roughness: .25 })));
     port.add(new THREE.Mesh(new THREE.CircleGeometry(.011, 16), new THREE.MeshBasicMaterial({ color: 0x0a0a0c })));
     const portLed = new THREE.Mesh(new THREE.SphereGeometry(.004, 8, 6), new THREE.MeshBasicMaterial({ color: 0xff2a3a })); portLed.position.z = .002; port.add(portLed);
-    port.visible = valeOwner() && !!S().flags.port;
+    port.visible = draft() && !!S().flags.port;
     // legs in pyjama bottoms; slippers trodden flat at the back
     for (const k of [-1, 1]) { limb(V(k * .07, .9, -.02), V(k * .08, .48, .0), .055, .045, pjM); limb(V(k * .08, .48, .0), V(k * .08, .07, -.02), .045, .038, pjM); const sl = P(new THREE.BoxGeometry(.09, .05, .27), new THREE.MeshStandardMaterial({ color: 0x3a3028, roughness: 1 }), k * .08, .025 - 1.6, .02); sl.scale.y = .9; }
     grp.traverse(o => { o.layers.set(1); o.castShadow = false; }); // only the mirror sees it
@@ -552,11 +552,11 @@ const L3 = (() => {
       // the mirror over the basin: the only one in the flat
       const mirror = new THREE.Reflector(new THREE.PlaneGeometry(.6, .85), { clipBias: .003, textureWidth: low ? 256 : 720, textureHeight: low ? 362 : 1020, samples: low ? 0 : 4, color: 0xb4bcbe }); mirror.position.set(BX1 - .012, 1.55, MZ); mirror.rotation.y = -Math.PI / 2; scene.add(mirror); G.mirror = mirror;
       for (const [hh, w, y, z] of [[.04, .7, 1.995, MZ], [.04, .7, 1.105, MZ], [.93, .04, 1.55, MZ - .33], [.93, .04, 1.55, MZ + .33]]) box(.025, hh, w, M({ color: 0x8a7a5a, roughness: .6 }), BX1 - .014, y - hh / 2, z);
-      use(mirror, vale() ? 'The mirror (it gives, like water)' : 'The mirror', () => A.mirror());
-      if (vale()) { // the way back down: the glass has gone soft, and deep-sea blue moves behind your face
+      use(mirror, below() ? 'The mirror (it gives, like water)' : 'The mirror', () => A.mirror());
+      if (below()) { // the way back down: the glass has gone soft, and deep-sea blue moves behind your face
         const gm = new THREE.MeshBasicMaterial({ color: 0x1a6aa8, transparent: true, opacity: .22, depthWrite: false, blending: THREE.AdditiveBlending });
         const gl = new THREE.Mesh(new THREE.PlaneGeometry(.6, .85), gm); gl.position.set(BX1 - .02, 1.55, MZ); gl.rotation.y = -Math.PI / 2; scene.add(gl);
-        const gp = new THREE.PointLight(0x3a8aff, .5, 2.6, 1.8); gp.position.set(BX1 - .3, 1.5, MZ); scene.add(gp); G.valeGlow = { gm, gp };
+        const gp = new THREE.PointLight(0x3a8aff, .5, 2.6, 1.8); gp.position.set(BX1 - .3, 1.5, MZ); scene.add(gp); G.deepGlow = { gm, gp };
       }
       const porc = M({ color: 0xeeeee6, roughness: .2, side: THREE.DoubleSide });
       const bowl = add(new THREE.LatheGeometry([0, .05, .14, .2, .22, .225, .22].map((r, i) => new THREE.Vector2(r, [0, .005, .03, .08, .13, .15, .16][i])), 24), porc, BX1 - .24, .74, MZ); bowl.scale.z = 1.25;
@@ -612,7 +612,7 @@ const L3 = (() => {
       { const g = new THREE.PlaneGeometry(.46, .62, 10, 8), q = g.attributes.position; for (let i = 0; i < q.count; i++) q.setZ(i, Math.sin(q.getX(i) * 18) * .012 + (q.getY(i) > .28 ? .02 : 0)); g.computeVertexNormals(); add(g, M({ color: 0x7a8494, roughness: 1, side: THREE.DoubleSide }), BX0 + .075, .83, 2.49, Math.PI / 2).castShadow = false; }
       cyl(.11, .1, .3, M({ color: 0xc8c8c0, metalness: .5, roughness: .4 }), 6.4, 0, 4.3); blob(6.4, 4.3, .35, .35, .4);
     }
-    G.plain = []; scene.traverse(m => { if (m.isMesh && !m.userData.live && !m.isReflector && m !== G.mirror && !(G.valeGlow && m.material === G.valeGlow.gm)) G.plain.push(m); });
+    G.plain = []; scene.traverse(m => { if (m.isMesh && !m.userData.live && !m.isReflector && m !== G.mirror && !(G.deepGlow && m.material === G.deepGlow.gm)) G.plain.push(m); });
     // you, in the mirror
     G.you = you(); scene.add(G.you); G.you.updateMatrixWorld(true);
     L3FX.attach(G, { softGeo, RH, solidAt: blocked, drink: () => S().drink, ...G.you.userData.hands }); G.head = G.you.userData.head; G.jaw = G.you.userData.jaw;
@@ -784,7 +784,7 @@ const L3 = (() => {
     if (!G || !G.renderer) return;
     const dt = Math.min(.05, (now - (G.last || now)) / 1000); G.last = now; const t = (now - G.t0) / 1000;
     step(dt);
-    if (G.valeGlow) { const k = .5 + .5 * Math.sin(t * 1.3); G.valeGlow.gm.opacity = .14 + .14 * k; G.valeGlow.gp.intensity = .3 + .4 * k; }
+    if (G.deepGlow) { const k = .5 + .5 * Math.sin(t * 1.3); G.deepGlow.gm.opacity = .14 + .14 * k; G.deepGlow.gp.intensity = .3 + .4 * k; }
     if (!G.busy && !document.hidden) { G.acc = (G.acc || 0) + dt; if (G.acc >= 1) { drain(G.acc); G.acc = 0; hud(); } }
     const v = level(), shake = G.cut ? 0 : (v < 35 ? (35 - v) / 35 : 0) * (S().calm > 0 ? .3 : 1) + (G.jolt || 0), bob = G.cut ? 0 : -Math.abs(Math.sin(G.walk || 0)) * .03 * Math.min(1, G.speed || 0), swayX = G.cut ? 0 : Math.cos(G.walk || 0) * .012 * Math.min(1, G.speed || 0);
     if (G.jolt) G.jolt = Math.max(0, G.jolt - dt * 1.2);
@@ -901,9 +901,9 @@ const L3 = (() => {
     async meter() { if (S().free) return say([{ text: 'The electric meter. You haven\'t put a pound in it, and it isn\'t counting down. It\'s counting up.' }]); await L3Ev.meter(); },
     async mirror() {
       const st = S(); mark('mirror'); Career.checkAchievements();
-      if (valeOwner() && G && G.you && G.you.userData.port) G.you.userData.port.visible = true;
-      if (valeOwner() && !st.flags.port) return portScene(st);
-      if (vale()) {
+      if (draft() && G && G.you && G.you.userData.port) G.you.userData.port.visible = true;
+      if (draft() && !st.flags.port) return portScene(st);
+      if (below()) {
         const c = await choose('The mirror. It\'s still your face: the dressing gown, the hunch, the red points of the eyes. But the glass has gone soft as a held breath, and behind your face there\'s water, and a long way down, a light that blinks like a buoy.', [['down', '🌊 Go back down (HADAL)'], ...(L3Ev.stage() ? [['hold', 'Look yourself in the eye']] : []), ['stay', 'Stay in the room']]);
         if (c === 'down') { savePos(); App.save(); await fade(1, 1200, '#06121c'); location.href = '../../hadal/play/'; }
         if (c === 'hold') await L3Ev.face();
@@ -918,7 +918,7 @@ const L3 = (() => {
       const knock = L3Ev.door(); if (knock) return knock;
       S().drink = Math.max(1, S().drink - 2); hud();
       if (S().order === 'here') { S().order = 0; S().cans += 8; mark('delivered'); App.save(); hud(); return say([{ text: '*You open the door on the chain, just wide enough to pull the carrier bag in. Eight cans. The stairwell is empty. Nobody is ever there.*' }]); }
-      if ((vale() || S().free) && !S().ended) return willpower();
+      if ((below() || S().free) && !S().ended) return willpower();
       L3FX.reach('push', 1600); await say([{ text: pickOne(['Your hand on the latch. The landing beyond it, the stairs, the street, the people. Your heart goes like a bird in a box. Not today.', 'You stand at the door for a long time. You don\'t open it.', 'The last time you went out was in June. You think it was June.']) }]);
     },
     async letters() {
@@ -1173,31 +1173,23 @@ const L3 = (() => {
     for (let i = 0; i < 6; i++) mk(new THREE.BoxGeometry(.03, .9, .03), M2({ color: 0xe0d8c8 }), x0 + .06, .45, z0 + .3 + i * .36);
     mk(new THREE.BoxGeometry(.06, .05, z1 - z0 - .3), M2({ color: 0x4a2a16 }), x0 + .06, .95, cz);
   }
-  // VALE (owner only while it's built): back through the glass, the same face, and something in your arm
+  // the draft: back through the glass, and the same face
   async function portScene(st) {
     if (G) { G.leanT = 1; G.stare = 0; const u = G.you && G.you.userData; if (u && u.port) u.port.visible = true; }
-    await say([
-      { text: '*You lean in over the basin.*' },
-      { text: 'It\'s still you. The dressing gown, the hunch, the face you stopped looking at. Nothing has changed.' },
-      { text: 'Then you push the sleeve up. In the soft of your left forearm there\'s a ring of steel set into the skin, a socket the width of a coin, with a red light deep inside it that blinks when you breathe.' },
-      { text: '*It was always there. You never once looked.*' },
-      { text: 'The Meridian. The debts that never got smaller. The laptop that never closed. The dreams of the deep, and the cards, and the cards again. Every spin went somewhere. Down a cable. Into something.' },
-      { text: 'It was never about the money. It was to keep you in the chair: fed, and wired, and quiet.' },
-      { text: '*The socket is warm. Whatever it was made for is on the other side of the front door.*' },
-    ]);
+    await say(draft().mirror.map(text => ({ text })));
     st.flags.port = 1; App.save(); if (G) G.leanT = 0;
   }
-  const intoVale = () => { location.href = '/vale/play/?from=bedsit'; };
+  const goOn = () => { location.href = draft().go; };
   // the third door: the same room, the same face, and this time the hand on the latch doesn't shake
   async function willpower() {
-    if (valeOwner() && !S().flags.port) return say([{ text: 'Your hand on the latch. Your left forearm itches under the sleeve, a deep itch, like something under the skin.' }, { text: '*You want to see it in the light first. The mirror.*' }]);
+    if (draft() && !S().flags.port) return say(draft().latch.map(text => ({ text })));
     await say([{ text: 'Your hand on the latch. The landing beyond it, the stairs, the street, the people.' }, { text: '*Your heart should be going like a bird in a box. It isn\'t.*' }, { text: 'You\'ve been further down than any street. You came back up through the glass. A door is only a door.' }]);
     const c = await choose('This time your hand doesn\'t shake.', [['open', '🚪 Open the door'], ['no', 'Not yet']]);
     if (c === 'open') return walkOut();
   }
   async function walkOut() {
-    markVale('doorOpened'); App.count('l3_vale_door'); savePos(); App.save(); const met = L3Ev.ev.joyce > 0 || L3Ev.ev.deep;
-    if (!G) return valeOwner() ? intoVale() : valeCard();
+    markThird('doorOpened'); App.count('l3_third_door'); savePos(); App.save(); const met = L3Ev.ev.joyce > 0 || L3Ev.ev.deep;
+    if (!G) return draft() ? goOn() : thirdCard();
     document.querySelectorAll('.l3-bars').forEach(n => n.remove()); G.cut = 1; G.sat = null; L3FX.typing(false); G.root.classList.add('cut'); G.stare = 0; G.leanT = 0; G.lean = 0;
     const bars = h('div.l3-bars'); G.root.append(bars); requestAnimationFrame(() => bars.classList.add('on'));
     landing(); // the same landing as the good ending, but the window's light is the wrong colour: the green of deep water
@@ -1208,13 +1200,13 @@ const L3 = (() => {
     await Promise.all([glide({ x: 5.05, z: RD + .55, pitch: 0 }, 3200), cue('*It isn\'t the landing.*', 3600)]);
     await cue('The stairs are there, and the banister, and the window full of light. But the light is the wrong colour, and the stairs go down further than the building does.', 6000);
     await cue('It isn\'t what you thought. It never was.', 4200);
-    if (met) await cue(valeOwner() ? 'Two doors along, somebody has left a plate on the floor, washed, with the foil folded on top.' : 'Joyce isn\'t on the stairs. Her slippers are, side by side, eleven down.', 5200);
-    if (valeOwner()) { await cue('On the outside of your front door, stencilled in red, a sign you\'ve never seen: SUBJECT HOUSING 17.', 4600); await fade(1, 1800, '#000'); return intoVale(); }
+    if (met) await cue(draft() ? draft().plate : 'Joyce isn\'t on the stairs. Her slippers are, side by side, eleven down.', 5200);
+    if (draft()) { await cue(draft().sign, 4600); await fade(1, 1800, '#000'); return goOn(); }
     await fade(1, 1800, '#fff');
-    valeCard();
+    thirdCard();
   }
-  function valeCard() {
-    const o = h('div.l3-end.good', h('div.l3-end-box', h('small', 'The third door'), h('h2', 'VALE'), h('p', S().free ? 'You paid them all, and you left the room.' : 'You left the room.'), h('p.muted', 'To be continued.'),
+  function thirdCard() {
+    const o = h('div.l3-end.good', h('div.l3-end-box', h('small', 'HADAL'), h('h2', 'The third door'), h('p', S().free ? 'You paid them all, and you left the room.' : 'You left the room.'), h('p.muted', 'To be continued.'),
       h('div.l3-end-btns',
         h('button.l3-btn', { onclick: () => { o.remove(); fade(0, 10); unmount(); const st = S(); if (st) st.pos = { x: 4.61, z: RD - .9, yaw: 0 }; App.save(); Router.go('bedsit'); } }, '↩ Back into the room'),
         h('button.l3-btn.ghost', { onclick: () => { location.href = '../../hadal/play/'; } }, '🌊 Back down to HADAL'),
@@ -1230,7 +1222,7 @@ const L3 = (() => {
     // unless it was the good one: that debt is paid, and it stays paid
     const paid = old.free || old.ended === 'rehab' || (old.endings || {}).rehab;
     App.state.l3 = old.ended && !paid ? fresh({ endings: old.endings }) : Object.assign(fresh({ endings: old.endings }), old);
-    const st = App.state.l3; if (paid) setFree(st); st.flags.intro = 1; st.flags.valeIn = 1; st.pos = { x: BX1 - .7, z: MZ, yaw: Math.PI / 2 }; App.save();
+    const st = App.state.l3; if (paid) setFree(st); st.flags.intro = 1; st.flags.cameUp = 1; st.pos = { x: BX1 - .7, z: MZ, yaw: Math.PI / 2 }; App.save();
     Router.go('bedsit'); return true;
   }
   // the two bad ones: you go down, or the lights do
@@ -1255,7 +1247,7 @@ const L3 = (() => {
     await cue(`${money(st.cash)}. You look at it for an hour. You don't play another hand.`, 5000);
     G.lapScene.pay = performance.now(); for (let i = 0; i < DEBTS.length; i++) setTimeout(() => SFX.cash(), 900 + i * 850);
     await cue("You pay them. Vinnie's Loans, Kessler Capital, Big Nico, the cards, the council. One by one.", 6000);
-    G.lettersGone = performance.now(); if (vale()) { setFree(st); hud(); }
+    G.lettersGone = performance.now(); if (below()) { setFree(st); hud(); }
     await cue('Every one of them says £0.00, and the letters by the door say nothing at all.', 4500);
     // 2. the fridge: the leaflet, the call
     await glide({ ...lookAt(4.25, 2.05, RW - .6, 2.05, .95, 1.6), eye: 1.6 }, 1800); // back far enough to see the whole fridge door, the leaflet on it
@@ -1266,8 +1258,8 @@ const L3 = (() => {
       await cue('A woman answers. Her voice is calm and unhurried. This time she doesn\'t ask your name.', 4800);
       await cue('"Hello, Occupant," she says. "You\'re out of bed."', 4500);
       await cue('You put the phone down. You don\'t owe anybody anything. There\'s only the door.', 4800);
-      if (valeOwner() && !st.flags.port) { st.flags.port = 1; if (G && G.you && G.you.userData.port) G.you.userData.port.visible = true; App.save();
-        await cue('Your left forearm itches. You push the sleeve up. A ring of steel, set into the skin, with a red light deep inside it that blinks when you breathe.', 6000); await cue('*It was always there. You never once looked.*', 4000); }
+      if (draft() && !st.flags.port) { st.flags.port = 1; if (G && G.you && G.you.userData.port) G.you.userData.port.visible = true; App.save();
+        const [one, two] = draft().itch; await cue(one, 6000); await cue(two, 4000); }
       return walkOut();
     }
     await cue('A woman answers. Her voice is calm and unhurried, and she asks your name.', 4500);
@@ -1348,7 +1340,7 @@ const L3 = (() => {
   function screen(main) {
     // the trilogy: HADAL (same site, same browser) needs to know you made it to the room
     markMeridian('bedsit');
-    const st = S(); if (st.ended === 'rehab') { markMeridian('dayOne'); if (vale()) { setFree(st); st.flags.valeIn = 1; st.pos = { x: BX1 - .7, z: MZ, yaw: Math.PI / 2 }; } } // you've been down and come back since
+    const st = S(); if (st.ended === 'rehab') { markMeridian('dayOne'); if (below()) { setFree(st); st.flags.cameUp = 1; st.pos = { x: BX1 - .7, z: MZ, yaw: Math.PI / 2 }; } } // you've been down and come back since
     document.body.classList.add('bedsit');
     const fromLap = st.atTable && st.fromLaptop; back();
     const root = h('div.l3', h('div.l3-host'),
@@ -1363,7 +1355,7 @@ const L3 = (() => {
     setTimeout(() => { const h2 = root.querySelector('.l3-hint'); if (h2) h2.classList.add('out'); }, 9000);
     if (st.ended === 'rehab') { G.busy++; return endCard('rehab'); }
     if (st.ended) { const was = st.ended; st.ended = null; setTimeout(() => ending(was), 300); return; }
-    if (st.flags.valeIn) { delete st.flags.valeIn; App.save(); setTimeout(() => say([
+    if (st.flags.cameUp) { delete st.flags.cameUp; App.save(); setTimeout(() => say([
       { text: '*The water lets go of you. The glass closes behind you like the skin on a pond.*' },
       { text: 'The bathroom. The basin, the lime round the plughole, the cabinet. In the mirror, the same face as ever: too tall, starved thin, the dressing gown gone grey.' },
       ...(st.free ? [{ text: 'The room is as tidy as it was the day you left. No letters on the mat. The laptop says £0.00, and nothing owed. You remember paying them. You remember the stairs, and the 14, and a circle of chairs on Thursdays. You remember a whole year of it.' }, { text: 'The holdall is by the front door, still packed. You never got further than that.' }] : [{ text: 'Everything is exactly where you left it. The bulb. The fridge humming. The front door.' }]),
@@ -1396,5 +1388,5 @@ const L3 = (() => {
   async function begin() { if (!App.state.l3) App.state.l3 = fresh(); App.save(); Router.safeGo('bedsit'); } // safeGo: not from the middle of a hand // a room you've already woken in is as you left it (☰ starts it over)
 
   const kit = { say, choose, cue, toast, glide, lookAt, wait, tween, fade, hud, stock, mark, ring, blocked }; // for the events (js/bedsit-events.js)
-  return { kit, GOALS, goalsDone, openList, screen, unmount, begin, roundNeeds, lapHud, back, checkEnd, ending, restart, GOAL, START, money, get state() { return S(); }, get G() { return G; }, A, openLaptop, CHANNELS, arrive, vale };
+  return { kit, GOALS, goalsDone, openList, screen, unmount, begin, roundNeeds, lapHud, back, checkEnd, ending, restart, GOAL, START, money, get state() { return S(); }, get G() { return G; }, A, openLaptop, CHANNELS, arrive, below };
 })();
