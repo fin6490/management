@@ -20,6 +20,7 @@ const GameArt = (() => {
     war: () => felt('#5b1f1f') + `<path d="M14 50L46 14M50 50L18 14" stroke="#cfd8dc" stroke-width="4" stroke-linecap="round"/><path d="M12 46l6 6M46 46l6 6" stroke="#8a5a2b" stroke-width="5" stroke-linecap="round"/>` + card(20, 16, 0, 'J', '♣'),
     uth: () => felt('#0f5a33') + back(10, 14, -14) + card(24, 12, 10, 'A', '♥', true) + chip(46, 46, 10, '#1d1d1d') + `<text x="46" y="50" font-size="10" text-anchor="middle" fill="#f1c40f">★</text>`,
     bac: () => felt('#6b1a1a') + card(10, 12, -10, '9', '♥', true) + card(26, 12, 10, '8', '♠') + `<rect x="17" y="46" width="30" height="11" rx="5.5" fill="#d4af37"/><text x="32" y="54.5" text-anchor="middle" font-size="8" font-weight="800" fill="#3a2a10" font-family="sans-serif">BANKER</text>`,
+    c4: () => felt('#241f3a') + card(5, 17, -24, 'A', '♠') + card(14, 12, -8, 'A', '♥', true) + card(24, 12, 8, 'A', '♣') + card(33, 17, 24, 'A', '♦', true),
     craps: () => felt('#0f5a33') + die(10, 14, -16, 5) + die(30, 22, 14, 2),
     roulette: () => {
       let s = `<circle cx="32" cy="32" r="31" fill="#5a3a22"/><circle cx="32" cy="32" r="27" fill="#3a2414"/>`;

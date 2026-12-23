@@ -60,8 +60,8 @@ const L2Bottle = (() => {
     stop(); init(); apply();
     timer = setInterval(() => {
       if (Router.screen !== 'reality' || document.hidden || !App.state || !App.state.l2) return;
-      const d = st(); tick++; L2Money.tick(!!hunt); if (typeof L2Life !== 'undefined') L2Life.tick(!!hunt);
-      if (sober()) { drainNeeds(R3.busy ? .35 : 1); d.crave = 0; d.buzz = 0; apply(); L2.hud(); return; }
+      const d = st(), after = !!hunt || L2Night.chasing; tick++; L2Money.tick(after); L2Life.tick(after);
+      if (sober()) { drainNeeds(R3.busy ? .35 : 1); d.crave = 0; d.buzz = 0; apply(); L2.hud(); L2Night.tick(); L2Case.tick(); return; }
       drainNeeds(R3.busy ? .35 : 1);
       if (d.buzz > 0) d.buzz = Math.max(0, d.buzz - 100 / 180);
       else d.crave = Math.min(100, d.crave + rate() * (R3.busy ? .35 : 1));
@@ -72,9 +72,10 @@ const L2Bottle = (() => {
       if (d.crave >= 60 && !R3.busy && tick - lastThought > 45) { lastThought = tick; L2.toast(`🥃 ${pick(THOUGHTS)}`); }
       apply(); L2.hud(); if (tick % 10 === 0) App.save();
       demons(d);
+      if (typeof L2Night !== 'undefined') { L2Night.tick(); L2Case.tick(); }
     }, 1000);
   }
-  function stop(keepClasses) { clearInterval(timer); timer = 0; if (hunt) endHunt('door'); if (typeof R3 !== 'undefined' && R3.setFx) R3.setFx(null); if (!keepClasses) ['l2-sweats', 'l2-nausea', 'l2-shakes', 'l2-drunk', 'l2-hunted'].forEach(c => document.body.classList.remove(c)); }
+  function stop(keepClasses) { clearInterval(timer); timer = 0; if (hunt) endHunt('door'); L2Night.drop(); if (typeof R3 !== 'undefined' && R3.setFx) R3.setFx(null); if (!keepClasses) ['l2-sweats', 'l2-nausea', 'l2-shakes', 'l2-drunk', 'l2-hunted'].forEach(c => document.body.classList.remove(c)); }
   const pick = a => a[Math.floor(Math.random() * a.length)];
 
   // what you feel, on screen and in your legs
@@ -103,7 +104,7 @@ const L2Bottle = (() => {
   let stalkCool = 40, stalking = null;
   function demons(d) {
     if (hunt) { if (R3.area !== hunt.area) endHunt('door'); return; }
-    if (R3.busy || NO_HUNT.includes(R3.area) || L2.has('done')) { maxedFor = 0; return; }
+    if (R3.busy || NO_HUNT.includes(R3.area) || L2.has('done') || L2Night.on || (R3.map && R3.map.info.lurk)) { maxedFor = 0; return; } // one of him at a time: night.js has him walking
     huntCool = Math.max(0, huntCool - 1); stalkCool = Math.max(0, stalkCool - 1);
     if (!d.glimpsed && d.crave >= 80) { d.glimpsed = 1; stalk(true); return; }
     // the bad hours: it watches you from the dark
@@ -162,7 +163,7 @@ const L2Bottle = (() => {
     return fallback || darkSpot(near, far + 2);
   }
   function startHunt() {
-    if (hunt || !R3.map) return;
+    if (hunt || !R3.map || L2Night.on) return;
     if (stalking) { L2Demon.remove(stalking.g); stalking = null; }
     const g = L2Demon.make(), d = st(); g.mode = 'vanish'; g.fade = 0; g.x = -99; g.y = -99;
     const H = hunt = { g, area: R3.area, t: 0, beat: 0, dur: (38 + Math.random() * 14) * (quiet() ? .7 : 1), phase: 'hidden', timer: 1.2, shows: 0 };
@@ -195,6 +196,7 @@ const L2Bottle = (() => {
     });
   }
   function endHunt(how) {
+    L2Night.leave(how);
     const H = hunt; if (!H) return; hunt = null; huntCool = quiet() ? 150 : 90; L2Demon.quiet();
     L2Demon.remove(H.g);
     document.body.classList.remove('l2-hunted');
@@ -211,7 +213,7 @@ const L2Bottle = (() => {
     await L2.ui.say(d.strikes === 1
       ? [{ who: 'narr', text: 'It has your face. Grey and starved, the eyes gone yellow in the skull, the lips split: you, a few years and a lot of bottles from now. The breath that comes out of it is your brand. Your knees go.' }, { who: 'narr', text: 'When you open your eyes you\'re on the floor and somebody is asking if you\'re all right. It\'s gone. The taste isn\'t.' }]
       : [{ who: 'narr', text: 'Your own dead face, so close you can see the broken veins. It takes you by the collar and lifts you off your feet. Something in your chest stutters and catches, like a song skipping on a jukebox.' }, { name: 'A security guard', who: 'x', text: 'Hey. Hey! Stay with me. Look at me.' }, { who: 'narr', text: 'You come back. Barely. Next time, you might not.' }]);
-    d.crave = Math.max(d.crave, 85); apply();
+    d.crave = Math.max(d.crave, 60); apply(); L2Night.chip();
   }
 
   /* ---------- drinking, and not ---------- */
@@ -219,7 +221,7 @@ const L2Bottle = (() => {
     const d = st();
     if (cost && L2.state.cash < cost) { L2.toast('Not enough money.'); return false; }
     if (cost) L2.state.cash -= cost;
-    if (hunt) endHunt('fed');
+    if (hunt || L2Night.on) endHunt('fed');
     d.drinks++; d.crave = 0; d.stage = 0; d.buzz = Math.min(100, d.buzz + strength); App.count('l2_drinks');
     await L2.ui.say([{ who: 'narr', text: pick(['The first swallow burns, and then the world goes quiet and kind. Your hands are still. You hate how much better you feel.', 'It goes down like an apology. The shakes stop before the glass is empty.', 'Warmth, and then nothing. The nothing is what you came for.']) }]);
     apply(); L2.hud(); check(); App.save(); return true;
@@ -236,7 +238,7 @@ const L2Bottle = (() => {
     const d = st();
     if (!d.steps.sponsorOffered) return;
     if (Date.now() - (d.lastCall || 0) < 90000) return L2.toast('Mori\'s phone goes to voicemail. Try again in a minute.');
-    d.lastCall = Date.now(); d.called++; d.crave = Math.max(0, d.crave - 45); if (hunt) endHunt('mori');
+    d.lastCall = Date.now(); d.called++; d.crave = Math.max(0, d.crave - 45); if (hunt || L2Night.on) endHunt('mori');
     await L2.ui.say([{ who: 'mori', text: pick(['Talk to me. What are you looking at right now? Describe it. ...Good. Keep talking.', 'It\'ll pass. It always passes. Twenty minutes. I\'ll stay on the line.', 'You don\'t have to not drink forever. Just not right now. Right now is all you have to do.', 'I wanted one every day for the first year. Then every other day. Then I forgot to want it, one Tuesday.']) }, { who: 'narr', text: 'The craving doesn\'t go. But it gets smaller, and further away.' }]);
     if (!d.steps.sponsor) await step('sponsor');
     apply();
@@ -262,8 +264,9 @@ const L2Bottle = (() => {
       h('p.l2-obj2', d.path === 'sober' ? 'Sober. One day at a time.' : d.path === 'gaveIn' ? 'You stopped fighting it.' : `A drinking problem (${SEV[d.sev]}).`),
       h('p.l2-read', d.path ? (d.path === 'sober' ? 'You told the truth, poured it out, called for help and said no. The cravings have let go of you, for today.' : `${d.drinks} drinks since you woke. The cravings come back faster each time, and you meet them at the bar.`) : `It comes back if you go without: sweats, then nausea, then the shakes. How hard it hits comes from how much you drank in the dream. ${d.drinks ? `${d.drinks} drink${d.drinks > 1 ? 's' : ''} since you woke.` : ''}`),
       !d.path ? h('div.l2-clue', h('b', 'Getting through it'),
-        d.strikes ? h('p.l2-mem', `The Barman has caught you ${d.strikes === 1 ? 'once' : 'twice'}. ${d.strikes >= 2 ? 'Once more and you won\'t get up.' : ''}`) : null,
+
         h('p', `${tick(d.steps.admit)} Tell Dr. Okafor the truth`), h('p', `${tick(d.steps.flask)} The flask in your glovebox`), h('p', `${tick(d.steps.sponsor)} ${d.steps.sponsorOffered ? 'Call Detective Mori when it gets loud (☰ menu)' : 'Someone who understands'}`), h('p', `${tick(refusals() >= 3)} Turn down three drinks (${refusals()} of 3)`)) : null,
+      L2Night.rules(),
       !d.path ? h('p.l2-hint', `Or don't. Six drinks and the struggle is over, one way.`) : null,
       h('p.l2-hint', 'If drinking is affecting your life, or the life of someone you love, talking to a doctor or a local support group is a good first step. You don\'t have to do it alone.'));
   }
@@ -271,5 +274,5 @@ const L2Bottle = (() => {
   const path = () => st().path;
   const ready = () => !!st().steps.sponsorOffered && !sober();
 
-  return { needs, feed, roundNeeds, _startHunt: startHunt, _stalk: stalk, get hunting() { return !!hunt; }, endHunt, init, start, stop, apply, drink, refuse, offer, step, callMori, panel, path, ready, severity, quiet, get state() { return st(); }, SEV };
+  return { needs, feed, roundNeeds, _startHunt: startHunt, _stalk: stalk, get hunting() { return !!hunt || L2Night.chasing; }, endHunt, caught, thump, init, start, stop, apply, drink, refuse, offer, step, callMori, panel, path, ready, severity, quiet, get state() { return st(); }, SEV };
 })();

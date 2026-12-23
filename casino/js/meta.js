@@ -47,7 +47,7 @@ const Me = {
     const md = String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
     return {
       d, hour: d.getHours(), weekday: d.toLocaleDateString(undefined, { weekday: 'long' }),
-      time: d.toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' }),
+      time: d.toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' }),
       birthday: !!me.birthday && me.birthday.trim() === md, seventeenth: d.getDate() === 17,
     };
   },

@@ -765,6 +765,7 @@ const World = (() => {
   async function worldBeats() {
     const st = App.state;
     if (!S || st.mode !== 'career' || document.querySelector('.modal-bg')) return;
+    if (st.flags.gameOver) await Career.comeBack();
     if (Mystery.has('confession') && Mystery.has('chip') && !Mystery.has('badge') && !st.flags.meiNote) {
       st.flags.meiNote = st.day; App.save();
       await UI.dialog([{ who: 'narrator', text: 'Someone slipped an envelope into your pocket. Inside, in tidy block capitals: "COMMISSION BUSINESS. FIND ME AT THE RIVERBOAT. DON\'T TELL KESSLER. — M.L."' }]);
@@ -779,7 +780,7 @@ const World = (() => {
   function unmount() {
     if (!S) return;
     cancelAnimationFrame(S.raf);
-    window.removeEventListener('keydown', S.kd); window.removeEventListener('keyup', S.ku); window.removeEventListener('resize', S.rs);
+    window.removeEventListener('keydown', S.kd); window.removeEventListener('keyup', S.ku); window.removeEventListener('resize', S.rs); window.removeEventListener('blur', S.bl);
     savePos(); S = null;
   }
   function savePos() { if (!S) return; Object.assign(App.state.world, { map: S.m.id, x: S.p.x, y: S.p.y, dir: S.p.dir }); }
@@ -796,14 +797,17 @@ const World = (() => {
   function bindInput() {
     const map = { ArrowUp: 'up', w: 'up', W: 'up', ArrowDown: 'down', s: 'down', S: 'down', ArrowLeft: 'left', a: 'left', A: 'left', ArrowRight: 'right', d: 'right', D: 'right' };
     S.kd = e => {
-      if (document.querySelector('.modal-bg') || e.target.matches('input,select,textarea')) return;
+      if (document.querySelector('.modal-bg') || e.target.matches('input,select,textarea') || e.ctrlKey || e.metaKey || e.altKey) return;
       if (map[e.key]) { S.keys.add(map[e.key]); S.lastDir = map[e.key]; e.preventDefault(); }
       else if ([' ', 'Enter', 'e', 'E', 'z', 'Z'].includes(e.key)) { e.preventDefault(); if (!e.repeat) interact(); }
       else if (e.key === 'Shift' || e.key === 'x' || e.key === 'X') S.run = true;
       else if (e.key === 'm' || e.key === 'M') townMap();
+      else if (e.key === 'Escape' && !S.busy) Screens.menu();
     };
     S.ku = e => { if (map[e.key]) S.keys.delete(map[e.key]); if (e.key === 'Shift' || e.key === 'x' || e.key === 'X') S.run = false; };
     S.rs = () => resize();
+    S.bl = () => { if (S) { S.keys.clear(); S.run = false; } }; // switching away mid-step: you won't hear the key come up
+    window.addEventListener('blur', S.bl);
     window.addEventListener('keydown', S.kd); window.addEventListener('keyup', S.ku); window.addEventListener('resize', S.rs);
     S.root.querySelectorAll('.pad button').forEach(b => {
       const d = b.dataset.dir;
@@ -1090,7 +1094,8 @@ const World = (() => {
     if (n === S.area && !force) return;
     S.area = n;
     const el = S.root.querySelector('.w-area'); el.textContent = n;
-    el.classList.remove('show'); void el.offsetWidth; el.classList.add('show');
+    el.classList.remove('show'); if (!n) return; // nothing to announce (indoors the name is on the wall)
+    void el.offsetWidth; el.classList.add('show');
   }
 
   /* ---------- frame loop ---------- */
@@ -1232,7 +1237,9 @@ const World = (() => {
     }
     if (m.id === 'town') {
       c.font = `bold ${fs}px "Trebuchet MS", sans-serif`; c.fillStyle = '#fff';
-      c.fillText("LUCKY LOU'S", sx(51.5), sy(17.4)); c.fillText('RIVERBOAT', sx(51.5), sy(18.1));
+      const bw = c.measureText("LUCKY LOU'S").width + 8 * u; // a name board, or white on a cream deck can't be read
+      c.fillStyle = '#7a0c1c'; c.fillRect(sx(51.5) - bw / 2, sy(17.75) - fs * 1.35, bw, fs * 2.7); c.strokeStyle = '#c9a14a'; c.lineWidth = u; c.strokeRect(sx(51.5) - bw / 2, sy(17.75) - fs * 1.35, bw, fs * 2.7);
+      c.fillStyle = '#fff'; c.fillText("LUCKY LOU'S", sx(51.5), sy(17.75) - fs * .6); c.fillText('RIVERBOAT', sx(51.5), sy(17.75) + fs * .6);
       if (!Career.venueOpen('riverboat')) c.fillText('🔒', sx(47.5), sy(18.4));
     }
     for (const tb of m.tables) {
@@ -1250,6 +1257,8 @@ const World = (() => {
       if (L.street) continue;
       const acc = (m.theme && m.theme.accent) || '#ffe9a8';
       c.font = `bold ${fs * 1.5}px Georgia, serif`;
+      const lw = c.measureText(L.text).width + 10 * u; // a board behind the name, so the pictures on the wall don't run through it
+      c.fillStyle = 'rgba(14,9,8,.78)'; c.fillRect(sx(L.x) - lw / 2, sy(L.y) - fs * 1.05, lw, fs * 2.1);
       c.shadowColor = acc; c.shadowBlur = L.neon === false ? 0 : 8 * S.dpr * (blink ? 1 : .6);
       c.fillStyle = acc; c.fillText(L.text, sx(L.x), sy(L.y));
       c.shadowBlur = 0;

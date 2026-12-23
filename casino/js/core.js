@@ -74,7 +74,8 @@ function fmt(n, opts = {}) {
   const neg = n < 0; n = Math.abs(n);
   const cents = Math.round(n * 100) % 100 !== 0;
   let s;
-  if (opts.short && n >= 1e6) s = CUR + (n / 1e6).toFixed(n >= 1e7 ? 1 : 2).replace(/\.0+$/, '') + 'M';
+  if (opts.short && n >= 1e9) s = CUR + (n / 1e9).toFixed(2).replace(/\.?0+$/, '') + 'B';
+  else if (opts.short && n >= 1e6) s = CUR + (n / 1e6).toFixed(n >= 1e7 ? 1 : 2).replace(/\.0+$/, '') + 'M';
   else if (opts.short && n >= 1e4) s = CUR + (n / 1e3).toFixed(n >= 1e5 ? 0 : 1).replace(/\.0$/, '') + 'K';
   else s = CUR + n.toLocaleString('en-US', { minimumFractionDigits: cents ? 2 : 0, maximumFractionDigits: 2 });
   return (neg ? '-' : '') + (opts.sign && !neg ? '+' : '') + s;
@@ -148,6 +149,20 @@ const SFX = (() => {
     beep(n = 1) { for (let i = 0; i < n; i++) tone(2100, 0.09, 'square', 0.04, i * 0.17); },
     hum(dur = 30) { wash(dur, 90, 110, 0.035, 0.4, 'lowpass', 1.2); },
     kettle(dur = 4) { wash(dur, 320, 2400, 0.09, dur * 0.6, 'bandpass', 1.1); wash(0.9, 1200, 500, 0.07, 0.05, 'lowpass', 0.7, dur - 0.3); tone(1700, 0.08, 'square', 0.03, dur); },
+    // a can: opened, drunk, crushed, dropped; a footstep on carpet (0) or lino (1); the fridge's seal; a car going by in the wet; a body
+    can() { noise(0.03, 3200, 4, 0.4); wash(0.42, 5200, 2600, 0.12, 0.02, 'highpass', 0.7, 0.03); },
+    gulp() { for (let i = 0; i < 3; i++) { tone(150 - i * 12, 0.09, 'sine', 0.09, i * 0.36); tone(95, 0.12, 'sine', 0.07, i * 0.36 + 0.06); } },
+    crush() { for (let i = 0; i < 5; i++) setTimeout(() => noise(0.03, 1800 + Math.random() * 2400, 5, 0.3), i * 28); },
+    tink(v = 1) { noise(0.03, 2600, 6, 0.22 * v); tone(1900 + Math.random() * 500, 0.06, 'sine', 0.02 * v); },
+    step(hard) { noise(hard ? 0.05 : 0.07, hard ? 520 : 190, 1, hard ? 0.07 : 0.1); },
+    fridge(open) { noise(open ? 0.08 : 0.12, open ? 700 : 240, 1, open ? 0.2 : 0.35); if (open) tone(58, 1.6, 'sine', 0.03, 0.1); },
+    car() { wash(3.3, 240, 700, 0.045, 1.5, 'lowpass', 0.7); },
+    // the events: knuckles on a door, a phone on a duvet, the electric going (0) and coming back (1), a fingernail on a mirror
+    knock(n = 3, hard) { for (let i = 0; i < n; i++) { const w = i * (hard ? 0.17 : 0.3); tone(hard ? 92 : 125, 0.09, 'sine', hard ? 0.24 : 0.13, w); tone(hard ? 210 : 260, 0.04, 'triangle', hard ? 0.09 : 0.05, w); setTimeout(() => noise(0.04, hard ? 420 : 620, 1.4, hard ? 0.5 : 0.28), w * 1000); } },
+    buzz() { for (const w of [0, 0.55]) { tone(152, 0.38, 'square', 0.014, w); tone(76, 0.38, 'sine', 0.05, w); } },
+    breaker(on) { noise(0.05, on ? 1500 : 800, 1.2, 0.5); tone(on ? 150 : 90, 0.12, 'square', 0.07); if (on) tone(58, 1.4, 'sine', 0.035, 0.15); else tone(58, 0.7, 'sine', 0.05, 0.05); },
+    glass() { for (const w of [0, 0.22, 0.44]) { tone(2350, 0.05, 'sine', 0.035, w); tone(3900, 0.03, 'sine', 0.018, w); } },
+    thud() { tone(62, 0.28, 'sine', 0.22); noise(0.12, 160, 1, 0.5); },
     ring() { for (const w of [0, 0.4]) { tone(400, 0.35, 'sine', 0.045, w); tone(450, 0.35, 'sine', 0.045, w); } },
   };
 })();

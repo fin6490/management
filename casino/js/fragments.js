@@ -19,7 +19,7 @@ const FRAGMENTS = [
   { map: 'r:motel', icon: '🏥', name: 'A tiny hospital bracelet', text: '"Baby boy. Sam." It would barely fit around two of your fingers.' },
   { map: 'r:pawn', icon: '📸', name: 'A faded Polaroid', text: 'Too sun-bleached to make out faces. A beach. Three shapes and one taking the picture.' },
   { map: 'r:shop', icon: '👟', name: 'A small shoe', text: 'Light-up trainer, size 11, laces in a double knot because they kept coming undone.' },
-  { map: 'r:grand', icon: '⭐', name: 'A spelling test', text: '17 out of 20 and a gold star. At the bottom: "Ellie, so proud! Show Dad!"' },
+  { map: 'r:grand', icon: '⭐', name: 'A spelling test', text: '17 out of 20 and a gold star. At the bottom: "Ellie, so proud! Show them at home!"' },
   { map: 'r:apts', icon: '📞', name: 'A voicemail, written down', text: 'On the back of a receipt, in your writing: "Call me when you land. We love you. Sam says hi. Bye. Bye."' },
 ];
 const Fragments = {

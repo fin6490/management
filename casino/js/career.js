@@ -86,7 +86,7 @@ const ITEMS = {
   salDarts: { cat: 'Gear', name: "Sal's Tungsten Darts", icon: '🎯', price: 3000, requiresQuest: 'darts3', questHint: 'Ask Mick Doyle at the Spur about these', desc: '23-gram tungsten, worn smooth where Sal\'s fingers held them. Much steadier at the board, and Mick will want to see them.' },
   stratcard: { cat: 'Gear', name: 'Basic Strategy Card', icon: '🃏', price: 200, perks: ['bjhint'], desc: 'Highlights the mathematically best blackjack play.' },
   oddsbook: { cat: 'Gear', name: 'Pit Boss Odds Book', icon: '📕', price: 600, perks: ['odds'], desc: 'Shows the exact return-to-player of every bet and side bet.' },
-  pokerguide: { cat: 'Gear', name: "Doc's Poker Notebook", icon: '📓', price: 1500, perks: ['pokerhint'], desc: 'Strategy hints for Hold\'em, Mississippi Stud, Three Card Poker and Let It Ride.', requiresFlag: 'metDoc' },
+  pokerguide: { cat: 'Gear', name: "Doc's Poker Notebook", icon: '📓', price: 1500, perks: ['pokerhint'], desc: 'Strategy hints for Hold\'em, Mississippi Stud, Three Card Poker, Let It Ride and Crazy 4 Poker.', requiresFlag: 'metDoc' },
   counting: { cat: 'Gear', name: "Doc's Card Counting Course", icon: '🧮', price: 5000, perks: ['count'], desc: 'Shows the Hi-Lo running and true count at blackjack.', requiresFlag: 'metDoc' },
   tracker: { cat: 'Gear', name: 'Jackpot Tracker App', icon: '📱', price: 2500, perks: ['tracker'], desc: 'Live return-to-player for every progressive meter. Bet when it goes green.' },
   silver: { cat: 'Gear', name: 'Silver Players Card', icon: '🥈', price: 800, comp: 0.0025, desc: '0.25% cash-back on everything you wager, paid nightly.' },
@@ -208,6 +208,9 @@ const ACHIEVEMENTS = [
   { id: 'l2sober', name: 'One Day at a Time', desc: 'Level 2: get through the night without giving in to the bottle', test: () => App.counter('l2_sober') > 0, reward: 0, swagger: 20 },
   { id: 'l2death', name: 'Closing Time', desc: 'Level 2: let the Barman catch you one time too many', test: () => App.counter('l2_dead') > 0, reward: 0, swagger: 0 },
   { id: 'l2outran', name: 'Not Tonight', desc: 'Level 2: outrun the Barman', test: () => App.counter('l2_outran') > 0, reward: 0, swagger: 5 },
+  { id: 'l2hid', name: 'Nobody Here', desc: 'Level 2: hide from the Barman three times without being found', test: () => App.counter('l2_hid') >= 3, reward: 0, swagger: 5 },
+  { id: 'l2wager', name: 'Back Yourself', desc: 'Level 2: win Margaux\'s wager on the Salon ledger, first time', test: () => App.counter('l2_wager') > 0, reward: 0, swagger: 8 },
+  { id: 'l2lies', name: 'Every Lie', desc: 'Level 2: answer all five of Augustin Vale\'s lies on the roof', test: () => App.counter('l2_everylie') > 0, reward: 0, swagger: 15 },
   { id: 'l2lastcall', name: 'Last Call', desc: 'Level 2: stop fighting the bottle', test: () => App.counter('l2_gavein') > 0, reward: 0, swagger: 0 },
   { id: 'l2eddie', name: 'The Man on Calder Street', desc: 'Level 2: find out who the man they blamed really was, and prove it', test: () => !!(App.state.whispers && App.state.whispers.call), reward: 0, swagger: 25 },
   { id: 'l2photo', name: 'Seventeen Pieces', desc: 'Level 2: put Nora\'s last photograph back together, every piece of it, front and back', test: () => !!(App.state.l2 && App.state.l2.flags && App.state.l2.flags.photoWhole), reward: 0, swagger: 15 },
@@ -225,6 +228,8 @@ const ACHIEVEMENTS = [
   { id: 'l3mick', name: 'Mick Never Turns Up', desc: 'Level 3: beat Mick, who isn\'t there, at darts', test: () => App.counter('l3_dartswin') > 0, reward: 0, swagger: 5 },
   { id: 'l3x100', name: 'Hundredfold', desc: 'Level 3: win a hundred times your stake on one bet on the laptop', test: () => App.counter('l3_x100') > 0, reward: 0, swagger: 10 },
   { id: 'l3call', name: 'Somebody Answered', desc: 'Level 3: ring the number on the leaflet and tell them your name', test: () => App.counter('l3_called') > 0, reward: 0, swagger: 15 },
+  { id: 'l3joyce', name: 'Eleven Stairs', desc: 'Level 3: get as far as the fifth stair with Joyce', test: () => App.counter('l3_joyce') > 0, reward: 0, swagger: 15 },
+  { id: 'l3gaze', name: 'It Looked Away First', desc: 'Level 3: outstare the thing in the mirror', test: () => App.counter('l3_gaze') > 0, reward: 0, swagger: 10 },
   { id: 'l3list', name: 'Every Line Crossed Out', desc: 'Level 3: cross off everything on the list on the fridge', test: () => typeof L3 !== 'undefined' && !!App.state.l3 && L3.goalsDone() === L3.GOALS.length, reward: 0, swagger: 30 },
   { id: 'l3auto', name: 'Set and Forget', desc: 'Level 3: let an autobet run fifty bets on the laptop', test: () => App.counter('l3_auto50') > 0, reward: 0, swagger: 5 },
   { id: 'l3mirror', name: 'It\'s You', desc: 'Level 3: look in the mirror in the bedsit', test: () => App.counter('l3_mirror') > 0, reward: 0, swagger: 10 },
@@ -715,7 +720,7 @@ const Career = {
     if (target.strikes >= 3) {
       await UI.dialog([
         { who: 'nico', text: 'Vinnie says this is the third time. Vinnie says there won\'t be a fourth.' },
-        { who: 'narrator', text: '💀 **Game over.** You wake up on a bus out of town with a black eye and Sal\'s silver dollar. Load a save or start a new career.' },
+        { who: 'narrator', text: '💀 **Game over.** You wake up on a bus out of town with a black eye and Sal\'s silver dollar. Pick this save again to come back one last time, or start a new career.' },
       ]);
       st.flags.gameOver = true; App.save(); Router.go('title'); return;
     }
@@ -736,6 +741,27 @@ const Career = {
       { who: 'narrator', text: `Nico "collects" **${fmt(take)}** from your wallet${lost ? ' and takes your **' + ITEMS[lost].name + '**' : ''}. ${fee}${target.due ? ', and the new due date is day ' + target.due : ''}.` },
     ]);
     App.save();
+  },
+
+  // carrying on after the bus out of town: one more week, at a price. The next strike puts you back on the bus
+  async comeBack() {
+    const st = App.state; if (!st.flags.gameOver) return;
+    delete st.flags.gameOver; App.count('cameBack');
+    const cut = st.bank > 200 ? round2(Math.min(st.bank / 2, st.bank - 200)) : 0, lift = Math.max(0, round2(200 - st.bank));
+    st.bank = round2(st.bank - cut + lift);
+    for (const l of st.loans) {
+      if (l.strikes > 2) l.strikes = 2;
+      if (l.id === 'vinnie') l.balance = Math.min(l.balance, this.creditLimit()); // or he'd be back tomorrow morning
+      if (l.due) l.due = st.day + 7;
+      if (l.weekly) { l.balance = round2(l.balance + l.weekly * 3); l.paidWeek = 0; }
+    }
+    App.save(); Router.hud();
+    const sal = st.loans.find(l => l.weekly);
+    await UI.dialog([
+      { who: 'narrator', text: 'The bus gets as far as the county line. The driver says somebody paid for a return.' },
+      { who: 'dolores', text: 'Don\'t thank me, sugar. I told Vinnie nobody ever collected a dime from a person in another state.' },
+      { who: 'vinnie', text: `${cut ? `I took **${fmt(cut)}** for my trouble.` : 'You had nothing worth taking, so I left you two hundred to stand up with.'}${sal ? ` Three weeks\' payments go on the marker, and I want **${fmt(this.owedNow(sal))} by day ${sal.due}**.` : ''} One more slip, kid, and it\'s a one-way ticket.` },
+    ]);
   },
 
   // if you're broke, Dolores always has a shift

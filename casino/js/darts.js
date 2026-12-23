@@ -342,7 +342,7 @@ const Darts = (() => {
     el.cv.addEventListener('pointerdown', e => { if (!I.waiting || (e.pointerType === 'mouse' && e.button !== 0)) return; e.preventDefault(); release(); });
   }
   document.addEventListener('keydown', e => {
-    if (Router.screen !== 'darts' || !M || !I.waiting || document.querySelector('.modal-bg')) return;
+    if (Router.screen !== 'darts' || !M || !I.waiting || e.repeat || document.querySelector('.modal-bg')) return;
     if (e.key === ' ' || e.key === 'Enter') { release(); e.preventDefault(); }
   });
 
