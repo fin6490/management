@@ -1081,6 +1081,26 @@ up, daylight is in the room for the first time, the front door swings open on th
 walk out to the stairs. Tap any line to move on. The other two endings are still told in your own
 voice over the room as it is.
 
+**What the room does between bets** (`js/bedsit-events.js`). Every few minutes something happens, in the
+room or while you're at the laptop. Nothing starts in the middle of a hand, a tournament, an autobet, a
+conversation or an ending.
+- **A knock at the door.** Look through the spyhole, open it on the chain, or keep still. Joyce from the
+  floor below has made too much dinner; let her in three times over and she ends up with your spare key, and
+  the first time you collapse, somebody comes. The man from Vinnie's Loans listens: walk about while he's
+  knocking and he knows you're in, and turns your power off at the landing. Sometimes there's nobody there.
+- **The phone.** Answer or ignore it. LuckyStrike's VIP team offer money to get you going again (it sets your
+  heart off, or you can tell them to stop ringing). Vinnie's want a payment, or they send somebody. Dr. Okafor
+  steadies you. A man called Walter has the wrong number. Later on, your own number rings. The phone is on the
+  pillow when you want to ring somebody.
+- **The electric.** It's on a meter by the front door, about a pound a minute, and starts with £8. When it
+  runs out the lights, the TV, the kettle and the microwave stop, you've only your phone's light, and the
+  laptop has four minutes of battery (a tournament or an autobet gets finished first). Put £20 or £50 on it,
+  use the £5 emergency credit, or wait five minutes and it comes back by itself.
+- **The mirror gets bolder** with every can, and settles as the drink wears off. It copies you late, then not
+  at all; it taps on the glass, opens the bathroom door, drinks your cans, and turns up in the room. In a
+  power cut it comes closer whenever you look away. Tea, food, Joyce and Dr. Okafor quieten it, and holding
+  its gaze three times in the mirror sends it back.
+
 **Small things.** The microwave on the fridge has blinked 12:00 since the power went off in the
 spring: set it, and it keeps real time from then on (run it empty and it hums for thirty seconds).
 The kettle makes a cup of tea, which steadies your hands for a minute. Lying on the bed puts you
@@ -1136,6 +1156,9 @@ Open it from the fridge, by tapping the note, or from ☰. It crosses itself off
 | Beat Mick at darts | the dartboard |
 | Ring the number on the leaflet, and tell them your name | the leaflet on the fridge: the St Jude's helpline answers |
 | Get a delivery to the door | order cans on the laptop, collect them |
+| Open the door to somebody | when there's a knock, open it on the chain |
+| Keep the lights on | put money on the electric meter, or push the switch back up |
+| Make it look away first | hold its gaze in the mirror, or in the dark |
 | Win ten times your stake on one bet | any game on the laptop |
 | Win a hundred times your stake on one bet | any game on the laptop |
 | Let an autobet run fifty bets | the Originals |
@@ -1143,7 +1166,7 @@ Open it from the fridge, by tapping the note, or from ☰. It crosses itself off
 | Pay them all back. Walk out of the door. | £500,000: the good true ending |
 
 It also shows which of the three endings you've found. Ticks stay ticked if you wake up in the bedsit
-again. Achievements: Where It Came From, Mick Never Turns Up, Hundredfold, Somebody Answered and
+again. Achievements: Eleven Stairs, It Looked Away First, Where It Came From, Mick Never Turns Up, Hundredfold, Somebody Answered and
 Every Line Crossed Out.
 
 **The bathroom** is through a door in the right-hand wall, and the door is a real one: it swings
