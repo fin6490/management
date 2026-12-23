@@ -140,7 +140,7 @@ const R3 = (() => {
       if (it.c) {
         const c = it.c, [sx, sy] = toScreen(c.x, c.y);
         // see-through if it stands between you and the camera
-        if (it.d > P.x + P.y + .3) { const ddx = Math.abs(sx - px) / (TW * 2.4 * zoom); if (ddx < 1 && py - 40 * zoom < sy + TH * zoom && py + 20 * zoom > sy - c.h * V * zoom) ctx.globalAlpha = .18 + .5 * ddx * ddx; } // a cutaway round you
+        if (it.d > P.x + P.y + .3) { const ddx = Math.abs(sx - px) / (TW * 2.4 * zoom); const over = Math.min(1, (py + 90 * zoom - (sy - c.h * V * zoom)) / (110 * zoom)); if (ddx < 1 && over > 0 && py - 40 * zoom < sy + TH * zoom) ctx.globalAlpha = 1 - .82 * (1 - ddx * ddx) * over; } // a cutaway round you
         if (!(it.s && ISOPIC.strip(ctx, it.s, cam, zoom, W, H))) ISOART.cube(ctx, c, M, sx, sy, zoom, TW, TH, V, t);
       } else {
         const th = it.th, [sx, sy] = toScreen(th.x, th.y);
