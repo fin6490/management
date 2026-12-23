@@ -43,10 +43,10 @@ const L3 = (() => {
       o.onclick = go; setTimeout(() => document.addEventListener('keydown', key), 120); document.body.append(o); if (G) G.busy++;
     }).then(() => { if (G) G.busy = Math.max(0, G.busy - 1); })), Promise.resolve());
   }
-  function choose(text, opts) {
+  function choose(text, opts, cls = '') {
     return new Promise(res => {
       if (G) G.busy++;
-      const o = h('div.l3-say.pick', h('div.l3-line', h('p', text), h('div.l3-opts', opts.map(([v, l]) => h('button.l3-btn', { onclick: () => { o.remove(); if (G) G.busy = Math.max(0, G.busy - 1); res(v); } }, l)))));
+      const o = h('div.l3-say.pick' + cls, h('div.l3-line', h('p', text), h('div.l3-opts', opts.map(([v, l]) => h('button.l3-btn', { onclick: () => { o.remove(); if (G) G.busy = Math.max(0, G.busy - 1); res(v); } }, l)))));
       document.body.append(o);
     });
   }
@@ -119,6 +119,7 @@ const L3 = (() => {
     for (let y = 0; y < hh; y += 3) { g.fillStyle = 'rgba(0,0,0,.18)'; g.fillRect(0, y, w, 1); } // scanlines
   }
   function drawLaptop(g, w, hh, t) {
+    if (L3Ev.flat()) { g.fillStyle = '#030305'; return g.fillRect(0, 0, w, hh); }
     if (G && G.lapScene) return drawPay(g, w, hh, G.lapScene);
     g.fillStyle = '#0c1424'; g.fillRect(0, 0, w, hh); g.fillStyle = '#ffd34d'; g.font = 'bold 26px Georgia'; g.textAlign = 'center'; g.fillText('LuckyStrike.bet', w / 2, 46);
     g.fillStyle = '#9ab'; g.font = '14px sans-serif'; g.fillText('Welcome back. You have been playing for 412 days.', w / 2, 74);
@@ -298,7 +299,8 @@ const L3 = (() => {
     // a wall: a panel of paper (or tiles, or paint) from y0 up; one painted canvas, cloned per panel so the pattern keeps its scale
     const wallTex = TEX.wall();
     const wall = (w, hh, x, y0, z, ry, tex = wallTex, perM = 1.5, cast = false) => { const t = tex.clone(); t.needsUpdate = true; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(w / perM, tex === wallTex ? hh / RH : hh / perM); if (tex === wallTex) t.offset.set(0, y0 / RH); const m = add(new THREE.PlaneGeometry(w, hh), M({ map: t, roughness: tex === wallTex ? .95 : .4 }), x, y0 + hh / 2, z, ry); m.castShadow = cast; return m; };
-    for (const [w, x, z, ry] of [[RW, RW / 2, 0, 0], [RW, RW / 2, RD, Math.PI], [RD, 0, RD / 2, Math.PI / 2]]) wall(w, RH, x, 0, z, ry);
+    for (const [w, x, z, ry] of [[RW, RW / 2, 0, 0], [4.6, 2.3, RD, Math.PI], [RW - 5.5, (RW + 5.5) / 2, RD, Math.PI], [RD, 0, RD / 2, Math.PI / 2]]) wall(w, RH, x, 0, z, ry);
+    wall(.9, RH - 2.05, 5.05, 2.05, RD, Math.PI); // over the front door: there's a hole behind it, for when it opens
     wall(DZ0, RH, RW, 0, DZ0 / 2, -Math.PI / 2); wall(RD - DZ1, RH, RW, 0, (DZ1 + RD) / 2, -Math.PI / 2); wall(DZ1 - DZ0, RH - 2.04, RW, 2.04, DZC, -Math.PI / 2); // the right-hand wall, round the bathroom door
     const floor = add(new THREE.PlaneGeometry(RW, RD), M({ map: TEX.carpet(), roughness: 1 }), RW / 2, 0, RD / 2); floor.rotation.x = -Math.PI / 2; floor.castShadow = false;
     const ceil = add(new THREE.PlaneGeometry(RW, RD), M({ map: TEX.ceiling(), roughness: 1 }), RW / 2, RH, RD / 2); ceil.rotation.x = Math.PI / 2; ceil.castShadow = false;
@@ -309,7 +311,7 @@ const L3 = (() => {
     for (const [x, z, ry] of [[1.95, .01, 0], [4.0, RD - .01, Math.PI], [.01, 2.2, Math.PI / 2]]) { box(.08, .12, .012, white, x, .3, z, ry); box(.02, .03, .015, black, x - .015, .35, z, ry); } // plug sockets
     box(.08, .08, .012, white, 4.42, 1.25, RD - .01); // the light switch by the door
     // the light: a bare bulb on a flex, a ceiling rose, and a smoke alarm with its battery out
-    scene.add(new THREE.HemisphereLight(0x8a7a6a, 0x1a1410, .28));
+    G.hemi = new THREE.HemisphereLight(0x8a7a6a, 0x1a1410, .28); scene.add(G.hemi);
     const bulb = new THREE.PointLight(0xffd59a, 1.25, 10, 2); bulb.position.set(3, 2.12, 2.2); scene.add(bulb); G.bulb = bulb;
     if (!low) { bulb.castShadow = true; bulb.shadow.mapSize.set(1024, 1024); bulb.shadow.bias = -.004; bulb.shadow.radius = 3; bulb.shadow.camera.near = .1; bulb.shadow.camera.far = 9; }
     const pend = new THREE.Group(); pend.position.set(3, 2.48, 2.2); scene.add(pend); G.pendant = pend; // it hangs from the rose, so a slammed door can set it swinging
@@ -594,7 +596,7 @@ const L3 = (() => {
     L3FX.attach(G, { softGeo, RH, solidAt: blocked, drink: () => S().drink, ...G.you.userData.hands }); G.head = G.you.userData.head; G.jaw = G.you.userData.jaw;
     if (!low) renderer.shadowMap.needsUpdate = true;
     scene.traverse(m => { if (m.isMesh && m.geometry && m.geometry.type === 'CylinderGeometry' && Math.abs(m.geometry.parameters.radiusTop - .033) < 1e-6) G.mess.push(m); }); // every can in the place
-    stock(); drawClock('');
+    stock(); drawClock(''); L3Ev.build({ hit });
     resize(); window.addEventListener('resize', resize);
   }
   function resize() { if (!G) return; const host = G.renderer.domElement.parentNode; if (!host) return; const w = host.clientWidth || innerWidth, hh = host.clientHeight || innerHeight; G.renderer.setSize(w, hh); G.camera.aspect = w / hh; G.camera.updateProjectionMatrix(); }
@@ -668,7 +670,7 @@ const L3 = (() => {
   const THOUGHTS = ['A can. Just one. Then you\'ll think.', 'The fridge hums like it knows.', 'You could win it back tonight. You\'ve done it before. Haven\'t you?', 'Nobody has knocked in four months.', 'Your hands won\'t hold still.'];
   function drain(sec) {
     const st = S(); if (st.ended) return;
-    st.drink = Math.max(0, st.drink - sec * DRAIN * calmK()); calmTick(sec);
+    { const d = sec * DRAIN * calmK(); st.drink = Math.max(0, st.drink - d); L3Ev.sober(d); } calmTick(sec); L3Ev.tick(sec);
     if (st.drink <= 0) { collapse(); return; }
     if (st.drink < 35 && Date.now() - lastThought > 40000) { lastThought = Date.now(); toast('🍺 ' + THOUGHTS[Math.floor(Math.random() * THOUGHTS.length)]); }
   }
@@ -678,14 +680,14 @@ const L3 = (() => {
   function roundNeeds() { }
   // two paracetamol from the bathroom cabinet: the shakes quieten, and the drink goes half as fast, for two and a half minutes
   const CALM = 150, calmK = () => S().calm > 0 ? .5 : 1;
-  function calmTick(sec) { const st = S(); if (!(st.calm > 0)) return; st.calm = Math.max(0, st.calm - sec); if (!st.calm) (G ? toast : m => UI.toast(m, 'warn'))('💊 The paracetamol is wearing off.'); }
+  function calmTick(sec) { const st = S(); if (!(st.calm > 0)) return; st.calm = Math.max(0, st.calm - sec); if (!st.calm) (G ? toast : m => UI.toast(m, 'warn'))(S().calmBy === 'pills' || !S().calmBy ? '💊 The paracetamol is wearing off.' : '🍺 The steadiness is wearing off.'); }
   let lapTimer = 0;
   function lapStart() { clearInterval(lapTimer); lapTimer = setInterval(lapTick, 1000); }
   function lapStop() { clearInterval(lapTimer); lapTimer = 0; }
   function lapTick() {
     if (!App.state || !App.inLaptop()) return lapStop();
     if (document.hidden) return;
-    const st = S(); st.drink = Math.max(0, st.drink - DRAIN * calmK() * lapK()); calmTick(1); lapHud(); notePeak(App.state.bank);
+    const st = S(), d = DRAIN * calmK() * lapK(); st.drink = Math.max(0, st.drink - d); L3Ev.sober(d); calmTick(1); lapHud(); L3Ev.tick(1, true); if (!App.inLaptop()) return; notePeak(App.state.bank);
     if (st.drink < 35 && st.drink > 0 && Date.now() - lastThought > 40000) { lastThought = Date.now(); UI.toast('🍺 ' + THOUGHTS[Math.floor(Math.random() * THOUGHTS.length)], 'warn'); }
     if (st.drink > 0) return;
     // empty: let the hand in play finish (stop an autobet), then back to the room, where you go down
@@ -701,7 +703,7 @@ const L3 = (() => {
     b.textContent = `🍺 ${st.cans}`; b.title = st.cans ? 'Drink a can from the fridge (+30)' : 'No cans left'; b.disabled = !st.cans; b.style.display = st.cans || st.order ? '' : 'none';
   }
   // a can from the fridge: it buys you thirty
-  function drinkCan() { const st = S(); if (st.cans < 1) return false; st.cans--; st.drink = Math.min(100, st.drink + 30); App.count('l3_cans'); App.save(); hud(); lapHud(); if (!st.cans && !st.order) toast('🍺 That was the last one. The laptop can order more.'); return true; }
+  function drinkCan() { const st = S(); if (st.cans < 1) return false; st.cans--; st.drink = Math.min(100, st.drink + 30); App.count('l3_cans'); L3Ev.drank(); App.save(); hud(); lapHud(); if (!st.cans && !st.order) toast('🍺 That was the last one. The laptop can order more.'); return true; }
 
   /* ---------- the loop ---------- */
   function frame(now) {
@@ -714,7 +716,7 @@ const L3 = (() => {
     if (G.jolt) G.jolt = Math.max(0, G.jolt - dt * 1.2);
     // the doors: the bathroom's, the cabinet's, the toilet lid; eased, and the room's shadows redrawn while the big one moves
     for (const [d, open] of [[G.door, DOOR_OPEN], [G.cab, 1.6], [G.lid, 1.72], [G.fridgeD, 1.75]]) { if (!d || d.t === d.to) continue; d.t = d.to > d.t ? Math.min(d.to, d.t + dt * 1.4) : Math.max(d.to, d.t - dt * 1.8); const e = d.t * d.t * (3 - 2 * d.t); if (d === G.lid) d.grp.rotation.x = open * e; else d.grp.rotation.y = open * e; if ((d === G.door || d === G.fridgeD) && G.renderer.shadowMap.enabled) G.renderer.shadowMap.needsUpdate = true; if (d === G.door && d.t === 0) L3FX.knock();
-      if (d === G.fridgeD) { G.fridgeIn.emissiveIntensity = Math.min(1, e * 4) * .42; if (G.fridgeL) G.fridgeL.intensity = Math.min(1, e * 3) * .9; } }
+      if (d === G.fridgeD && !G.off) { G.fridgeIn.emissiveIntensity = Math.min(1, e * 4) * .42; if (G.fridgeL) G.fridgeL.intensity = Math.min(1, e * 3) * .9; } }
     // leaning in over the basin to the mirror (when you use it): where you are and where you look, eased
     G.lean = (G.lean || 0) + ((G.leanT || 0) - (G.lean || 0)) * Math.min(1, dt * 2.5); const ln = G.lean;
     const ex = G.x + (MX - G.x) * ln, ez = G.z + (MZ - G.z) * ln, dy = ((-Math.PI / 2 - G.yaw + Math.PI) % (Math.PI * 2) + Math.PI * 2) % (Math.PI * 2) - Math.PI, fx = L3FX.frame(t, dt, shake, G.speed || 0, G.walk || 0); let eyaw = G.yaw + dy * ln, epitch = G.pitch * (1 - ln), px = ex, py = G.eye + bob - fx.y, pz = ez;
@@ -722,6 +724,7 @@ const L3 = (() => {
     const cam = G.camera; cam.position.set(px + Math.cos(eyaw) * swayX + (Math.random() - .5) * shake * .012, py + (Math.random() - .5) * shake * .01, pz - Math.sin(eyaw) * swayX);
     const fov = 70 - 30 * ln; if (Math.abs(cam.fov - fov) > .05) { cam.fov = fov; cam.updateProjectionMatrix(); } // and your eyes narrow on it
     cam.rotation.order = 'YXZ'; cam.rotation.set(epitch + fx.p + Math.sin(t * 1.3) * shake * .03 + Math.sin(t * 1.7) * .0025, eyaw + Math.sin(t * .9) * shake * .025, fx.r + Math.sin(t * .7) * shake * .02 + swayX * -.35);
+    L3Ev.frame(t, dt);
     // the bulb flickers; the TV and the laptop move
     if (!G.day && !G.dark) G.bulb.intensity = 1.15 + (Math.random() < .02 ? -.6 : 0) + Math.sin(t * 50) * .01;
     if (G.tvCtx && !G.tvOff && Math.floor(t * 12) !== G.tvT) { G.tvT = Math.floor(t * 12); drawTV(G.tvCtx, 512, 300, t); G.tvTex.needsUpdate = true; const c = CHANNELS[S().tv % CHANNELS.length].col[1]; G.tvLight.color.set(c); G.tvLight.intensity = .5 + Math.random() * .15; }
@@ -730,6 +733,7 @@ const L3 = (() => {
     const Y = G.you; Y.position.set(ex, G.eye + bob, ez); Y.rotation.y = eyaw + Math.PI;
     G.head.rotation.set(-epitch + Math.sin(t * 13) * shake * .03, Math.sin(t * 9) * shake * .03, Math.sin(t * .8) * .03);
     Y.userData.body.position.y = Math.sin(t * 1.7) * .004; Y.userData.body.rotation.z = Math.sin(t * 11) * shake * .006;
+    L3Ev.reflect(Y, G.head, dt, eyaw, t);
     // look into the mirror too long and your reflection's mouth starts to open
     const staring = !G.cut && -Math.sin(eyaw) > .85 && Math.abs(ez - MZ) < .8 && BX1 - ex < 2.6 && (ex > BX0 || doorOpen()) && Math.abs(epitch) < .5 && (!G.busy || ln > .5);
     G.stare = staring ? G.stare + dt : Math.max(0, G.stare - dt * 3);
@@ -739,6 +743,7 @@ const L3 = (() => {
     // the microwave's clock, steam and the like, the letters going (at the end)
     if (G.mwCtx && Math.floor(t * 2) !== G.mwT) { G.mwT = Math.floor(t * 2);
       if (G.mwRun) { const left = Math.max(0, Math.ceil((G.mwRun - now) / 1000)); drawClock(left ? '0:' + String(left).padStart(2, '0') : 'End'); if (!left) { G.mwRun = 0; G.mwGlass.material.emissiveIntensity = 0; SFX.beep(3); } }
+      else if (G.off) drawClock('');
       else if (S().flags.clock) { const d = new Date(); drawClock(d.getHours() + ':' + String(d.getMinutes()).padStart(2, '0')); }
       else drawClock(G.mwT % 2 ? '12:00' : ''); }
     if (G.fx.length) G.fx = G.fx.filter(f => { const p = (now - f.t0) / f.dur; if (p >= 1) { G.scene.remove(f.m); return false; } f.fn(p); return true; });
@@ -751,9 +756,9 @@ const L3 = (() => {
   }
   function hud() {
     if (!G) return; const st = S(), v = st.drink, r = G.root;
-    r.querySelector('.l3-drink i').style.width = Math.round(v) + '%'; r.querySelector('.l3-drink em').textContent = stateOf(v) + (st.calm > 0 ? (st.calmBy === 'tea' ? ' · ☕ steadier' : ' · 💊 calmer') : ''); r.querySelector('.l3-drink').classList.toggle('low', v < 35);
+    r.querySelector('.l3-drink i').style.width = Math.round(v) + '%'; r.querySelector('.l3-drink em').textContent = stateOf(v) + (st.calm > 0 ? (st.calmBy === 'pills' || !st.calmBy ? ' · 💊 calmer' : ' · ☕ steadier') : ''); r.querySelector('.l3-drink').classList.toggle('low', v < 35);
     r.querySelector('.l3-cash').textContent = money(st.cash); r.querySelector('.l3-goal i').style.width = Math.min(100, st.cash / GOAL * 100) + '%';
-    r.querySelector('.l3-cans').textContent = `🍺 ${st.cans} in the fridge${st.order ? ' · a delivery is coming' : ''}`;
+    r.querySelector('.l3-cans').textContent = `🍺 ${st.cans} in the fridge${st.order ? ' · a delivery is coming' : ''}${L3Ev.line()}`;
   }
 
   /* ---------- things in the room ---------- */
@@ -773,6 +778,7 @@ const L3 = (() => {
     },
     async drinkUp() { drinkCan(); stock(); await L3FX.drink(); },
     async laptop() {
+      if (L3Ev.flat()) return say([{ text: 'You lift the lid. A battery, empty, in red. Then not even that. It wants the electric back on.' }]);
       if (G && !G.sat && !G.cut) { G.sat = { x: G.x, z: G.z, yaw: G.yaw, pitch: G.pitch, eye: G.eye }; G.busy++; await glide({ ...lookAt(2.7, .98, 2.7, .25, .84, 1.2), eye: 1.2 }, 900); if (!G) return; G.busy = Math.max(0, G.busy - 1); L3FX.typing(true); }
       openLaptop();
     },
@@ -785,7 +791,7 @@ const L3 = (() => {
         d.to = 0; st.bathOpen = 0; App.save(); SFX.creak(); setTimeout(() => SFX.latch(), 650); return;
       }
       d.to = 1; st.bathOpen = 1; App.save(); SFX.latch(); setTimeout(() => SFX.creak(), 80);
-      if (st.flags.bathSeen) return;
+      if (st.flags.bathSeen || G.off) return;
       st.flags.bathSeen = 1; App.save(); G.busy++;
       const set = k => { if (G && G.bathL) { G.bathL.intensity = 1.5 * k; G.stripM.emissiveIntensity = .9 * k; } };
       for (const [ms, k] of [[380, .7], [450, 0], [660, 1], [720, .1], [930, 1]]) setTimeout(() => set(k), ms); // a fluorescent tube, catching
@@ -816,20 +822,25 @@ const L3 = (() => {
       SFX.shower();
       await say([{ text: 'The shower. The tray has gone black round the plughole and the curtain has grown a map of somewhere you\'ll never go. A bottle of shampoo, dried to a crust.' }, { text: '*You turn the dial. The pipes knock. You turn it off again.*' }, { text: 'What\'s the point? Nobody\'s going to see you. Nobody\'s going to smell you. You gave up on being clean around the time you gave up on being anyone.' }]);
     },
+    async phone() { await L3Ev.phone(); },
+    async meter() { await L3Ev.meter(); },
     async mirror() {
       const st = S(); mark('mirror'); Career.checkAchievements();
       if (valeOwner() && G && G.you && G.you.userData.port) G.you.userData.port.visible = true;
       if (valeOwner() && !st.flags.port) return portScene(st);
       if (vale()) {
-        const c = await choose('The mirror. It\'s still your face: the dressing gown, the hunch, the red points of the eyes. But the glass has gone soft as a held breath, and behind your face there\'s water, and a long way down, a light that blinks like a buoy.', [['down', '🌊 Go back down (HADAL)'], ['stay', 'Stay in the room']]);
+        const c = await choose('The mirror. It\'s still your face: the dressing gown, the hunch, the red points of the eyes. But the glass has gone soft as a held breath, and behind your face there\'s water, and a long way down, a light that blinks like a buoy.', [['down', '🌊 Go back down (HADAL)'], ...(L3Ev.stage() ? [['hold', 'Look yourself in the eye']] : []), ['stay', 'Stay in the room']]);
         if (c === 'down') { savePos(); App.save(); await fade(1, 1200, '#06121c'); location.href = '../../hadal/play/'; }
+        if (c === 'hold') await L3Ev.face();
         return;
       }
+      if (st.flags.mirror && await L3Ev.face()) return;
       if (G) { G.leanT = 1; G.stare = 0; } const back = () => { if (G) G.leanT = 0; };
       if (!st.flags.mirror) { st.flags.mirror = 1; App.save(); return say([{ text: '*You look up from the basin.*' }, { text: 'Too tall for the mirror. Starved thin, hunched, the ribs showing through a dressing gown gone grey. The head hangs forward on its neck like it\'s too heavy. Two red points where the eyes should be.' }, dry() ? { text: 'It moves when you move. It\'s you. In the dreams you kept it away: not a drop, not once, and it never got near you. But it was here all along, in the glass, waiting for you to wake up.' } : { text: 'It moves when you move. It\'s you. It was always you. The thing that hunted you through the Meridian was only ever this: a man in a room, and what the drink has made of him.' }]).then(back); }
       return say([{ text: pickOne(['It\'s still you.', 'You make yourself look. It looks back.', 'You try smiling. The jaw hangs open instead.']) }]).then(back);
     },
     async door() {
+      const knock = L3Ev.door(); if (knock) return knock;
       S().drink = Math.max(1, S().drink - 2); hud();
       if (S().order === 'here') { S().order = 0; S().cans += 8; mark('delivered'); App.save(); hud(); return say([{ text: '*You open the door on the chain, just wide enough to pull the carrier bag in. Eight cans. The stairwell is empty. Nobody is ever there.*' }]); }
       if (vale() && !S().ended) return willpower();
@@ -846,7 +857,7 @@ const L3 = (() => {
     async list() { openList(); },
     // the microwave has blinked 12:00 since the power went off in the spring; set it and it keeps real time
     async microwave() {
-      const st = S();
+      const st = S(); if (G && G.off) return L3Ev.dead('The microwave. Not even 12:00.');
       if (!st.flags.clock) {
         const c = await choose('The microwave. 12:00, blinking. It has said 12:00 since the power went off in the spring.', [['set', '🕛 Set the clock'], ['no', 'Leave it']]);
         if (c !== 'set') return;
@@ -861,12 +872,13 @@ const L3 = (() => {
     },
     // the kettle: a cup of tea, held in both hands until they stop
     async kettle() {
+      if (G && G.off) return L3Ev.dead('You press the switch on the kettle down. It comes back up.');
       const st = S(), n = st.tea || 0;
       const c = await choose(n ? 'The kettle. The same teabag sits in the mug, squeezed grey.' : 'The kettle, furred white inside. One teabag left in the caddy. The milk is best not thought about.', [['tea', '☕ Make a cup of tea'], ['no', 'Not now']]);
       if (c !== 'tea') return;
       st.tea = n + 1; App.count('l3_tea'); App.save(); SFX.kettle(4);
       if (G) { G.busy++; steam(RW - .45, 1.13, .9, 5, 4200); await wait(4200); if (!G) return; G.busy = Math.max(0, G.busy - 1); await L3FX.tea(); }
-      st.calm = Math.max(st.calm || 0, Math.round(CALM * .4)); st.calmBy = 'tea'; App.save(); hud();
+      st.calm = Math.max(st.calm || 0, Math.round(CALM * .4)); st.calmBy = 'tea'; L3Ev.ev.bold = Math.max(0, L3Ev.ev.bold - 8); App.save(); hud();
       await say([{ text: n ? "The bag gives up what it has, which isn't much. Hot water with a memory of tea. You drink it anyway, standing up, looking at the wall." : "Black, no sugar, because there isn't any. You hold the mug in both hands until they stop. It's the first thing you've made for yourself in weeks that wasn't a bet." }]);
     },
     async chair() {
@@ -894,6 +906,7 @@ const L3 = (() => {
       st.radio = c === 'off' ? null : c; App.save(); if (typeof Music !== 'undefined' && Music.refresh) Music.refresh(); if (c !== 'off') toast(c === 'spur' ? '📻 A piano somewhere, and a woman laughing. It sounds like the Spur.' : '📻 A clarinet, a crackle. It sounds like the riverboat.');
     },
     async tv() {
+      if (G && G.off) return L3Ev.dead('A black screen, and you in it, and the room behind you.');
       mark('src_tv');
       const st = S(); st.tv = (st.tv + 1) % CHANNELS.length; st.flags['tv' + st.tv] = 1; App.save();
       L3FX.remote(); const ch = CHANNELS[st.tv]; await say([{ text: `*Click.* ${ch.name}.` }, { text: ch.line }]);
@@ -922,6 +935,9 @@ const L3 = (() => {
     ['mick', 'Beat Mick at darts', () => App.counter('l3_dartswin') > 0],
     ['called', 'Ring the number on the leaflet, and tell them your name', () => got('called')],
     ['delivered', 'Get a delivery to the door', () => got('delivered')],
+    ['visitor', 'Open the door to somebody', () => got('answered')],
+    ['lights', 'Keep the lights on', () => got('lights')],
+    ['gaze', 'Make it look away first', () => got('gaze')],
     ['x10', 'Win ten times your stake on one bet', () => got('x10')],
     ['x100', 'Win a hundred times your stake on one bet', () => got('x100')],
     ['auto', 'Let an autobet run fifty bets', () => got('auto50')],
@@ -1171,6 +1187,7 @@ const L3 = (() => {
     await Promise.all([glide({ ...lookAt(5.05, 3.0, 5.05, RD, 1.2, 1.6), eye: 1.6 }, 2600), cue('You open the front door, all the way.', 3800)]);
     SFX.creak(); tween(1600, e => { if (G) G.frontDoor.rotation.y = -1.75 * e; }); await wait(500); // it swings out onto the landing, so it doesn't sweep through you
     await Promise.all([glide({ x: 5.05, z: RD + .55, pitch: 0 }, 3000), cue('You walk down the stairs with a holdall. The bus is the 14.', 4200)]);
+    { const j = L3Ev.endLines('rehab'); if (j) await cue(j, 4800); }
     await fade(1, 1500, '#fff');
     // 4. the days
     const days = h('div.l3-days', h('b'), h('p')); document.body.append(days);
@@ -1184,7 +1201,7 @@ const L3 = (() => {
   /* ---------- the three true endings ---------- */
   async function ending(kind) {
     const st = S(); if (st.ended) return; st.ended = kind; st.endings[kind] = 1; App.count('l3_end_' + kind); App.save(); Career.checkAchievements();
-    if (G) G.busy++;
+    L3Ev.end(); if (G) G.busy++; const joyce = L3Ev.endLines(kind);
     const E = {
       rehab: { title: 'Day One', kind: 'The good true ending', lines: [
         { text: `${money(st.cash)}. You look at it for an hour. You don't play another hand.` },
@@ -1198,7 +1215,7 @@ const L3 = (() => {
         { text: 'The shaking stops being in your hands and starts being everywhere. The room tilts. The fridge hums. You are on the carpet, and the carpet is very soft, and very far away.' },
         { text: 'In the mirror over the basin, nothing moves.' },
         ...(st.dry ? [{ text: 'You stayed dry in every dream. Some part of you was trying to tell you. You just couldn\'t hear it awake.' }] : []),
-        { text: 'It was four days before the neighbour downstairs noticed the television had been on the whole time.' }] },
+        { text: joyce || 'It was four days before the neighbour downstairs noticed the television had been on the whole time.' }] },
       broke: { title: 'The House Always Wins', kind: 'A bad true ending', lines: [
         { text: 'The balance says £0.00. You refresh it. It says £0.00.' },
         { text: 'You sit in the dark with the laptop open until the screen goes to sleep, and the only light in the room is the fridge, and then the fridge is empty too.' },
@@ -1213,7 +1230,7 @@ const L3 = (() => {
         h('div.l3-end-btns', kind === 'rehab' ? null : h('button.l3-btn', { onclick: () => { o.remove(); restart(); } }, '↺ Wake up in the bedsit again'), h('button.l3-btn' + (kind === 'rehab' ? '' : '.ghost'), { onclick: () => { o.remove(); unmount(); Router.go('title'); } }, kind === 'rehab' ? 'The end' : 'Back to the title'))));
     document.body.append(o);
   }
-  const collapse = () => ending('collapse');
+  const collapse = () => L3Ev.rescue() ? null : ending('collapse');
   function restart() { const keep = S(); if (keep.ended === 'rehab') return; // the good true ending is for keeps
     App.state.l3 = fresh({ endings: keep.endings }); App.save(); unmount(); Router.go('bedsit'); }
   function checkEnd() { const st = S(); if (st.ended) return; if (st.cash >= GOAL) return ending('rehab'); if (st.cash < MIN_BET) return ending('broke'); }
@@ -1247,7 +1264,7 @@ const L3 = (() => {
       { text: 'There was no Meridian. No town. No case. You haven\'t been outside since the summer. You haven\'t had a job in three years, or a friend in longer. You owe five hundred thousand pounds, and you have eight hundred and fifty.' },
       ...(dry() ? [{ text: 'In the dreams you never touched a drop. Not in the town, not in the city: you walked past every bar and every bottle and you never knew why.' }, { text: 'Now you do. That was the part of you that still knows, telling you the one thing you won\'t tell yourself awake: deal with it.' }] : []),
       { text: 'Your hands are shaking. There are three cans in the fridge.' }]), 600); }
-    else setTimeout(() => { if (S().drink <= 0) return collapse(); checkEnd(); if (fromLap && G && !S().ended && !document.querySelector('.l3-say, .l3-laptop, .l3-end')) { sitNow(); openLaptop(); } }, 400); // back to the laptop's games, not the room
+    else setTimeout(() => { if (S().drink <= 0) return collapse(); checkEnd(); if (fromLap && !L3Ev.toRoom() && G && !S().ended && !document.querySelector('.l3-say, .l3-laptop, .l3-end')) { sitNow(); openLaptop(); } }, 400); // back to the laptop's games, not the room
   }
   async function menu() {
     const c = await choose('☰', [['list', `📝 The list on the fridge (${goalsDone()} of ${GOALS.length})`], ['save', '💾 Save'], ['gfx', `Graphics: ${App.state.settings.gfx === 'low' ? 'low (faster)' : 'high'}`], ['sound', `Sound: ${App.state.settings.sound !== false ? 'on' : 'off'}`], ['restart', '↺ Wake up in the bedsit again (start Level 3 over)'], ['title', 'Back to the title'], ['no', 'Close']]);
@@ -1261,12 +1278,13 @@ const L3 = (() => {
   function savePos() { if (G) S().pos = here(); }
   const here = () => { const p = G.sat || G; return { x: p.x, z: p.z, yaw: p.yaw }; }; // sitting down, it's where you got up from that's kept
   function unmount() {
-    if (!G) return; savePos(); cancelAnimationFrame(G.raf); removeEventListener('keydown', G.kd); document.removeEventListener('click', G.ck, true); removeEventListener('keyup', G.ku); removeEventListener('blur', G.bl); removeEventListener('resize', resize);
+    if (!G) return; savePos(); L3Ev.leave(); cancelAnimationFrame(G.raf); removeEventListener('keydown', G.kd); document.removeEventListener('click', G.ck, true); removeEventListener('keyup', G.ku); removeEventListener('blur', G.bl); removeEventListener('resize', resize);
     L3FX.detach(); try { G.renderer.dispose(); G.renderer.forceContextLoss && G.renderer.forceContextLoss(); } catch (_) { }
     G = null; document.body.classList.remove('bedsit'); document.querySelectorAll('.l3-say,.l3-laptop,.l3-toast,.l3-fade,.l3-days,.l3-bars').forEach(n => n.remove());
   }
   // the way in: the roof of the Meridian, a reflection in the black glass of the door
   async function begin() { if (!App.state.l3) App.state.l3 = fresh(); App.save(); Router.safeGo('bedsit'); } // safeGo: not from the middle of a hand // a room you've already woken in is as you left it (☰ starts it over)
 
-  return { GOALS, goalsDone, openList, screen, unmount, begin, roundNeeds, lapHud, back, checkEnd, ending, restart, GOAL, START, money, get state() { return S(); }, get G() { return G; }, A, openLaptop, CHANNELS, arrive, vale };
+  const kit = { say, choose, cue, toast, glide, lookAt, wait, tween, fade, hud, stock, mark, ring, blocked }; // for the events (js/bedsit-events.js)
+  return { kit, GOALS, goalsDone, openList, screen, unmount, begin, roundNeeds, lapHud, back, checkEnd, ending, restart, GOAL, START, money, get state() { return S(); }, get G() { return G; }, A, openLaptop, CHANNELS, arrive, vale };
 })();

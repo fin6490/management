@@ -157,6 +157,11 @@ const SFX = (() => {
     step(hard) { noise(hard ? 0.05 : 0.07, hard ? 520 : 190, 1, hard ? 0.07 : 0.1); },
     fridge(open) { noise(open ? 0.08 : 0.12, open ? 700 : 240, 1, open ? 0.2 : 0.35); if (open) tone(58, 1.6, 'sine', 0.03, 0.1); },
     car() { wash(3.3, 240, 700, 0.045, 1.5, 'lowpass', 0.7); },
+    // the events: knuckles on a door, a phone on a duvet, the electric going (0) and coming back (1), a fingernail on a mirror
+    knock(n = 3, hard) { for (let i = 0; i < n; i++) { const w = i * (hard ? 0.17 : 0.3); tone(hard ? 92 : 125, 0.09, 'sine', hard ? 0.24 : 0.13, w); tone(hard ? 210 : 260, 0.04, 'triangle', hard ? 0.09 : 0.05, w); setTimeout(() => noise(0.04, hard ? 420 : 620, 1.4, hard ? 0.5 : 0.28), w * 1000); } },
+    buzz() { for (const w of [0, 0.55]) { tone(152, 0.38, 'square', 0.014, w); tone(76, 0.38, 'sine', 0.05, w); } },
+    breaker(on) { noise(0.05, on ? 1500 : 800, 1.2, 0.5); tone(on ? 150 : 90, 0.12, 'square', 0.07); if (on) tone(58, 1.4, 'sine', 0.035, 0.15); else tone(58, 0.7, 'sine', 0.05, 0.05); },
+    glass() { for (const w of [0, 0.22, 0.44]) { tone(2350, 0.05, 'sine', 0.035, w); tone(3900, 0.03, 'sine', 0.018, w); } },
     thud() { tone(62, 0.28, 'sine', 0.22); noise(0.12, 160, 1, 0.5); },
     ring() { for (const w of [0, 0.4]) { tone(400, 0.35, 'sine', 0.045, w); tone(450, 0.35, 'sine', 0.045, w); } },
   };

@@ -1,13 +1,14 @@
 // Level 3: the bedsit, in 3D (slow without a graphics card, so these wait on the room, not the clock)
 const WON = "s.ending='justice';s.chapter=4;s.stats.counters.l2_mirror=1;s.bank=5000;";
-async function enter(t, { low = true, phone = false, ...o } = {}) { const p = await t.open({ gl: true, phone, w: 560, h: 360, state: WON, ...o }); await p.evaluate(low => { App.state.settings.gfx = low ? 'low' : 'high'; L3.begin(); }, low); await p.waitForTimeout(1200); await settle(p); return p; }
+async function enter(t, { low = true, phone = false, ...o } = {}) { const p = await t.open({ gl: true, phone, w: 560, h: 360, state: WON, ...o }); await p.evaluate(low => { App.state.settings.gfx = low ? 'low' : 'high'; L3.begin(); L3Ev.ev.next = 1e9; }, low); // the events wait to be asked
+  await p.waitForTimeout(1200); await settle(p); return p; }
 // tap through whatever is being said until the room is yours again; the first choice, then the last
 const tap = p => p.evaluate(() => { const o = [...document.querySelectorAll('.l3-say:not(.out)')].pop(); if (!o) { const l = document.querySelector('.l3-listbg'); if (l) l.click(); return; } const b = o.querySelectorAll('button'); (b.length ? (window._n = (window._n || 0) + 1) > 1 ? b[b.length - 1] : b[0] : o).click(); });
 async function settle(p, max = 30000) { const t0 = Date.now(); let ok = 0; await p.evaluate(() => { window._n = 0; }); while (Date.now() - t0 < max) { await tap(p); await p.waitForTimeout(120); ok = await p.evaluate(() => L3.G && !L3.G.busy && !document.querySelector('.l3-say, .l3-listbg')) ? ok + 1 : 0; if (ok > 3) return true; } return false; }
 const room = p => p.evaluate(() => { const G = L3.G, F = L3FX.F; return { busy: G.busy, eye: +G.eye.toFixed(2), sat: !!G.sat, fridge: G.fridgeD.to, hands: [F.R.to, F.L.to].filter(Boolean), held: Object.keys(F.props).filter(k => F.props[k].visible), playing: !!F.playing }; });
 const calm = r => !r.busy && r.eye === 1.6 && !r.sat && !r.fridge && !r.hands.length && !r.held.length && !r.playing;
 const NOT = ['door', 'laptop', 'darts']; // these have their own screens
-const GROUPS = [['fridge', 'drinkUp', 'letters', 'photo'], ['kettle', 'cabinet', 'toilet', 'shower', 'mirror'], ['bed', 'chair', 'tv', 'radio'], ['window', 'microwave', 'calendar', 'books', 'list', 'bathDoor']];
+const GROUPS = [['fridge', 'drinkUp', 'letters', 'photo'], ['kettle', 'cabinet', 'toilet', 'shower', 'mirror'], ['bed', 'chair', 'tv', 'radio', 'phone', 'meter'], ['window', 'microwave', 'calendar', 'books', 'list', 'bathDoor']];
 const acts = (names, o) => { const f = async t => { const p = await enter(t, o); for (const k of names) { await p.evaluate(k => { L3.state.drink = 80; L3.state.cans = 5; Object.assign(L3.G, { x: 3.6, z: 2.4 }); L3.A[k](); }, k); await p.waitForTimeout(350); const ok = await settle(p); await p.waitForTimeout(350); const r = await room(p); t.ok(k + ' gives you the room back', ok && calm(r), r); } }; f.gl = 1; return f; };
 GROUPS.forEach((g, i) => { exports['use: ' + g.join(', ')] = acts(g, { phone: i % 2 === 1 }); });
 exports['use, on high graphics: fridge, letters'] = acts(['fridge', 'letters'], { low: false });

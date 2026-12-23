@@ -80,6 +80,7 @@ const L3FX = (() => {
       const tea = new THREE.Mesh(new THREE.CircleGeometry(.036, 20), std({ color: 0x4a2412, roughness: .15, side: THREE.DoubleSide })); tea.rotation.y = Math.PI / 2; tea.position.x = -.034; g.add(tea); const hd = new THREE.Mesh(new THREE.TorusGeometry(.022, .005, 8, 18), mM); hd.position.set(.004, -.04, .012); g.add(hd); P.mug = g; }
     { const g = G0(); for (const [x, z] of [[-.008, 0], [.01, .012]]) { const m = new THREE.Mesh(new THREE.CylinderGeometry(.0055, .0055, .004, 12), std({ color: 0xf6f6f2, roughness: .5 })); m.position.set(x, .026, z - .002); g.add(m); } P.pills = g; }
     { const g = G0(), b = new THREE.Mesh(new THREE.BoxGeometry(.042, .016, .15), std({ color: 0x17171a, roughness: .5 })); b.position.z = -.03; g.add(b); for (let i = 0; i < 9; i++) { const n = new THREE.Mesh(new THREE.BoxGeometry(.007, .003, .007), std({ color: i ? 0x6a6a70 : 0xc0392b })); n.position.set(-.012 + (i % 3) * .012, .0095, -.09 + Math.floor(i / 3) * .016); g.add(n); } g.position.y = .012; P.remote = g; }
+    { const g = G0(); g.add(new THREE.Mesh(new THREE.BoxGeometry(.07, .009, .145), std({ color: 0x121216, roughness: .35 }))); const s = new THREE.Mesh(new THREE.PlaneGeometry(.063, .134), new THREE.MeshBasicMaterial({ color: 0x9cc4dc })); s.rotation.x = -Math.PI / 2; s.position.y = .005; g.add(s); g.position.set(0, .03, -.03); g.rotation.set(.5, 0, .95); P.phone = g; }
     { const t = canvas(256, 340, (c, w, h) => { c.fillStyle = '#f2ede0'; c.fillRect(0, 0, w, h); c.fillStyle = '#a8201a'; c.font = 'bold 30px Arial'; c.fillText('FINAL DEMAND', 18, 52); c.fillStyle = '#444'; for (let i = 0; i < 11; i++) c.fillRect(18, 84 + i * 18, 130 + (i * 53) % 90, 5); c.font = 'bold 22px Arial'; c.fillText('£143,000.00', 18, 312); }); t.encoding = THREE.sRGBEncoding;
       const geo = new THREE.PlaneGeometry(.17, .23, 6, 8), p = geo.attributes.position; for (let i = 0; i < p.count; i++) p.setZ(i, Math.sin(p.getY(i) * 14) * .006); const m = new THREE.Mesh(geo, std({ map: t, side: THREE.DoubleSide, roughness: .95 })), g = G0(); m.rotation.set(-.3, .06, .03); g.add(m); P.page = g; }
     return P;
@@ -93,6 +94,8 @@ const L3FX = (() => {
     for (const [ms, s] of steps) { if (G !== g) return; if ('R' in s) F.R.to = s.R; if ('L' in s) F.L.to = s.L; if (s.cam) F.cam = s.cam; if ('prop' in s) show(s.prop); if (s.fn) s.fn(); await wait(ms); }
     if (G !== g) return; F.R.to = F.L.to = null; F.cam = null; F.playing = false; g.busy = Math.max(0, g.busy - 1); setTimeout(() => { if (G === g && !F.playing) show(null); }, 260);
   }
+  // your phone, held up while somebody's on it
+  function phone(on) { if (!F || F.playing) return; clearTimeout(F.reachT); F.R.to = on ? 'remote' : null; if (on) show('phone'); else setTimeout(() => { if (F && !F.playing && F.R.to !== 'remote') F.props.phone.visible = false; }, 260); }
   // a hand up towards whatever you've just used; doesn't hold anything up
   function reach(pose = 'reach', ms = 520) { if (!F || F.playing || G.cut) return; F.R.to = pose; clearTimeout(F.reachT); F.reachT = setTimeout(() => { if (F && !F.playing && F.R.to === pose) F.R.to = null; }, ms); }
   // lean in to look at something: a point in the room, and how much of the way to go (null: back again)
@@ -241,5 +244,5 @@ const L3FX = (() => {
     if (!G || !F) return; const g = G; g.busy++; F.R.to = F.L.to = 'floor'; F.cam = { p: -.15, r: .12 }; g.jolt = 1.2; await wait(700); if (G !== g) return; SFX.thud && SFX.thud(); F.cam = { p: -.1, r: .3, fast: 6 }; await glide({ eye: .85 }, 420); if (G !== g) return;
     F.cam = { p: .05, r: 1.25, fast: 5 }; await glide({ eye: .2, pitch: 0 }, 520); if (G !== g) return; SFX.thud && SFX.thud(); g.jolt = .5; F.R.to = 'reach'; F.L.to = null; await wait(900); if (G === g) g.busy = Math.max(0, g.busy - 1);
   }
-  return { attach, detach, frame, draw, day, knock, fall, play, reach, peer, drink, tea, pills, remote, page, put, typing, toss, get F() { return F; } };
+  return { attach, detach, frame, draw, day, knock, fall, play, reach, peer, drink, tea, pills, remote, phone, page, put, typing, toss, get F() { return F; } };
 })();
