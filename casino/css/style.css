@@ -1076,3 +1076,49 @@ body[data-screen="title"] { overflow-x: clip; }
 @media (prefers-reduced-motion: reduce) { .mer-rain, .mer-beacon, .title.mer h1 .flk { animation: none; } }
 /* the whole machine and its buttons fit on a wide screen: the cells are square, so the width follows from the height left over */
 @media (min-width: 700px) { .sl-cab { width: 100%; max-width: max(420px, calc((100vh - 400px) * 1.62)); margin-inline: auto; } .sl-ctl { width: 100%; max-width: max(420px, calc((100vh - 400px) * 1.62)); margin-inline: auto; } }
+
+/* ---------- the tables, modelled (assets/tables, from the site's art/tables.py and courts.py) ---------- */
+.rl-ball { display: none; }
+.pics .felt { border: 22px solid transparent; border-image: url("../assets/tables/rail-wood.webp?v=t1") 88 / 22px / 0 stretch; border-image-width: 44px; border-radius: 40px; background-clip: padding-box; padding: .8rem .8rem 1rem;
+  background-image: radial-gradient(ellipse 75% 85% at 50% 30%, rgba(255, 244, 214, .26), rgba(0, 0, 0, 0) 60%, rgba(0, 0, 0, .42)), url("../assets/tables/cloth.webp?v=t1"); background-size: auto, 256px; background-blend-mode: normal, soft-light;
+  box-shadow: inset 0 9px 16px rgba(0, 0, 0, .6), inset 0 0 50px rgba(0, 0, 0, .35), 0 14px 34px rgba(0, 0, 0, .65); }
+.pics .felt::before { display: none; }
+.pics .felt-green { background-color: #11663a; } .pics .felt-blue { background-color: #12487f; } .pics .felt-red { background-color: #8a182a; }
+.pics .felt-black { background-color: #1b1a1e; } .pics .felt-black { border-image-source: url("../assets/tables/rail-black.webp?v=t1"); }
+.pics .felt-brand { color: rgba(255, 226, 150, .10); mix-blend-mode: screen; }
+.pics .chip { background: none; box-shadow: none; }
+.pics .chip::before { content: ''; position: absolute; inset: -6%; background: url("../assets/tables/chips.webp?v=t1") calc(var(--i, 0) * 100% / 9) 0 / 1000% 100% no-repeat; filter: drop-shadow(0 3px 2px rgba(0, 0, 0, .5)); }
+.pics .chip span { opacity: 0; }
+.pics .chip.sel { box-shadow: none; } .pics .chip.sel::before { filter: drop-shadow(0 0 1px #ffd76a) drop-shadow(0 0 5px #ffc83c) drop-shadow(0 6px 5px rgba(0, 0, 0, .5)); }
+.pics .rack .chip:focus-visible { outline: 2px solid var(--gold); outline-offset: 3px; }
+.c5 { --i: 1; } .c25 { --i: 2; } .c100 { --i: 3; } .c500 { --i: 4; } .c1000 { --i: 5; } .c5000 { --i: 6; } .c25000 { --i: 7; } .c100000 { --i: 8; } .c1000000 { --i: 9; }
+.pics .chip.mini { box-shadow: none; width: 38px; height: 38px; margin-left: -19px; } .pics .chip.mini::before { filter: none; } .pics .chip.mini:first-child::before { filter: drop-shadow(0 3px 2px rgba(0, 0, 0, .55)); }
+.pics .shoe { width: 128px; height: 113px; top: 4px; right: 10px; border: 0; border-radius: 0; transform: none; background: url("../assets/tables/shoe.webp?v=t1") calc(var(--b, 0) * 20%) 0 / 600% 100% no-repeat; filter: drop-shadow(0 8px 7px rgba(0, 0, 0, .5)); }
+.pics .shoe.single { width: 128px; height: 113px; background-position-x: calc((var(--b, 0) + 3) * 20%); } .pics .shoe-card { display: none; }
+body[data-back="blue"] { --b: 1; } body[data-back="gold"] { --b: 2; }
+.pics .back { background: url("../assets/tables/backs.webp?v=t1") calc(var(--b, 0) * 50%) 0 / 300% 100% no-repeat; border: 0; }
+.pics .corner.tl { left: 2px; } .pics .corner.br { right: 2px; } .pics .court { inset: 13% 22%; border: 0; border-radius: 2px; background: url("../assets/tables/courts.webp?v=t1") calc(var(--n) * 100% / 11) 0 / 1200% 100% no-repeat; } .pics .court-in { display: none; }
+.pics .die { width: 74px; height: 74px; margin: -8px 0; background: url("../assets/tables/dice.webp?v=t1") 0 0 / 600% 100% no-repeat; box-shadow: none; border-radius: 0; filter: drop-shadow(0 7px 5px rgba(0, 0, 0, .5)); } .pics .die i { display: none; }
+.pics .die[data-n="2"] { background-position-x: 20%; } .pics .die[data-n="3"] { background-position-x: 40%; } .pics .die[data-n="4"] { background-position-x: 60%; } .pics .die[data-n="5"] { background-position-x: 80%; } .pics .die[data-n="6"] { background-position-x: 100%; }
+.pics .wheel-wrap { width: 300px; height: 300px; background: url("../assets/tables/bowl.webp?v=t1") center / 100% no-repeat; filter: drop-shadow(0 12px 14px rgba(0, 0, 0, .55)); }
+.pics .wheel { position: absolute; inset: 10.1%; width: auto; height: auto; box-shadow: none; background: url("../assets/tables/rotor-eu.webp?v=t1") center / 100% no-repeat; } .pics .wheel.us { background-image: url("../assets/tables/rotor-us.webp?v=t1"); } .pics .wheel svg { display: none; }
+.pics .wheel-wrap::after { content: ''; position: absolute; inset: 10.4%; border-radius: 50%; pointer-events: none; background: conic-gradient(from -50deg, rgba(255, 255, 255, .20), rgba(255, 255, 255, 0) 12%, rgba(0, 0, 0, .14) 38%, rgba(0, 0, 0, .26) 55%, rgba(0, 0, 0, .10) 75%, rgba(255, 255, 255, 0) 88%, rgba(255, 255, 255, .20)); }
+.pics .rl-ball { display: none; position: absolute; inset: 0; pointer-events: none; z-index: 2; } .pics .rl-ball.in { display: block; }
+.rl-ball i { position: absolute; left: 50%; top: 23%; width: 4.4%; height: 4.4%; margin: -2.2% 0 0 -2.2%; border-radius: 50%; background: radial-gradient(circle at 36% 30%, #fff, #f0ece0 45%, #a8a294 95%); box-shadow: 0 2px 3px rgba(0, 0, 0, .7); }
+.pics .wheel-center { width: 58px; height: 58px; border: 2px solid #e8c264 !important; box-shadow: 0 3px 8px rgba(0, 0, 0, .6); font-size: 1.5rem; }
+.pics .pointer { top: -8px; background: linear-gradient(#ffe7a0, #b8862c); }
+@media (min-width: 1100px) {
+  .pics .roulette { display: grid; grid-template-columns: 320px 1fr; gap: 1.4rem; align-items: center; max-width: 1330px; margin: 0 auto; }
+  .pics .roulette .rl-top { flex-direction: column; flex-wrap: nowrap; margin: 0; gap: .7rem; } .pics .roulette .rl-grid { width: 100%; } .pics .roulette .rl-info { max-width: 310px; text-align: center; } .pics .rl-info p { font-size: .72rem; line-height: 1.35; margin: 0; } .pics .rl-cells { grid-template-rows: repeat(3, 72px); } .pics .rl-cols { grid-template-rows: repeat(3, 72px); } .pics .rl-hist { justify-content: center; }
+}
+.pics .spot.rl-num { background: radial-gradient(ellipse 40% 38% at 50% 50%, rgba(18, 18, 22, .92) 96%, transparent 100%); border-color: rgba(255, 236, 190, .55); padding: 0; justify-content: center; } .pics .spot.rl-num.red { background: radial-gradient(ellipse 40% 38% at 50% 50%, #b01226 96%, transparent 100%); }
+.pics .spot.rl-num.green { background: rgba(9, 92, 42, .75); } .pics .spot.rl-num .spot-label, .pics .spot.rl-num.red .spot-label { color: #fff8e6; text-shadow: 0 1px 2px rgba(0, 0, 0, .7); }
+.pics .spot.rl-num .spot-stack { left: 50%; right: auto; bottom: 50%; transform: translate(-50%, 50%) scale(.72); transform-origin: center; z-index: 4; } .pics .spot.rl-num .stack { height: 38px; }
+@media (max-width: 1099px) { .pics .wheel-wrap { width: 230px; height: 230px; } }
+.pics .duel-felt { border: 14px solid transparent; border-image: url("../assets/tables/rail-wood.webp?v=t1") 88 / 14px / 0 stretch; border-image-width: 28px; border-radius: 26px; background: url("../assets/tables/cloth.webp?v=t1") 0 0 / 256px padding-box, #11663a padding-box; background-blend-mode: soft-light; }
+.pics .pk-felt { background: radial-gradient(ellipse at 50% 35%, rgba(255, 244, 214, .24), rgba(0, 0, 0, 0) 55%, rgba(0, 0, 0, .5)), url("../assets/tables/cloth.webp?v=t1") 0 0 / 256px, #11663a; background-blend-mode: normal, soft-light, normal; border-color: #4a1f0e; box-shadow: inset 0 0 0 3px #c08c34, inset 0 10px 24px rgba(0, 0, 0, .65), 0 0 0 3px #2a1008, 0 0 0 4px rgba(255, 220, 170, .22), 0 14px 34px rgba(0, 0, 0, .65); }
+@media (max-width: 760px) {
+  .pics .felt { border-width: 12px; border-image-width: 24px; border-radius: 23px; padding: .6rem .2rem .8rem; } .pics .wheel-wrap { width: 216px; height: 216px; } .pics .die { width: 64px; height: 64px; }
+  .pics .roulette.vert .wheel-wrap { width: 196px; height: 196px; } .roulette.vert .rl-top { gap: .4rem; margin-bottom: .5rem; } .roulette.vert .rl-info p { font-size: .72rem; line-height: 1.3; margin: 0; }
+  .actions:has(.btn:nth-child(5)) { flex-wrap: nowrap; gap: .3rem; } .actions:has(.btn:nth-child(5)) .btn { min-width: max-content; padding: .7rem .4rem; font-size: .82rem; }
+}

@@ -1265,6 +1265,7 @@ Everything in `assets/` is made by Python scripts driving Blender, kept in the w
 | `assets/iso` | every Level 2 place, its people and props | `js/reality/isopic.js` | `js/reality/isoart.js` |
 | `assets/people` | portraits, in layers dyed to each look | `js/busts.js` | `js/portraits.js` |
 | `assets/slots` | reel symbols and game crests | `js/slotart.js`, `js/gameart.js` | drawings in the same files |
+| `assets/tables` | chips, dice, the shoe, card backs and court cards, the rail and cloth, the roulette wheel | `css/style.css` (`.pics`) | the drawn ones in `css/style.css` |
 | `assets/*.bin`, `assets/tex` | the bedsit, the man in the mirror, your hands | `js/pack.js` | `js/bedsit.js` |
 
 They need a web server: opened straight from a folder, the game draws everything itself, as before. Each set

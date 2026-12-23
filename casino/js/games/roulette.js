@@ -71,7 +71,7 @@ GAMES.roulette = (() => {
     }
     t.body.append(h('div.roulette' + (vert ? '.vert' : ''),
       h('div.rl-top',
-        h('div.wheel-wrap', h('div.pointer'), h('div.wheel#rl-wheel', { html: wheelSVG() }), h('div.wheel-center#rl-res', '')),
+        h('div.wheel-wrap', h('div.pointer'), h('div.wheel#rl-wheel.' + (wheel === 'american' ? 'us' : 'eu'), { html: wheelSVG() }), h('div.rl-ball#rl-ball', h('i')), h('div.wheel-center#rl-res', '')),
         h('div.rl-info', h('div.area-l', `${wheel === 'american' ? 'Double-zero' : wheel === 'french' ? 'French single-zero' : 'Single-zero'} wheel · House Zero: when a zero hits, every losing bet comes back`),
           h('div.rl-hist#rl-hist'), h('p.muted.small', vert ? 'Tap a number for a straight-up bet. Tap the lines between numbers for splits and corners, the outer edge for streets and six lines. Long-press a bet to take a chip back.' : 'Click a number for a straight-up bet. Click the lines between numbers for splits, corners, streets (bottom edge) and six lines. Right-click a bet to take a chip back.'))),
       grid));
@@ -106,6 +106,13 @@ GAMES.roulette = (() => {
       { label: 'Spin', key: ' ', cls: 'primary', on: spin },
     ]);
   }
+  // the ball runs the other way round the rim, drops, knocks about and settles in the pocket under the pointer
+  function roll(dur) {
+    const b = $('#rl-ball'), i = b && b.firstChild; if (!UI.pics || !b.animate) return;
+    b.classList.add('in');
+    b.animate([{ transform: 'rotate(2520deg)' }, { transform: 'rotate(0deg)' }], { duration: dur * .97, easing: 'cubic-bezier(.2,.55,.3,1)' });
+    i.animate([{ top: '6.5%', offset: 0 }, { top: '6.5%', offset: .56 }, { top: '14%', offset: .66, easing: 'ease-in' }, { top: '23.5%', offset: .73, easing: 'ease-out' }, { top: '16%', offset: .79, easing: 'ease-in' }, { top: '23.5%', offset: .85, easing: 'ease-out' }, { top: '20.5%', offset: .89, easing: 'ease-in' }, { top: '23%', offset: .93 }, { top: '23%', offset: 1 }], { duration: dur * .97 });
+  }
   async function spin() {
     const total = t.totalOn();
     if (!total) return UI.toast('Place a bet first', 'warn');
@@ -121,6 +128,7 @@ GAMES.roulette = (() => {
     $('#rl-res').textContent = '';
     w.style.transition = `transform ${dur}ms cubic-bezier(.12,.6,.15,1)`;
     w.style.transform = `rotate(${angle}deg)`;
+    t.msg('No more bets.'); roll(dur);
     SFX.wheel(dur);
     await new Promise(r => setTimeout(r, dur + 80));
     const res = $('#rl-res'); res.textContent = String(n); res.className = 'wheel-center ' + colorOf(n);
