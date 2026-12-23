@@ -1235,7 +1235,19 @@ that pass, and the pass turns itself off if the device can't keep up. Reduced mo
 
 **The trilogy.** On spindecks.app the bedsit's mirror and front door connect to HADAL and VALE through
 `localStorage['spindecks.trilogy']`: once HADAL's third door is unlocked, the mirror leads back down to HADAL
-and the front door opens. VALE itself shows only to the site owner while it's built. The hosted copy lives in
+and the front door opens. The endings lead on too:
+
+- **The good ending** is still earned the same way: pay the £500,000, ring the number, walk out. A year goes by.
+  Then the day counter runs on to 4,111 and you wake to the voice from the helpline, which is HADAL's MOTHER,
+  saying the first thing she says in HADAL. The end card's button goes down to HADAL. The two bad endings
+  offer the same way down, and each has a line that belongs to HADAL.
+- **What you paid stays paid.** Come back up through the third door after the good ending and the room is
+  tidy and owes nothing (`l3.free`): the drink doesn't run down, nobody knocks, the laptop has nothing for you,
+  and there's a packed holdall by the front door. The way out is that door, and it goes to VALE.
+- **Reach the £500,000 after you've been to HADAL** and the ending goes out of the front door into VALE, not to the bus.
+- **Joyce and the man with the clipboard** have different lines once you've been down: nobody is really "downstairs".
+
+VALE itself shows only to the site owner while it's built. The hosted copy lives in
 `the-meridian/play` in the site's repository and is generated from this folder by `tools/build-host.py`, so
 change it here: before rebuilding, check whether anyone has edited the hosted copy directly.
 

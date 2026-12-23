@@ -12,6 +12,9 @@
    - The laptop has every game from the dreams, with your real money (£850 to start). Make £500,000
      and you can clear the debt and check into rehab (the good true ending). Lose it all and that's
      the other bad true ending.
+   - The endings lead on to the other two games (spindecks.app): HADAL's MOTHER is the voice on the helpline, and
+     a year after the good ending you wake to it. Come back through HADAL's third door and the debt you paid
+     stays paid (S().free): nothing drains, nobody knocks, and the front door is the way out, into VALE.
    - Things in the room are the dreams' sources: the TV's channels (Dolores, Lou, Mori, Vinnie, a film
      called The Seventeenth Card), the dartboard and the friend who isn't there to throw against, the
      stock photo in the frame, the letters by the door, the fridge postcards, the radio. */
@@ -28,6 +31,13 @@ const L3 = (() => {
   // VALE itself is hidden while it's built: only the site owner sees the port, and the way out into it
   const valeOwner = () => vale() && !!(window.HR_HOST && window.HR_HOST.owner);
   const markVale = k => { try { const t = trilogy(); t.vale = t.vale || {}; if (!t.vale[k]) t.vale[k] = Date.now(); localStorage.setItem('spindecks.trilogy', JSON.stringify(t)); } catch (e) { } };
+  // what HADAL needs to know: that you woke in this room, and that you rang the number and walked out of it
+  const markMeridian = k => { if (!App.state || App.state.demo) return; try { const t = trilogy(); t.meridian = t.meridian || {}; if (!t.meridian[k]) { t.meridian[k] = Date.now(); localStorage.setItem('spindecks.trilogy', JSON.stringify(t)); } } catch (e) { } };
+  const nextDoor = () => !!window.HR_HOST; // HADAL is only next door on the site
+  // by HADAL's own page, not straight into the game: it says who it's for (13 and over) the first time
+  const goDown = async () => { if (App.state) { savePos(); App.save(); } await fade(1, 1200, '#06121c'); location.href = '../../hadal/'; };
+  // the debt is paid and it stays paid: the same room, with nothing in it that wants anything from you
+  function setFree(st) { Object.assign(st, { free: 1, ended: null, cash: 0, drink: 100, calm: 0, cans: 0, order: 0, atTable: false }); st.endings.rehab = 1; if (st.ev) Object.assign(st.ev, { off: null, bold: 0, collect: 0, msg: 0 }); App.save(); }
   const fresh = (keep = {}) => ({ dry: dryDreams(), v: 1, cash: START, drink: 72, cans: 3, pills: 12, calm: 0, bathOpen: 0, order: 0, radio: null, tv: 0, flags: {}, pos: null, atTable: false, endings: keep.endings || {}, lost: 0 });
   const S = () => { const s = App.state; if (!s.l3) s.l3 = fresh(); if (s.l3.dry == null) s.l3.dry = dryDreams(); return s.l3; };
   const dry = () => !!S().dry;
@@ -122,7 +132,7 @@ const L3 = (() => {
     if (L3Ev.flat()) { g.fillStyle = '#030305'; return g.fillRect(0, 0, w, hh); }
     if (G && G.lapScene) return drawPay(g, w, hh, G.lapScene);
     g.fillStyle = '#0c1424'; g.fillRect(0, 0, w, hh); g.fillStyle = '#ffd34d'; g.font = 'bold 26px Georgia'; g.textAlign = 'center'; g.fillText('LuckyStrike.bet', w / 2, 46);
-    g.fillStyle = '#9ab'; g.font = '14px sans-serif'; g.fillText('Welcome back. You have been playing for 412 days.', w / 2, 74);
+    g.fillStyle = '#9ab'; g.font = '14px sans-serif'; g.fillText(`Welcome back. You have been playing for ${S().free ? '4,111' : '412'} days.`, w / 2, 74);
     const names = ['Blackjack', 'Roulette', 'Craps', 'Slots', 'Poker', 'Baccarat']; names.forEach((n, i) => { const x = 40 + (i % 3) * 150, y = 100 + Math.floor(i / 3) * 70; g.fillStyle = i === Math.floor(t * .7) % 6 ? '#2a4a7a' : '#16233a'; g.fillRect(x, y, 130, 54); g.fillStyle = '#e8eef8'; g.font = 'bold 15px sans-serif'; g.fillText(n, x + 65, y + 33); });
     g.fillStyle = '#5aff9a'; g.font = 'bold 18px sans-serif'; g.fillText(`Balance ${money(S().cash)}`, w / 2, hh - 30);
   }
@@ -330,7 +340,7 @@ const L3 = (() => {
     add(new THREE.BoxGeometry(.25, .05, .015), chrome, .44, .875, -.035, 0, doorG); // the letterbox
     add(new THREE.CylinderGeometry(.01, .01, .02, 10), black, .44, 1.55, -.035, 0, doorG).rotation.x = Math.PI / 2; // spyhole
     box(.8, .012, .5, M({ color: 0x5a4a2a, roughness: 1 }), 5.05, 0, RD - .35); // the doormat
-    const lt = add(new THREE.PlaneGeometry(1.0, .5), new THREE.MeshStandardMaterial({ map: TEX.letters(), transparent: true, roughness: 1 }), 5.0, .016, RD - .4); lt.rotation.x = -Math.PI / 2; lt.castShadow = false; G.letters = lt;
+    const lt = add(new THREE.PlaneGeometry(1.0, .5), new THREE.MeshStandardMaterial({ map: TEX.letters(), transparent: true, roughness: 1 }), 5.0, .016, RD - .4); lt.rotation.x = -Math.PI / 2; lt.castShadow = false; G.letters = lt; if (S().free) lt.visible = false;
     use(door, 'The front door', () => A.door()); use(lt, 'The letters by the door', () => A.letters());
     for (const [y, c, x, hood] of [[1.74, 0x2a2a30, 3.82, 0], [1.72, 0x2e3442, 4.0, 1]]) { // the coats on the hook nobody wears: hung by their loops
       const cM = M({ color: c, roughness: 1, side: THREE.DoubleSide }), prof = [[.19, 0], [.185, .25], [.165, .5], [.17, .66], [.16, .74], [.1, .8], [.04, .83], [.015, .85]].map(([r, h2]) => new THREE.Vector2(r, h2));
@@ -596,6 +606,11 @@ const L3 = (() => {
     L3FX.attach(G, { softGeo, RH, solidAt: blocked, drink: () => S().drink, ...G.you.userData.hands }); G.head = G.you.userData.head; G.jaw = G.you.userData.jaw;
     if (!low) renderer.shadowMap.needsUpdate = true;
     scene.traverse(m => { if (m.isMesh && m.geometry && m.geometry.type === 'CylinderGeometry' && Math.abs(m.geometry.parameters.radiusTop - .033) < 1e-6) G.mess.push(m); }); // every can in the place
+    if (S().free) { for (const m of G.mess) m.visible = false; // tidied, the day you left; and the bag you left with
+      const bagM = M({ color: 0x2f4a3a, roughness: .95 }), strap = M({ color: 0x1c2a22, roughness: .9 }); const hb = cyl(.15, .15, .52, bagM, 4.3, -.11, RD - .3); hb.rotation.z = Math.PI / 2; hb.scale.set(.95, 1, 1.05);
+      for (const dx of [-.14, .14]) { const b2 = cyl(.155, .155, .025, strap, 4.3 + dx, .1375, RD - .3); b2.rotation.z = Math.PI / 2; b2.scale.set(.95, 1, 1.05); }
+      const hd = add(new THREE.TorusGeometry(.12, .012, 6, 16, Math.PI), strap, 4.3, .28, RD - .3); hd.castShadow = false;
+      hit(.6, .42, .34, 4.3, 0, RD - .3, 'The holdall', () => say([{ text: 'Two shirts, a toothbrush, and a ticket for the 14. It hasn\'t been stamped.' }])); }
     stock(); drawClock(''); L3Ev.build({ hit });
     resize(); window.addEventListener('resize', resize);
   }
@@ -669,7 +684,7 @@ const L3 = (() => {
   let lastThought = 0;
   const THOUGHTS = ['A can. Just one. Then you\'ll think.', 'The fridge hums like it knows.', 'You could win it back tonight. You\'ve done it before. Haven\'t you?', 'Nobody has knocked in four months.', 'Your hands won\'t hold still.'];
   function drain(sec) {
-    const st = S(); if (st.ended) return;
+    const st = S(); if (st.ended) return; if (st.free) { st.drink = 100; st.calm = 0; return; }
     { const d = sec * DRAIN * calmK(); st.drink = Math.max(0, st.drink - d); L3Ev.sober(d); } calmTick(sec); L3Ev.tick(sec);
     if (st.drink <= 0) { collapse(); return; }
     if (st.drink < 35 && Date.now() - lastThought > 40000) { lastThought = Date.now(); toast('🍺 ' + THOUGHTS[Math.floor(Math.random() * THOUGHTS.length)]); }
@@ -687,7 +702,7 @@ const L3 = (() => {
   function lapTick() {
     if (!App.state || !App.inLaptop()) return lapStop();
     if (document.hidden) return;
-    const st = S(), d = DRAIN * calmK() * lapK(); st.drink = Math.max(0, st.drink - d); L3Ev.sober(d); calmTick(1); lapHud(); L3Ev.tick(1, true); if (!App.inLaptop()) return; notePeak(App.state.bank);
+    const st = S(); if (st.free) { st.drink = 100; return lapHud(); } const d = DRAIN * calmK() * lapK(); st.drink = Math.max(0, st.drink - d); L3Ev.sober(d); calmTick(1); lapHud(); L3Ev.tick(1, true); if (!App.inLaptop()) return; notePeak(App.state.bank);
     if (st.drink < 35 && st.drink > 0 && Date.now() - lastThought > 40000) { lastThought = Date.now(); UI.toast('🍺 ' + THOUGHTS[Math.floor(Math.random() * THOUGHTS.length)], 'warn'); }
     if (st.drink > 0) return;
     // empty: let the hand in play finish (stop an autobet), then back to the room, where you go down
@@ -757,8 +772,8 @@ const L3 = (() => {
   function hud() {
     if (!G) return; const st = S(), v = st.drink, r = G.root;
     r.querySelector('.l3-drink i').style.width = Math.round(v) + '%'; r.querySelector('.l3-drink em').textContent = stateOf(v) + (st.calm > 0 ? (st.calmBy === 'pills' || !st.calmBy ? ' · 💊 calmer' : ' · ☕ steadier') : ''); r.querySelector('.l3-drink').classList.toggle('low', v < 35);
-    r.querySelector('.l3-cash').textContent = money(st.cash); r.querySelector('.l3-goal i').style.width = Math.min(100, st.cash / GOAL * 100) + '%';
-    r.querySelector('.l3-cans').textContent = `🍺 ${st.cans} in the fridge${st.order ? ' · a delivery is coming' : ''}${L3Ev.line()}`;
+    r.querySelector('.l3-cash').textContent = money(st.cash); r.querySelector('.l3-goal i').style.width = (st.free ? 100 : Math.min(100, st.cash / GOAL * 100)) + '%'; r.querySelector('.l3-right small').textContent = `owed ${money(st.free ? 0 : GOAL)}`;
+    r.querySelector('.l3-cans').textContent = st.free ? '' : `🍺 ${st.cans} in the fridge${st.order ? ' · a delivery is coming' : ''}${L3Ev.line()}`;
   }
 
   /* ---------- things in the room ---------- */
@@ -778,6 +793,7 @@ const L3 = (() => {
     },
     async drinkUp() { drinkCan(); stock(); await L3FX.drink(); },
     async laptop() {
+      if (S().free) return say([{ text: 'LuckyStrike.bet. Balance £0.00. Owed £0.00. The reels are turning by themselves.' }, { text: '*You shut the lid.* When you look round again, it\'s open.' }]);
       if (L3Ev.flat()) return say([{ text: 'You lift the lid. A battery, empty, in red. Then not even that. It wants the electric back on.' }]);
       if (G && !G.sat && !G.cut) { G.sat = { x: G.x, z: G.z, yaw: G.yaw, pitch: G.pitch, eye: G.eye }; G.busy++; await glide({ ...lookAt(2.7, .98, 2.7, .25, .84, 1.2), eye: 1.2 }, 900); if (!G) return; G.busy = Math.max(0, G.busy - 1); L3FX.typing(true); }
       openLaptop();
@@ -822,8 +838,8 @@ const L3 = (() => {
       SFX.shower();
       await say([{ text: 'The shower. The tray has gone black round the plughole and the curtain has grown a map of somewhere you\'ll never go. A bottle of shampoo, dried to a crust.' }, { text: '*You turn the dial. The pipes knock. You turn it off again.*' }, { text: 'What\'s the point? Nobody\'s going to see you. Nobody\'s going to smell you. You gave up on being clean around the time you gave up on being anyone.' }]);
     },
-    async phone() { await L3Ev.phone(); },
-    async meter() { await L3Ev.meter(); },
+    async phone() { if (S().free) return stillOn(); await L3Ev.phone(); },
+    async meter() { if (S().free) return say([{ text: 'The electric meter. You haven\'t put a pound in it, and it isn\'t counting down. It\'s counting up.' }]); await L3Ev.meter(); },
     async mirror() {
       const st = S(); mark('mirror'); Career.checkAchievements();
       if (valeOwner() && G && G.you && G.you.userData.port) G.you.userData.port.visible = true;
@@ -843,10 +859,11 @@ const L3 = (() => {
       const knock = L3Ev.door(); if (knock) return knock;
       S().drink = Math.max(1, S().drink - 2); hud();
       if (S().order === 'here') { S().order = 0; S().cans += 8; mark('delivered'); App.save(); hud(); return say([{ text: '*You open the door on the chain, just wide enough to pull the carrier bag in. Eight cans. The stairwell is empty. Nobody is ever there.*' }]); }
-      if (vale() && !S().ended) return willpower();
+      if ((vale() || S().free) && !S().ended) return willpower();
       L3FX.reach('push', 1600); await say([{ text: pickOne(['Your hand on the latch. The landing beyond it, the stairs, the street, the people. Your heart goes like a bird in a box. Not today.', 'You stand at the door for a long time. You don\'t open it.', 'The last time you went out was in June. You think it was June.']) }]);
     },
     async letters() {
+      if (S().free) { mark('src_letters'); return say([{ text: 'Bare carpet, a shade cleaner than the rest, in the shape of a drift of envelopes. Nobody has written. Nobody is owed.' }]); }
       mark('src_letters');
       await say([{ text: 'A drift of envelopes nobody has opened since the spring. You open them now.' }, ...[Me.line('hometown', v => `One has a ${v} postmark and handwriting you know. You put that one back unopened.`)].filter(Boolean).map(text => ({ text })), { text: 'VINNIE\'S LOANS LTD: £120,000. LUCKYSTRIKE.BET CREDIT: £88,400. KESSLER CAPITAL (debt purchase): £143,000. Three credit cards. The council. HMRC. A payday lender called Big Nico.' }, { text: 'At the bottom, in your own handwriting on the back of one: £500,000. Then a 17, underlined twice.' }, { text: 'Vinnie. Kessler. Nico. The dream gave them faces.' }]);
     },
@@ -966,8 +983,11 @@ const L3 = (() => {
       h('button.l3-btn', { onclick: close }, 'Stick it back on the fridge')));
     document.body.append(o);
   }
+  // the phone, once you've come back up: the call you made is still going
+  const stillOn = () => say([{ text: 'Your phone. The last number you rang is still on the screen: 0800 17 17 17. Under it, a clock.' }, { text: '*CONNECTED · 4,111 days.*' }, { text: 'You hold it to your ear. Water, a long way down. Somebody shuffling cards.' }]);
   // the helpline: the same voice as the dream's doctor
   async function ring() {
+    if (S().free) return stillOn();
     await say([{ text: '*It rings four times. Then a woman answers, and her voice is calm and unhurried, and you know it from somewhere.*' }, { who: 'St Jude\'s', text: 'St Jude\'s helpline, you\'re through to Dr. Okafor. Take your time. Are you safe tonight?' }, { who: 'You', text: '...I don\'t know.' }, { who: 'St Jude\'s', text: 'That\'s all right. That\'s an honest answer. Can you tell me your name?' }]);
     const c = await choose('She waits. She doesn\'t mind waiting.', [['name', 'Tell her your name'], ['hang', 'Hang up']]);
     if (c === 'hang') return say([{ text: 'You hang up. Your hand is shaking so much the phone rattles on the bed. But you rang. You\'ve never rung before.' }]);
@@ -1051,7 +1071,7 @@ const L3 = (() => {
   // the picture to black (or to white), or back: to is 0 or 1
   function fade(to, ms, color = '#000') {
     let f = document.querySelector('.l3-fade'); if (!f) { f = h('div.l3-fade'); document.body.append(f); }
-    f.style.transition = `opacity ${ms}ms ease`; f.style.background = color; requestAnimationFrame(() => { f.style.opacity = to; }); return wait(ms + 60);
+    f.style.transition = `opacity ${ms}ms ease, background-color ${ms}ms ease`; f.style.background = color; requestAnimationFrame(() => { f.style.opacity = to; }); return wait(ms + 60);
   }
   // the laptop's screen while you pay them: every debt counted down to nothing, one after another
   const DEBTS = [["Vinnie's Loans", 212000], ['Kessler Capital', 164000], ['Big Nico', 60000], ['the cards', 48500], ['the council', 15500]];
@@ -1114,10 +1134,12 @@ const L3 = (() => {
     if (valeOwner() && !S().flags.port) return say([{ text: 'Your hand on the latch. Your left forearm itches under the sleeve, a deep itch, like something under the skin.' }, { text: '*You want to see it in the light first. The mirror.*' }]);
     await say([{ text: 'Your hand on the latch. The landing beyond it, the stairs, the street, the people.' }, { text: '*Your heart should be going like a bird in a box. It isn\'t.*' }, { text: 'You\'ve been further down than any street. You came back up through the glass. A door is only a door.' }]);
     const c = await choose('This time your hand doesn\'t shake.', [['open', '🚪 Open the door'], ['no', 'Not yet']]);
-    if (c !== 'open') return;
-    markVale('doorOpened'); App.count('l3_vale_door'); savePos(); App.save();
+    if (c === 'open') return walkOut();
+  }
+  async function walkOut() {
+    markVale('doorOpened'); App.count('l3_vale_door'); savePos(); App.save(); const met = L3Ev.ev.joyce > 0 || L3Ev.ev.deep;
     if (!G) return valeOwner() ? intoVale() : valeCard();
-    G.cut = 1; G.sat = null; L3FX.typing(false); G.root.classList.add('cut'); G.stare = 0; G.leanT = 0; G.lean = 0;
+    document.querySelectorAll('.l3-bars').forEach(n => n.remove()); G.cut = 1; G.sat = null; L3FX.typing(false); G.root.classList.add('cut'); G.stare = 0; G.leanT = 0; G.lean = 0;
     const bars = h('div.l3-bars'); G.root.append(bars); requestAnimationFrame(() => bars.classList.add('on'));
     landing(); // the same landing as the good ending, but the window's light is the wrong colour: the green of deep water
     G.scene.traverse(o => { if (o.isMesh && o.material && o.material.isMeshBasicMaterial && o.material.color.getHex() === 0xd2dce6) o.material.color.set(0x5fd6c4); if (o.isPointLight && o.position.z > RD) o.color.set(0x5fd6c4); });
@@ -1127,12 +1149,13 @@ const L3 = (() => {
     await Promise.all([glide({ x: 5.05, z: RD + .55, pitch: 0 }, 3200), cue('*It isn\'t the landing.*', 3600)]);
     await cue('The stairs are there, and the banister, and the window full of light. But the light is the wrong colour, and the stairs go down further than the building does.', 6000);
     await cue('It isn\'t what you thought. It never was.', 4200);
+    if (met) await cue(valeOwner() ? 'Two doors along, somebody has left a plate on the floor, washed, with the foil folded on top.' : 'Joyce isn\'t on the stairs. Her slippers are, side by side, eleven down.', 5200);
     if (valeOwner()) { await cue('On the outside of your front door, stencilled in red, a sign you\'ve never seen: SUBJECT HOUSING 17.', 4600); await fade(1, 1800, '#000'); return intoVale(); }
     await fade(1, 1800, '#fff');
     valeCard();
   }
   function valeCard() {
-    const o = h('div.l3-end.good', h('div.l3-end-box', h('small', 'The third door'), h('h2', 'VALE'), h('p', 'You left the room.'), h('p.muted', 'To be continued.'),
+    const o = h('div.l3-end.good', h('div.l3-end-box', h('small', 'The third door'), h('h2', 'VALE'), h('p', S().free ? 'You paid them all, and you left the room.' : 'You left the room.'), h('p.muted', 'To be continued.'),
       h('div.l3-end-btns',
         h('button.l3-btn', { onclick: () => { o.remove(); fade(0, 10); unmount(); const st = S(); if (st) st.pos = { x: 4.61, z: RD - .9, yaw: 0 }; App.save(); Router.go('bedsit'); } }, '↩ Back into the room'),
         h('button.l3-btn.ghost', { onclick: () => { location.href = '../../hadal/play/'; } }, '🌊 Back down to HADAL'),
@@ -1145,8 +1168,10 @@ const L3 = (() => {
     if (!pick) return false;
     App.start(pick.s, pick.i); const old = App.state.l3;
     // a room you finished is replayed as an ending: come through into the room itself (an older save gets any fields it lacks)
-    App.state.l3 = old.ended ? fresh({ endings: old.endings }) : Object.assign(fresh({ endings: old.endings }), old);
-    const st = App.state.l3; st.flags.intro = 1; st.flags.valeIn = 1; st.pos = { x: BX1 - .7, z: MZ, yaw: Math.PI / 2 }; App.save();
+    // unless it was the good one: that debt is paid, and it stays paid
+    const paid = old.free || old.ended === 'rehab' || (old.endings || {}).rehab;
+    App.state.l3 = old.ended && !paid ? fresh({ endings: old.endings }) : Object.assign(fresh({ endings: old.endings }), old);
+    const st = App.state.l3; if (paid) setFree(st); st.flags.intro = 1; st.flags.valeIn = 1; st.pos = { x: BX1 - .7, z: MZ, yaw: Math.PI / 2 }; App.save();
     Router.go('bedsit'); return true;
   }
   // the two bad ones: you go down, or the lights do
@@ -1159,6 +1184,7 @@ const L3 = (() => {
     await off(700, () => { G.tvOff = 1; G.tvCtx.fillStyle = '#050506'; G.tvCtx.fillRect(0, 0, 512, 300); G.tvTex.needsUpdate = true; G.tvLight.intensity = 0; });
     await off(800, () => { if (G.bathL) G.bathL.intensity = 0; if (G.stripM) G.stripM.emissiveIntensity = 0; }); await off(800, () => { G.dark = 1; G.bulb.intensity = .03; G.bulbMesh.material.color.set(0x3a2a1a); }); await wait(900); if (G === g) G.busy = Math.max(0, G.busy - 1);
   }
+  const WAKING = [['You\'re asleep, in a clean bed, in a room with a window, when you hear it. A fridge, humming.', 5000], ['*There isn\'t a fridge in this room.*', 3600], ['Then water. A great deal of water, and all of it above you.', 4600], ['And a voice, calm and unhurried. You know it. You told it your name once, down a telephone. "Good," it says. "You\'re awake."', 7000]];
   async function goodEnding(st, lines) {
     if (!G) return say(lines); // no room on the screen (no 3D): the plain telling
     const name = (App.state.name || 'you').split(' ')[0];
@@ -1170,13 +1196,21 @@ const L3 = (() => {
     await cue(`${money(st.cash)}. You look at it for an hour. You don't play another hand.`, 5000);
     G.lapScene.pay = performance.now(); for (let i = 0; i < DEBTS.length; i++) setTimeout(() => SFX.cash(), 900 + i * 850);
     await cue("You pay them. Vinnie's Loans, Kessler Capital, Big Nico, the cards, the council. One by one.", 6000);
-    G.lettersGone = performance.now();
+    G.lettersGone = performance.now(); if (vale()) { setFree(st); hud(); }
     await cue('Every one of them says £0.00, and the letters by the door say nothing at all.', 4500);
     // 2. the fridge: the leaflet, the call
     await glide({ ...lookAt(4.25, 2.05, RW - .6, 2.05, .95, 1.6), eye: 1.6 }, 1800); // back far enough to see the whole fridge door, the leaflet on it
     await cue('Then you take the leaflet off the fridge and ring the number.', 4000);
     SFX.ring(); setTimeout(() => SFX.ring(), 3000);
     await cue('*It rings. It rings again.*', 5500);
+    if (st.free) { // you've been down there: you know who answers, and where the front door goes
+      await cue('A woman answers. Her voice is calm and unhurried. This time she doesn\'t ask your name.', 4800);
+      await cue('"Hello, Occupant," she says. "You\'re out of bed."', 4500);
+      await cue('You put the phone down. You don\'t owe anybody anything. There\'s only the door.', 4800);
+      if (valeOwner() && !st.flags.port) { st.flags.port = 1; if (G && G.you && G.you.userData.port) G.you.userData.port.visible = true; App.save();
+        await cue('Your left forearm itches. You push the sleeve up. A ring of steel, set into the skin, with a red light deep inside it that blinks when you breathe.', 6000); await cue('*It was always there. You never once looked.*', 4000); }
+      return walkOut();
+    }
     await cue('A woman answers. Her voice is calm and unhurried, and she asks your name.', 4500);
     await cue(`"${name}," you tell her. This time you tell her.`, 4500);
     // 3. two weeks later: the room by daylight, and out of the door
@@ -1195,12 +1229,17 @@ const L3 = (() => {
     await cue('You go to the meetings on Thursdays. You sit in the circle. You tell them about a town that never existed and the people in it, and somebody says: "It sounds like you loved them." You did.', 7000);
     if (st.dry) await cue("In the dreams you'd already said no a thousand times: to every bar in the town, to every bottle in the city. It turns out that was practice.", 6000);
     await cue('You keep the photo in the frame. You never did take it out. You just stopped needing it to be true.', 6000);
+    // 5. and then the counter doesn't stop: the voice on the telephone is the voice in HADAL
+    await cue('*The days go by. You stop counting them. Something doesn\'t.*', 4500); days.style.display = '';
+    for (const n of ['Day 1,000', 'Day 2,500', 'Day 4,000', 'Day 4,111']) { days.querySelector('b').textContent = n; SFX.click(); days.classList.remove('tick'); void days.offsetWidth; days.classList.add('tick'); await wait(420); }
+    days.classList.add('deep'); await fade(1, 2600, '#06121c');
+    for (const [t, ms] of WAKING) await cue(t, ms);
     days.remove(); bars.remove(); setTimeout(() => { const f = document.querySelector('.l3-fade'); if (f) f.remove(); }, 2600); // the end card fades in over the white
   }
 
   /* ---------- the three true endings ---------- */
   async function ending(kind) {
-    const st = S(); if (st.ended) return; st.ended = kind; st.endings[kind] = 1; App.count('l3_end_' + kind); App.save(); Career.checkAchievements();
+    const st = S(); if (st.ended || st.free) return; st.ended = kind; st.endings[kind] = 1; if (kind === 'rehab') markMeridian('dayOne'); App.count('l3_end_' + kind); App.save(); Career.checkAchievements();
     L3Ev.end(); if (G) G.busy++; const joyce = L3Ev.endLines(kind);
     const E = {
       rehab: { title: 'Day One', kind: 'The good true ending', lines: [
@@ -1210,36 +1249,47 @@ const L3 = (() => {
         { text: '*Two weeks later you open the front door, all the way, and walk down the stairs with a holdall. The rain has stopped. The bus is the 14.*' },
         { text: 'Day one. Day ninety. Day three hundred and sixty-five. You go to the meetings on Thursdays. You sit in the circle. You tell them about a town that never existed and the people in it, and somebody says: "It sounds like you loved them." You did.' },
         ...(st.dry ? [{ text: 'In the dreams you\'d already said no a thousand times: to every bar in the town, to every bottle in the city. It turns out that was practice.' }] : []),
-        { text: 'You keep the photo in the frame. You never did take it out. You just stopped needing it to be true.' }] },
+        { text: 'You keep the photo in the frame. You never did take it out. You just stopped needing it to be true.' }, ...WAKING.map(w => ({ text: w[0] }))] },
       collapse: { title: 'Last Orders', kind: 'A bad true ending', lines: [
         { text: 'The shaking stops being in your hands and starts being everywhere. The room tilts. The fridge hums. You are on the carpet, and the carpet is very soft, and very far away.' },
         { text: 'In the mirror over the basin, nothing moves.' },
         ...(st.dry ? [{ text: 'You stayed dry in every dream. Some part of you was trying to tell you. You just couldn\'t hear it awake.' }] : []),
-        { text: joyce || 'It was four days before the neighbour downstairs noticed the television had been on the whole time.' }] },
+        { text: joyce || 'It was four days before the neighbour downstairs noticed the television had been on the whole time.' },
+        { text: '*"Lie still,"* says somebody, calm and unhurried, from a long way up. *"I\'ll start again when you wake."*' }] },
       broke: { title: 'The House Always Wins', kind: 'A bad true ending', lines: [
         { text: 'The balance says £0.00. You refresh it. It says £0.00.' },
         { text: 'You sit in the dark with the laptop open until the screen goes to sleep, and the only light in the room is the fridge, and then the fridge is empty too.' },
-        { text: 'The letters keep coming. Nobody opens them. In the mirror the thing with your face waits, patient as a debt.' }] },
+        { text: 'The letters keep coming. Under the red ones there\'s a cream one, from the sea: THALASSA DEEP HABITATS. *In consideration of the discharge of your debts in full.* It\'s already signed. It\'s your signature.' },
+        { text: 'In the mirror the thing with your face waits, patient as a debt.' }] },
     }[kind];
     if (kind === 'rehab') await goodEnding(st, E.lines); else { await badScene(kind); await say(E.lines); }
-    const o = h('div.l3-end' + (kind === 'rehab' ? '.good' : ''),
+    if (st.free) return; // the good ending, after HADAL, goes out of the door instead
+    endCard(kind, E);
+  }
+  const TITLES = { rehab: { title: 'Day One', kind: 'The good true ending' } };
+  function endCard(kind, E = TITLES[kind]) {
+    const st = S(), good = kind === 'rehab', gone = () => { o.remove(); unmount(); };
+    const down = nextDoor() ? h('button.l3-btn' + (good ? '' : '.ghost'), { onclick: e => { e.currentTarget.disabled = true; o.style.zIndex = 40; goDown(); } }, good ? '🌊 Open your eyes (HADAL)' : '🌊 Go down (HADAL)') : null;
+    const o = h('div.l3-end' + (good ? '.good' : ''),
       h('div.l3-end-box', h('small', E.kind), h('h2', E.title),
-        h('p', kind === 'rehab' ? 'You cleared the debt, made the call, and walked out of the door.' : kind === 'collapse' ? 'The drink ran out before the money did.' : 'The money ran out before the drink did.'),
+        h('p', good ? 'You cleared the debt, made the call, and walked out of the door.' : kind === 'collapse' ? 'The drink ran out before the money did.' : 'The money ran out before the drink did.'),
+        good ? h('p', 'The voice that answered has been looking after you ever since.') : null,
         h('p.muted', `True endings found: ${Object.keys(st.endings).length} of 3.`),
-        kind === 'rehab' ? h('p.muted', 'This one is for keeps. There is no going back.') : null,
-        h('div.l3-end-btns', kind === 'rehab' ? null : h('button.l3-btn', { onclick: () => { o.remove(); restart(); } }, '↺ Wake up in the bedsit again'), h('button.l3-btn' + (kind === 'rehab' ? '' : '.ghost'), { onclick: () => { o.remove(); unmount(); Router.go('title'); } }, kind === 'rehab' ? 'The end' : 'Back to the title'))));
+        h('p.muted', good ? 'This one is for keeps: what you paid stays paid. The story goes on in HADAL, eleven kilometres down' + (nextDoor() ? '.' : ', on spindecks.app.') : 'The room is one way through. HADAL is another.'),
+        h('div.l3-end-btns', good ? down : h('button.l3-btn', { onclick: () => { o.remove(); restart(); } }, '↺ Wake up in the bedsit again'), good ? h('button.l3-btn.ghost', { onclick: () => { st.ended = null; o.remove(); ending(kind); } }, '▶ Watch it again') : down,
+          h('button.l3-btn.ghost', { onclick: () => { gone(); Router.go('title'); } }, 'Back to the title'))));
     document.body.append(o);
   }
   const collapse = () => L3Ev.rescue() ? null : ending('collapse');
-  function restart() { const keep = S(); if (keep.ended === 'rehab') return; // the good true ending is for keeps
+  function restart() { const keep = S(); if (keep.ended === 'rehab' || keep.free) return; // the good true ending is for keeps
     App.state.l3 = fresh({ endings: keep.endings }); App.save(); unmount(); Router.go('bedsit'); }
-  function checkEnd() { const st = S(); if (st.ended) return; if (st.cash >= GOAL) return ending('rehab'); if (st.cash < MIN_BET) return ending('broke'); }
+  function checkEnd() { const st = S(); if (st.ended || st.free) return; if (st.cash >= GOAL) return ending('rehab'); if (st.cash < MIN_BET) return ending('broke'); }
 
   /* ---------- the screen ---------- */
   function screen(main) {
     // the trilogy: HADAL (same site, same browser) needs to know you made it to the room
-    if (App.state && !App.state.demo) try { const t = JSON.parse(localStorage.getItem('spindecks.trilogy') || '{}') || {}; if (!t.meridian || !t.meridian.bedsit) { t.meridian = { bedsit: Date.now() }; localStorage.setItem('spindecks.trilogy', JSON.stringify(t)); } } catch (e) { }
-    const st = S();
+    markMeridian('bedsit');
+    const st = S(); if (st.ended === 'rehab') { markMeridian('dayOne'); if (vale()) { setFree(st); st.flags.valeIn = 1; st.pos = { x: BX1 - .7, z: MZ, yaw: Math.PI / 2 }; } } // you've been down and come back since
     document.body.classList.add('bedsit');
     const fromLap = st.atTable && st.fromLaptop; back();
     const root = h('div.l3', h('div.l3-host'),
@@ -1252,11 +1302,12 @@ const L3 = (() => {
     build(root.querySelector('.l3-host')); G.root = root; G.stickEl = root.querySelector('.l3-stick');
     bindInput(root); hud(); G.raf = requestAnimationFrame(frame);
     setTimeout(() => { const h2 = root.querySelector('.l3-hint'); if (h2) h2.classList.add('out'); }, 9000);
+    if (st.ended === 'rehab') { G.busy++; return endCard('rehab'); }
     if (st.ended) { const was = st.ended; st.ended = null; setTimeout(() => ending(was), 300); return; }
     if (st.flags.valeIn) { delete st.flags.valeIn; App.save(); setTimeout(() => say([
       { text: '*The water lets go of you. The glass closes behind you like the skin on a pond.*' },
       { text: 'The bathroom. The basin, the lime round the plughole, the cabinet. In the mirror, the same face as ever: too tall, starved thin, the dressing gown gone grey.' },
-      { text: 'Everything is exactly where you left it. The bulb. The fridge humming. The front door.' },
+      ...(st.free ? [{ text: 'The room is as tidy as it was the day you left. No letters on the mat. The laptop says £0.00, and nothing owed. You remember paying them. You remember the stairs, and the 14, and a circle of chairs on Thursdays. You remember a whole year of it.' }, { text: 'The holdall is by the front door, still packed. You never got further than that.' }] : [{ text: 'Everything is exactly where you left it. The bulb. The fridge humming. The front door.' }]),
       { text: '*But something in you came back up with you. You could open that door now. You know you could.*' }]), 600); return; }
     if (!st.flags.intro) { st.flags.intro = 1; App.save(); setTimeout(() => say([
       { text: '*The rain stops being rain. It\'s the hum of a fridge.*' },
@@ -1267,7 +1318,7 @@ const L3 = (() => {
     else setTimeout(() => { if (S().drink <= 0) return collapse(); checkEnd(); if (fromLap && !L3Ev.toRoom() && G && !S().ended && !document.querySelector('.l3-say, .l3-laptop, .l3-end')) { sitNow(); openLaptop(); } }, 400); // back to the laptop's games, not the room
   }
   async function menu() {
-    const c = await choose('☰', [['list', `📝 The list on the fridge (${goalsDone()} of ${GOALS.length})`], ['save', '💾 Save'], ['gfx', `Graphics: ${App.state.settings.gfx === 'low' ? 'low (faster)' : 'high'}`], ['sound', `Sound: ${App.state.settings.sound !== false ? 'on' : 'off'}`], ['restart', '↺ Wake up in the bedsit again (start Level 3 over)'], ['title', 'Back to the title'], ['no', 'Close']]);
+    const c = await choose('☰', [['list', `📝 The list on the fridge (${goalsDone()} of ${GOALS.length})`], ['save', '💾 Save'], ['gfx', `Graphics: ${App.state.settings.gfx === 'low' ? 'low (faster)' : 'high'}`], ['sound', `Sound: ${App.state.settings.sound !== false ? 'on' : 'off'}`], ...(S().free ? [] : [['restart', '↺ Wake up in the bedsit again (start Level 3 over)']]), ['title', 'Back to the title'], ['no', 'Close']]);
     if (c === 'list') openList();
     if (c === 'save') { savePos(); App.save(); toast('Saved.'); }
     if (c === 'restart') restart();
