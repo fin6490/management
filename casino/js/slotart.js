@@ -1,5 +1,5 @@
-/* Slot symbol art: hand-drawn SVG for each machine's theme instead of emoji. Every symbol is a
-   100x100 drawing; SlotArt.svg(theme, symbolId) returns markup for a reel cell. */
+/* Slot symbol art. Every machine's symbols are modelled (art/symbols.py) and photographed onto one sheet; the 100x100
+   drawings below stand in until it has loaded, or where it can't. SlotArt.svg(theme, symbolId) returns markup for a reel cell. */
 const SlotArt = (() => {
   const wrap = (id, defs, body) => `<svg viewBox="0 0 100 100" class="sym" aria-hidden="true"><defs>${defs}</defs>${body}</svg>`;
   const lin = (id, a, b, dir = 'v') => `<linearGradient id="${id}" x1="0" y1="0" x2="${dir === 'h' ? 1 : 0}" y2="${dir === 'v' ? 1 : 0}"><stop offset="0" stop-color="${a}"/><stop offset="1" stop-color="${b}"/></linearGradient>`;
@@ -58,12 +58,16 @@ const SlotArt = (() => {
   };
   const LET = { 7: 'A', 8: 'K', 9: 'Q', 10: 'J', 11: '10' };
   const cache = {};
+  const AT = { western: { 0: 0, 1: 1, 2: 2, 3: 3, 4: 4, 5: 5, 6: 6, 7: 7, 8: 8, 9: 9, 10: 10, 11: 11, 12: 12 }, river: { 0: 13, 1: 14, 2: 15, 3: 16, 4: 17, 5: 18, 6: 19, 7: 20, 8: 21, 9: 22, 10: 23, 11: 24, 12: 25 }, dragon: { 0: 26, 1: 27, 2: 28, 3: 29, 4: 30, 5: 31, 6: 32, 7: 33, 8: 34, 9: 35, 10: 36, 11: 37 }, vault: { 0: 38, 1: 39, 2: 40, 3: 41, 4: 42, 5: 43, 6: 44, 7: 45, 8: 46, 9: 47, 10: 48, 11: 49, 12: 50 } }, SHEET = 'assets/slots/symbols.webp?v=s1'; let sheet = null, ready = false;
+  function load() { if (sheet) return; sheet = new Image(); sheet.onload = () => (sheet.decode ? sheet.decode().catch(() => {}) : Promise.resolve()).then(() => { ready = true; document.querySelectorAll('svg.sym[data-sy]').forEach(e => { const p = photo(...e.dataset.sy.split(':')); if (p) e.outerHTML = p; }); }); sheet.src = SHEET; }
+  const photo = (theme, sym) => { const i = AT[theme] && AT[theme][sym]; return i == null ? '' : `<i class="sym" aria-hidden="true" style="background-image:url(${SHEET});background-position:${(i % 10 / 9 * 100).toFixed(3)}% ${Math.floor(i / 10) * 20}%"></i>`; };
   function svg(theme, sym) {
+    load(); const ph = ready && photo(theme, sym); if (ph) return ph;
     const k = theme + ':' + sym;
     if (cache[k]) return cache[k];
     const t = ART[theme] || ART.western;
     const out = LET[sym] ? letter(theme, LET[sym]) : (t[sym] || ART.western[sym] || (() => ''))();
-    return (cache[k] = out);
+    return (cache[k] = out.replace('class="sym"', `class="sym" data-sy="${k}"`));
   }
-  return { svg };
+  return { svg, load };
 })();

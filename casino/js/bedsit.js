@@ -14,7 +14,7 @@
      the other bad true ending.
    - The endings lead on to the other two games (spindecks.app): HADAL's MOTHER is the voice on the helpline, and
      a year after the good ending you wake to it. Come back through HADAL's third door and the debt you paid
-     stays paid (S().free): nothing drains, nobody knocks, and the front door is the way out, into VALE.
+     stays paid (S().free): nothing drains, nobody knocks, and the front door is the way out.
    - Things in the room are the dreams' sources: the TV's channels (Dolores, Lou, Mori, Vinnie, a film
      called The Seventeenth Card), the dartboard and the friend who isn't there to throw against, the
      stock photo in the frame, the letters by the door, the fridge postcards, the radio. */
@@ -27,10 +27,10 @@ const L3 = (() => {
   const dryDreams = () => typeof App !== 'undefined' && App.counter('drinks') === 0 && App.counter('l2_drinks') === 0;
   // the trilogy: once HADAL's third door has been opened, the mirror over the basin is a door too, and so is the front one
   const trilogy = () => { try { return JSON.parse(localStorage.getItem('spindecks.trilogy') || '{}') || {}; } catch (e) { return {}; } };
-  const vale = () => { const t = trilogy(); return !!(t.third && t.third.unlocked); };
-  // VALE itself is hidden while it's built: only the site owner sees the port, and the way out into it
-  const valeOwner = () => vale() && !!(window.HR_HOST && window.HR_HOST.owner);
-  const markVale = k => { try { const t = trilogy(); t.vale = t.vale || {}; if (!t.vale[k]) t.vale[k] = Date.now(); localStorage.setItem('spindecks.trilogy', JSON.stringify(t)); } catch (e) { } };
+  const below = () => { const t = trilogy(); return !!(t.third && t.third.unlocked); };
+  // what's past the front door isn't written yet. The host can hand the owner's account a draft of it (bridge.js); nobody else gets one
+  const draft = () => (below() && window.HR_HOST && window.HR_HOST.owner && window.HR_HOST.door) || null;
+  const markThird = k => { try { const t = trilogy(); t.third = t.third || {}; if (!t.third[k]) t.third[k] = Date.now(); localStorage.setItem('spindecks.trilogy', JSON.stringify(t)); } catch (e) { } };
   // what HADAL needs to know: that you woke in this room, and that you rang the number and walked out of it
   const markMeridian = k => { if (!App.state || App.state.demo) return; try { const t = trilogy(); t.meridian = t.meridian || {}; if (!t.meridian[k]) { t.meridian[k] = Date.now(); localStorage.setItem('spindecks.trilogy', JSON.stringify(t)); } } catch (e) { } };
   const nextDoor = () => !!window.HR_HOST; // HADAL is only next door on the site
@@ -242,12 +242,12 @@ const L3 = (() => {
       for (let f = 0; f < 4; f++) limb(V(k * (.19 + f * .009), .79, .065 + (f - 1.5) * .008), V(k * (.19 + f * .009), .72 + (f % 2) * .01, .07 + (f - 1.5) * .008), .005, .004, skin);
     }
     const can = P(new THREE.CylinderGeometry(.033, .033, .12, 14), new THREE.MeshStandardMaterial({ color: 0xc0392b, metalness: .7, roughness: .3 }), .215, .77 - 1.6, .1); can.rotation.z = -.15;
-    // the port in the left forearm: a steel ring set into the skin, a red light deep in it (VALE: only the owner sees it)
+    // something for the draft: hidden from everybody else
     const port = new THREE.Group(); port.position.copy(V(-.221, .955, .07)); port.rotation.set(-.2, -.25, 0); body.add(port);
     port.add(new THREE.Mesh(new THREE.TorusGeometry(.012, .0035, 8, 20), new THREE.MeshStandardMaterial({ color: 0xb8c0c4, metalness: .9, roughness: .25 })));
     port.add(new THREE.Mesh(new THREE.CircleGeometry(.011, 16), new THREE.MeshBasicMaterial({ color: 0x0a0a0c })));
     const portLed = new THREE.Mesh(new THREE.SphereGeometry(.004, 8, 6), new THREE.MeshBasicMaterial({ color: 0xff2a3a })); portLed.position.z = .002; port.add(portLed);
-    port.visible = valeOwner() && !!S().flags.port;
+    port.visible = draft() && !!S().flags.port;
     // legs in pyjama bottoms; slippers trodden flat at the back
     for (const k of [-1, 1]) { limb(V(k * .07, .9, -.02), V(k * .08, .48, .0), .055, .045, pjM); limb(V(k * .08, .48, .0), V(k * .08, .07, -.02), .045, .038, pjM); const sl = P(new THREE.BoxGeometry(.09, .05, .27), new THREE.MeshStandardMaterial({ color: 0x3a3028, roughness: 1 }), k * .08, .025 - 1.6, .02); sl.scale.y = .9; }
     grp.traverse(o => { o.layers.set(1); o.castShadow = false; }); // only the mirror sees it
@@ -282,10 +282,21 @@ const L3 = (() => {
   // a soft dark patch on the floor under things, so they sit on it
   let blobTex = null;
   const blobT = () => blobTex || (blobTex = (() => { const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d'), r = g.createRadialGradient(32, 32, 4, 32, 32, 32); r.addColorStop(0, 'rgba(0,0,0,.85)'); r.addColorStop(.6, 'rgba(0,0,0,.4)'); r.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = r; g.fillRect(0, 0, 64, 64); return new THREE.CanvasTexture(c); })());
+  // how light becomes a picture: AgX, the curve the room was lit under in Blender. (ACES drops the dim half of a dim room to black.)
+  function softCurve() {
+    const C = THREE.ShaderChunk, was = 'vec3 CustomToneMapping( vec3 color ) { return color; }'; if (!C.tonemapping_pars_fragment.includes(was)) return;
+    C.tonemapping_pars_fragment = C.tonemapping_pars_fragment.replace(was, `vec3 CustomToneMapping( vec3 color ) {
+      color = mat3(.842479062253094, .0423282422610123, .0423756549057051, .0784335999999992, .878468636469772, .0784336, .0792237451477643, .0791661274605434, .879142973793104) * max(color * toneMappingExposure, vec3(1e-6));
+      vec3 x = clamp((log2(max(color, vec3(1e-8))) + 12.47393) / 16.5, 0., 1.), x2 = x * x, x4 = x2 * x2;
+      x = 15.5 * x4 * x2 - 40.14 * x4 * x + 31.96 * x4 - 6.868 * x2 * x + .4298 * x2 + .1191 * x - .00232;
+      x = pow(max(x, vec3(0.)), vec3(1.22)); float l = dot(x, vec3(.2126, .7152, .0722)); x = l + (x - l) * 1.22; // a little more contrast, a little more colour
+      x = mat3(1.19687900512017, -.0528968517574562, -.0529716355144438, -.0980208811401368, 1.15190312990417, -.0980434501171241, -.0990297440797205, -.0989611768448433, 1.15107367264116) * x;
+      return pow(clamp(x, 0., 1.), vec3(2.2)); }`);
+  }
   function build(host) {
     seed = 7;
     const low = App.state.settings.gfx === 'low'; // the ☰ menu: a lighter room for slow phones
-    const renderer = new THREE.WebGLRenderer({ antialias: !low }); renderer.setPixelRatio(low ? .6 : Math.min(1.5, devicePixelRatio || 1)); renderer.outputEncoding = THREE.sRGBEncoding; renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.0;
+    const renderer = new THREE.WebGLRenderer({ antialias: !low }); renderer.setPixelRatio(low ? .6 : Math.min(1.5, devicePixelRatio || 1)); renderer.outputEncoding = THREE.sRGBEncoding; softCurve(); renderer.toneMapping = THREE.CustomToneMapping; renderer.toneMappingExposure = 2.7;
     if (!low) { renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap; renderer.shadowMap.autoUpdate = false; } // the room doesn't move: its shadows are drawn once
     host.append(renderer.domElement);
     const scene = new THREE.Scene(); scene.background = new THREE.Color(0x030302); scene.fog = new THREE.Fog(0x050403, 6, 15);
@@ -340,7 +351,7 @@ const L3 = (() => {
     add(new THREE.BoxGeometry(.25, .05, .015), chrome, .44, .875, -.035, 0, doorG); // the letterbox
     add(new THREE.CylinderGeometry(.01, .01, .02, 10), black, .44, 1.55, -.035, 0, doorG).rotation.x = Math.PI / 2; // spyhole
     box(.8, .012, .5, M({ color: 0x5a4a2a, roughness: 1 }), 5.05, 0, RD - .35); // the doormat
-    const lt = add(new THREE.PlaneGeometry(1.0, .5), new THREE.MeshStandardMaterial({ map: TEX.letters(), transparent: true, roughness: 1 }), 5.0, .016, RD - .4); lt.rotation.x = -Math.PI / 2; lt.castShadow = false; G.letters = lt; if (S().free) lt.visible = false;
+    const lt = add(new THREE.PlaneGeometry(1.0, .5), new THREE.MeshStandardMaterial({ map: TEX.letters(), transparent: true, roughness: 1 }), 5.0, .016, RD - .4); lt.rotation.x = -Math.PI / 2; lt.castShadow = false; G.letters = lt; if (S().free) lt.visible = false; lt.userData.live = 1;
     use(door, 'The front door', () => A.door()); use(lt, 'The letters by the door', () => A.letters());
     for (const [y, c, x, hood] of [[1.74, 0x2a2a30, 3.82, 0], [1.72, 0x2e3442, 4.0, 1]]) { // the coats on the hook nobody wears: hung by their loops
       const cM = M({ color: c, roughness: 1, side: THREE.DoubleSide }), prof = [[.19, 0], [.185, .25], [.165, .5], [.17, .66], [.16, .74], [.1, .8], [.04, .83], [.015, .85]].map(([r, h2]) => new THREE.Vector2(r, h2));
@@ -386,11 +397,11 @@ const L3 = (() => {
     const fd = new THREE.Group(); fd.position.set(fx0 - .002, 0, fz1); scene.add(fd); G.fridgeD = { grp: fd, t: 0, to: 0 };
     const slab = add(softGeo(.05, 1.6, .615, .012), frM, -.027, .8, -.31, 0, fd); add(new THREE.PlaneGeometry(.55, 1.5), inM, .0, .8, -.31, Math.PI / 2, fd).castShadow = false;
     for (const y of [.35, .8]) { add(new THREE.BoxGeometry(.06, .05, .5), glassM, .032, y, -.31, 0, fd).castShadow = false; } // the racks on the back, empty
-    const ff = add(new THREE.PlaneGeometry(.58, 1.56), M({ map: TEX.fridge(), roughness: .35 }), -.0545, .8, -.31, -Math.PI / 2, fd); ff.castShadow = false;
+    const ff = add(new THREE.PlaneGeometry(.58, 1.56), M({ map: TEX.fridge(), roughness: .35 }), -.0545, .8, -.31, -Math.PI / 2, fd); ff.castShadow = false; ff.userData.live = 1;
     add(new THREE.BoxGeometry(.005, .006, .58), M({ color: 0x8a8a88 }), -.056, 1.153, -.31, 0, fd); for (const [y, hh] of [[1.25, .25], [.5, .45]]) add(new THREE.BoxGeometry(.03, hh, .03), M({ color: 0xb8b8b0, metalness: .5, roughness: .3 }), -.075, y + hh / 2, -.54, 0, fd); // freezer line, handles
     use(ff, 'The fridge', () => A.fridge());
     const noteC = document.createElement('canvas'); noteC.width = 128; noteC.height = 176; { const g = noteC.getContext('2d'); g.fillStyle = '#f4ea9a'; g.fillRect(0, 0, 128, 176); g.strokeStyle = 'rgba(80,120,200,.35)'; for (let y = 36; y < 176; y += 14) { g.beginPath(); g.moveTo(6, y); g.lineTo(122, y); g.stroke(); } g.fillStyle = '#2a2a6a'; g.font = 'bold 18px "Bradley Hand", "Segoe Print", cursive'; g.fillText('TO DO', 30, 26); g.strokeStyle = '#2a2a6a'; g.lineWidth = 1.6; for (let i = 0; i < 9; i++) { const y = 33 + i * 14; g.beginPath(); g.moveTo(14, y); for (let x = 14; x < 50 + rnd() * 60; x += 6) g.lineTo(x, y - 2 - rnd() * 4); g.stroke(); } g.fillStyle = 'rgba(255,255,255,.6)'; g.fillRect(44, -4, 40, 14); }
-    const note = add(new THREE.PlaneGeometry(.16, .22), M({ map: new THREE.CanvasTexture(noteC), roughness: .9 }), -.0585, 1.3, -.12, -Math.PI / 2, fd); note.castShadow = false; note.rotation.z = .05;
+    const note = add(new THREE.PlaneGeometry(.16, .22), M({ map: new THREE.CanvasTexture(noteC), roughness: .9 }), -.0585, 1.3, -.12, -Math.PI / 2, fd); note.castShadow = false; note.userData.live = 1; note.rotation.z = .05;
     use(note, 'The list on the fridge', () => A.list()); use(slab, 'The fridge', () => A.fridge()); use(fridge, 'The fridge', () => A.fridge()); solid(RW - .66, 1.72, RW, 2.38);
     // the microwave on the fridge: its door across the front (it used to be built sideways, and read as half a microwave), a panel with the clock
     const mwX = RW - .38, mwM = M({ color: 0x2a2a2e, roughness: .4 });
@@ -400,7 +411,7 @@ const L3 = (() => {
     box(.012, .14, .012, chrome, mwX - .196, 1.68, 2.125); // the handle
     box(.006, .26, .12, M({ color: 0x1a1a1e, roughness: .6 }), mwX - .183, 1.62, 2.22); // the panel
     const mwC = document.createElement('canvas'); mwC.width = 96; mwC.height = 32; G.mwCtx = mwC.getContext('2d'); G.mwTex = new THREE.CanvasTexture(mwC); G.mwTex.encoding = THREE.sRGBEncoding;
-    const mwD = add(new THREE.PlaneGeometry(.09, .03), new THREE.MeshBasicMaterial({ map: G.mwTex }), mwX - .1875, 1.83, 2.22, -Math.PI / 2); mwD.castShadow = false;
+    const mwD = add(new THREE.PlaneGeometry(.09, .03), new THREE.MeshBasicMaterial({ map: G.mwTex }), mwX - .1875, 1.83, 2.22, -Math.PI / 2); mwD.castShadow = false; mwD.userData.live = 1; G.mwGlass.userData.live = 1;
     for (let i = 0; i < 6; i++) box(.004, .018, .018, M({ color: 0x4a4a50 }), mwX - .188, 1.66 + (i % 3) * .035, 2.195 + Math.floor(i / 3) * .045); // the buttons
     use(mw, 'The microwave', () => A.microwave()); use(mwD, 'The microwave', () => A.microwave());
 
@@ -430,12 +441,12 @@ const L3 = (() => {
     const base = add(new THREE.BoxGeometry(.36, .018, .25), [steel, steel, M({ map: kb, roughness: .6 }), steel, steel, steel], 2.7, .765, .36);
     const lid = new THREE.Group(); lid.position.set(2.7, .774, .235); lid.rotation.x = -.28; scene.add(lid);
     add(new THREE.BoxGeometry(.36, .24, .012), M({ color: 0x8a9098, metalness: .6, roughness: .35 }), 0, .12, -.006, 0, lid);
-    const scr = add(new THREE.PlaneGeometry(.33, .205), new THREE.MeshBasicMaterial({ map: G.lapTex }), 0, .122, .001, 0, lid); scr.castShadow = false;
+    const scr = add(new THREE.PlaneGeometry(.33, .205), new THREE.MeshBasicMaterial({ map: G.lapTex }), 0, .122, .001, 0, lid); scr.castShadow = false; scr.userData.live = 1;
     use(scr, 'The laptop', () => A.laptop()); use(base, 'The laptop', () => A.laptop());
     const lapLight = new THREE.PointLight(0x8ab4ff, .6, 2.6, 2); lapLight.position.set(2.7, .95, .55); scene.add(lapLight); G.lapLight = lapLight;
     cyl(.04, .035, .09, M({ color: 0xe8e0d0, roughness: .4 }), 2.3, .755, .38); cyl(.055, .05, .02, M({ color: 0x8a8a88, metalness: .4 }), 2.42, .755, .2); for (let i = 0; i < 4; i++) cyl(.004, .004, .03, M({ color: 0xe8dcc0 }), 2.4 + i * .012, .77, .2 + (i % 2) * .01); // a mug; an ashtray full
     const frame = box(.16, .2, .02, M({ color: 0x3a2a1a }), 3.15, .755, .16); frame.rotation.x = -.15;
-    const ph = add(new THREE.PlaneGeometry(.13, .1), new THREE.MeshBasicMaterial({ map: TEX.photo() }), 3.15, .86, .174); ph.rotation.x = -.15; ph.castShadow = false;
+    const ph = add(new THREE.PlaneGeometry(.13, .1), new THREE.MeshBasicMaterial({ map: TEX.photo() }), 3.15, .86, .174); ph.rotation.x = -.15; ph.castShadow = false; ph.userData.live = 1;
     use(ph, 'A photo in a frame', () => A.photo());
     // --- the dartboard, three darts in the treble twenty, and the line on the carpet nobody but you stands on
     const bd = add(new THREE.CylinderGeometry(.23, .23, .04, 40), [M({ color: 0x1a1a1a }), M({ map: TEX.board(), roughness: .8 }), M({ color: 0x1a1a1a })], 4.4, 1.73, .04); bd.rotation.x = Math.PI / 2;
@@ -443,7 +454,7 @@ const L3 = (() => {
     for (let i = 0; i < 3; i++) { const dt = new THREE.Group(); dt.position.set(4.4 - .02 + i * .02, 1.73 + .16 + (i - 1) * .008, .06); dt.rotation.x = Math.PI / 2 - .2; scene.add(dt); add(new THREE.CylinderGeometry(.003, .006, .12, 6), steel, 0, .06, 0, 0, dt); add(new THREE.PlaneGeometry(.035, .035), M({ color: [0xc0392b, 0x2a62c9, 0xf0c040][i], side: THREE.DoubleSide }), 0, .13, 0, 0, dt); }
     const oche = add(new THREE.PlaneGeometry(.6, .03), new THREE.MeshBasicMaterial({ color: 0xe8d8a0 }), 4.4, .005, 2.37); oche.rotation.x = -Math.PI / 2; oche.castShadow = false;
     use(bd, 'The dartboard', () => A.darts());
-    const cal = add(new THREE.PlaneGeometry(.3, .42), M({ map: TEX.calendar() }), 3.6, 1.55, .012); cal.castShadow = false; use(cal, 'The calendar', () => A.calendar());
+    const cal = add(new THREE.PlaneGeometry(.3, .42), M({ map: TEX.calendar() }), 3.6, 1.55, .012); cal.castShadow = false; cal.userData.live = 1; use(cal, 'The calendar', () => A.calendar());
     // --- the bookshelf: real books, leaning; the radio on top
     const shelfM = M({ map: wood, color: 0x7a5a3a });
     box(.8, .03, .28, shelfM, 1.5, 1.37, .15); for (const x of [1.115, 1.885]) box(.03, 1.4, .28, shelfM, x, 0, .15); box(.8, 1.4, .02, shelfM, 1.5, 0, .02);
@@ -462,7 +473,7 @@ const L3 = (() => {
     // --- the window: a frame, a sill, the blinds (one slat bent), the night and the bookmaker's sign beyond; a radiator under it, curtains either side
     const outC = document.createElement('canvas'); outC.width = 256; outC.height = 256; { const g = outC.getContext('2d'), sky = g.createLinearGradient(0, 0, 0, 256); sky.addColorStop(0, '#0a1020'); sky.addColorStop(1, '#1a2040'); g.fillStyle = sky; g.fillRect(0, 0, 256, 256); g.fillStyle = '#05070c'; g.fillRect(0, 120, 256, 136); for (let i = 0; i < 30; i++) { g.fillStyle = rnd() < .5 ? '#e0b060' : '#6080c0'; g.fillRect(rnd() * 256, 130 + rnd() * 120, 6, 8); } const r = g.createRadialGradient(128, 110, 4, 128, 110, 90); r.addColorStop(0, 'rgba(255,40,40,.8)'); r.addColorStop(1, 'rgba(255,40,40,0)'); g.fillStyle = r; g.fillRect(0, 0, 256, 256); g.fillStyle = '#ff5050'; g.font = 'bold 22px Georgia'; g.textAlign = 'center'; g.fillText('MERIDIAN BETS', 128, 118); }
     const outT = new THREE.CanvasTexture(outC); outT.encoding = THREE.sRGBEncoding; G.outC = outC; G.outTex = outT;
-    add(new THREE.PlaneGeometry(1.1, 1.0), new THREE.MeshBasicMaterial({ map: outT }), .002, 1.55, 3.3, Math.PI / 2).castShadow = false;
+    add(new THREE.PlaneGeometry(1.1, 1.0), new THREE.MeshBasicMaterial({ map: outT }), -.03, 1.55, 3.3, Math.PI / 2).userData.live = 1;
     const wfM = M({ color: 0xe8e2d4, roughness: .5 });
     for (const [hh, w, y, z] of [[.06, 1.22, 2.08, 3.3], [.06, 1.22, 1.02, 3.3], [1.12, .06, 1.55, 2.72], [1.12, .06, 1.55, 3.88], [.04, 1.1, 1.55, 3.3]]) box(.06, hh, w, wfM, .03, y - hh / 2, z);
     box(.16, .04, 1.3, wfM, .08, .98, 3.3); // the sill
@@ -483,7 +494,7 @@ const L3 = (() => {
     box(.28, .06, .22, black, .76, .46, RD - .25); box(.02, .008, .005, M({ color: 0x40ff80, emissive: 0x20ff60, emissiveIntensity: 1 }), .68, .49, RD - .362); // the box
     box(.24, .04, .16, black, 1.1, .52, RD - .22); box(.04, .2, .04, black, 1.1, .52, RD - .17); // the stand
     soft(.9, .54, .05, black, 1.1, .64, RD - .17, 0, .01);
-    const tv = add(new THREE.PlaneGeometry(.84, .48), new THREE.MeshBasicMaterial({ map: G.tvTex }), 1.1, .91, RD - .202, Math.PI); tv.castShadow = false;
+    const tv = add(new THREE.PlaneGeometry(.84, .48), new THREE.MeshBasicMaterial({ map: G.tvTex }), 1.1, .91, RD - .202, Math.PI); tv.castShadow = false; tv.userData.live = 1;
     use(tv, 'The television', () => A.tv()); solid(.55, RD - .48, 1.65, RD);
     const tvLight = new THREE.PointLight(0xaabbff, .7, 3.6, 2); tvLight.position.set(1.1, .9, RD - .7); scene.add(tvLight); G.tvLight = tvLight;
     const rugC = document.createElement('canvas'); rugC.width = rugC.height = 256; { const g = rugC.getContext('2d'); g.fillStyle = '#5a2a22'; g.fillRect(0, 0, 256, 256); g.strokeStyle = '#c8a060'; g.lineWidth = 6; g.strokeRect(16, 16, 224, 224); g.lineWidth = 2; g.strokeRect(30, 30, 196, 196); g.fillStyle = 'rgba(200,160,96,.5)'; g.beginPath(); g.moveTo(128, 60); g.lineTo(190, 128); g.lineTo(128, 196); g.lineTo(66, 128); g.closePath(); g.fill(); for (let i = 0; i < 2500; i++) { g.fillStyle = 'rgba(0,0,0,.12)'; g.fillRect(rnd() * 256, rnd() * 256, 2, 2); } const r = g.createRadialGradient(128, 150, 10, 128, 150, 110); r.addColorStop(0, 'rgba(30,20,10,.5)'); r.addColorStop(1, 'rgba(30,20,10,0)'); g.fillStyle = r; g.fillRect(0, 0, 256, 256); }
@@ -539,13 +550,13 @@ const L3 = (() => {
       cyl(.002, .002, .95, M({ color: 0xe8e0c8 }), BX0 + .14, RH - .95, DZ0 - .12).castShadow = false; cyl(.012, .012, .04, white, BX0 + .14, RH - .99, DZ0 - .12);
       add(new THREE.BoxGeometry(.22, .02, .22), M({ color: 0x9a968a, roughness: .6 }), 7.3, RH - .01, 3.9); // the extractor, clogged grey
       // the mirror over the basin: the only one in the flat
-      const mirror = new THREE.Reflector(new THREE.PlaneGeometry(.6, .85), { clipBias: .003, textureWidth: low ? 256 : 640, textureHeight: low ? 362 : 906, color: 0xb4bcbe }); mirror.position.set(BX1 - .012, 1.55, MZ); mirror.rotation.y = -Math.PI / 2; scene.add(mirror); G.mirror = mirror;
+      const mirror = new THREE.Reflector(new THREE.PlaneGeometry(.6, .85), { clipBias: .003, textureWidth: low ? 256 : 720, textureHeight: low ? 362 : 1020, samples: low ? 0 : 4, color: 0xb4bcbe }); mirror.position.set(BX1 - .012, 1.55, MZ); mirror.rotation.y = -Math.PI / 2; scene.add(mirror); G.mirror = mirror;
       for (const [hh, w, y, z] of [[.04, .7, 1.995, MZ], [.04, .7, 1.105, MZ], [.93, .04, 1.55, MZ - .33], [.93, .04, 1.55, MZ + .33]]) box(.025, hh, w, M({ color: 0x8a7a5a, roughness: .6 }), BX1 - .014, y - hh / 2, z);
-      use(mirror, vale() ? 'The mirror (it gives, like water)' : 'The mirror', () => A.mirror());
-      if (vale()) { // the way back down: the glass has gone soft, and deep-sea blue moves behind your face
+      use(mirror, below() ? 'The mirror (it gives, like water)' : 'The mirror', () => A.mirror());
+      if (below()) { // the way back down: the glass has gone soft, and deep-sea blue moves behind your face
         const gm = new THREE.MeshBasicMaterial({ color: 0x1a6aa8, transparent: true, opacity: .22, depthWrite: false, blending: THREE.AdditiveBlending });
         const gl = new THREE.Mesh(new THREE.PlaneGeometry(.6, .85), gm); gl.position.set(BX1 - .02, 1.55, MZ); gl.rotation.y = -Math.PI / 2; scene.add(gl);
-        const gp = new THREE.PointLight(0x3a8aff, .5, 2.6, 1.8); gp.position.set(BX1 - .3, 1.5, MZ); scene.add(gp); G.valeGlow = { gm, gp };
+        const gp = new THREE.PointLight(0x3a8aff, .5, 2.6, 1.8); gp.position.set(BX1 - .3, 1.5, MZ); scene.add(gp); G.deepGlow = { gm, gp };
       }
       const porc = M({ color: 0xeeeee6, roughness: .2, side: THREE.DoubleSide });
       const bowl = add(new THREE.LatheGeometry([0, .05, .14, .2, .22, .225, .22].map((r, i) => new THREE.Vector2(r, [0, .005, .03, .08, .13, .15, .16][i])), 24), porc, BX1 - .24, .74, MZ); bowl.scale.z = 1.25;
@@ -601,6 +612,7 @@ const L3 = (() => {
       { const g = new THREE.PlaneGeometry(.46, .62, 10, 8), q = g.attributes.position; for (let i = 0; i < q.count; i++) q.setZ(i, Math.sin(q.getX(i) * 18) * .012 + (q.getY(i) > .28 ? .02 : 0)); g.computeVertexNormals(); add(g, M({ color: 0x7a8494, roughness: 1, side: THREE.DoubleSide }), BX0 + .075, .83, 2.49, Math.PI / 2).castShadow = false; }
       cyl(.11, .1, .3, M({ color: 0xc8c8c0, metalness: .5, roughness: .4 }), 6.4, 0, 4.3); blob(6.4, 4.3, .35, .35, .4);
     }
+    G.plain = []; scene.traverse(m => { if (m.isMesh && !m.userData.live && !m.isReflector && m !== G.mirror && !(G.deepGlow && m.material === G.deepGlow.gm)) G.plain.push(m); });
     // you, in the mirror
     G.you = you(); scene.add(G.you); G.you.updateMatrixWorld(true);
     L3FX.attach(G, { softGeo, RH, solidAt: blocked, drink: () => S().drink, ...G.you.userData.hands }); G.head = G.you.userData.head; G.jaw = G.you.userData.jaw;
@@ -612,7 +624,54 @@ const L3 = (() => {
       const hd = add(new THREE.TorusGeometry(.12, .012, 6, 16, Math.PI), strap, 4.3, .28, RD - .3); hd.castShadow = false;
       hit(.6, .42, .34, 4.3, 0, RD - .3, 'The holdall', () => say([{ text: 'Two shirts, a toothbrush, and a ticket for the 14. It hasn\'t been stamped.' }])); }
     stock(); drawClock(''); L3Ev.build({ hit });
+    dress();
     resize(); window.addEventListener('resize', resize);
+  }
+  /* The room as modelled and lit in Blender (the-meridian/art/bedsit.py). The plain one above is what you walk into
+     until it arrives, what taps and doors are measured against, and what's left if it never does. Its lights are kept
+     apart (the bulb; the television; the window), so the ones below can still flicker, change colour and go out. */
+  async function dress() {
+    const g = G, V = 'm1'; let P;
+    if (typeof PACK === 'undefined' || location.protocol === 'file:') return;
+    try { P = PACK;
+      const rooms = P.makeRooms({ bed: [0, 0, RW, RD, RH], bath: [BX0, BZ0, BX1, BZ1, RH] }); rooms.bed.c.set(2.6, 1.4, 2.0); rooms.bath.c.set(7.1, 1.45, 3.2);
+      const pk = await P.buildPack(g.renderer, g.scene, new URL('assets/', location.href).href, 'bedsit', V, rooms); if (G !== g) return;
+      const f = n => pk.find(n), into = (n, grp) => { const o = f(n); if (o && grp) { grp.add(o); o.position.set(0, 0, 0); o.rotation.set(0, 0, 0); } }, glow = n => { const o = f(n); return o && o.children[0]; };
+      for (const m of g.plain) m.visible = false;
+      into('frontDoor', g.frontDoor); into('fridgeDoor', g.fridgeD.grp); into('bathDoor', g.door.grp); into('cabDoor', g.cab.grp); into('lid', g.lid.grp); into('pendant', g.pendant);
+      g.slats = g.slats.map((s, i) => { const o = f('slat' + i), z0 = s.rotation.z; return { set visible(v) { o.visible = v; }, rotation: { set z(v) { o.rotation.z = v < .5 ? -1 : 0; }, get z() { return z0; } } }; });
+      g.curtains = [0, 1].map(i => { const o = f('curtain' + i); return { rotation: { set y(v) { o.rotation.y = v - Math.PI / 2; } } }; }); g.cord = f('cord');
+      const tossed = g.mess.filter(m => !g.plain.includes(m)), day = g.day; g.mess = pk.nodes.filter(o => o.name === 'mess').concat(tossed); g.fridgeCans = Array.from({ length: 12 }, (_, i) => f('fcan' + i)); stock();
+      const bulb = glow('bulb'); bulb.material.color.copy(g.bulbMesh.material.color).multiplyScalar(day ? .2 : 1); g.bulbMesh = bulb; const lit = [glow('strip'), glow('bulk')], k0 = g.stripM.emissiveIntensity;
+      g.stripM = { k: k0, set emissiveIntensity(k) { this.k = k; for (const o of lit) o && o.material.color.setScalar(Math.max(.05, k / .9)); }, get emissiveIntensity() { return this.k; } }; g.stripM.emissiveIntensity = k0;
+      g.mwGlass.position.x -= .004; for (const s of [-1, 1]) { const l = new THREE.SpotLight(0xdceaff, 0, 2.6, .9, .8, 1.2); l.position.set(RW - .56 + (s < 0 ? -.75 : 0), 1.35, 2.05); l.target.position.set(s < 0 ? RW : 3.6, s < 0 ? .7 : .1, 2.05); g.scene.add(l, l.target); (g.fridgeSpots ||= []).push(l); }
+      { const t = g.torch = new THREE.SpotLight(0xdfe8ff, 0, 6.5, .62, .75, 1.3); g.scene.add(t, t.target); }
+      if (S().free) for (const m of g.mess) m.visible = false;
+      if (day) { for (const m of g.mess) m.visible = false; for (const s of g.slats) s.visible = false; g.cord.visible = false; }
+      P.buildHands(new URL('assets/hands.bin?v=' + V, location.href).href).then(h => { if (G === g) { L3FX.wear(h); g.handFill = h.fill; } }).catch(e => console.warn('hands:', e.message));
+      fetchMan(P, g, V).catch(e => console.warn('mirror:', e.message));
+      g.rooms = rooms; g.pack = pk; mixRooms(); g.renderer.shadowMap.needsUpdate = true;
+      const hide = [g.mirror, g.you]; for (const k of ['bed', 'bath']) P.shootRoom(g.renderer, g.scene, rooms[k], hide);
+    } catch (e) { console.warn('bedsit:', e.message); }
+  }
+  // and the man in the glass (the-meridian/art/man.py), in your skin and what's left of your hair
+  async function fetchMan(P, g, V) {
+    const L = typeof Looks !== 'undefined' ? Looks.get() : {}, c = (a, b, k) => new THREE.Color(mixHex(a, b, k));
+    const m = await P.buildMan(new URL('assets/man.bin?v=' + V, location.href).href, { skin: c(L.skin || '#f0c19a', '#7d8a76', .28), hair: c(L.hair || '#3a2a1e', '#8a8a8a', .45), bald: L.style === 'bald' }); if (G !== g) return;
+    const u = g.you.userData, port = u.port; g.you.traverse(o => { if (o.isMesh && o.parent !== port) o.visible = false; });
+    for (const o of [...m.head.children, ...m.body.children]) o.layers.set(1); g.head.add(m.head); u.body.add(m.body); g.mouth = m.open; g.manFill = m.fill; port.position.set(-.212, -.745, -.045); port.rotation.set(-.35, 0, 0);
+  }
+  const mixC = typeof THREE === 'undefined' ? null : [0, 1, 2].map(() => new THREE.Color());
+  function mixRooms() { // each lamp's colour now, times its own light in the bake
+    if (!G.rooms) return; const [a, b, c] = mixC, set = (m) => m.set(a.r, b.r, c.r, a.g, b.g, c.g, a.b, b.b, c.b);
+    const off = G.off && !G.day; a.copy(G.bulb.color).multiplyScalar(G.bulb.intensity / 1.15); b.copy(G.tvLight.color).multiplyScalar(G.tvLight.intensity / .55); c.copy(G.outside.color).multiplyScalar(G.outside.intensity / .3 * .45); if (G.day) c.setRGB(2.9, 2.85, 2.7); if (off) b.setRGB(.012, .014, .02); set(G.rooms.bed.mix);
+    // with the electric off, the only light is the phone in your hand, and it goes where you look
+    if (G.torch) { G.torch.intensity = off ? 2.6 * G.tvLight.intensity : 0; if (off) { const p = G.tvLight.position, cp = Math.cos(G.pitch || 0); G.torch.position.copy(p); G.torch.target.position.set(p.x - Math.sin(G.yaw) * cp, p.y + Math.sin(G.pitch || 0), p.z - Math.cos(G.yaw) * cp); } }
+    for (const r of [G.rooms.bed, G.rooms.bath]) r.tint.setScalar(off ? .05 : 1);
+    if (G.handFill) G.handFill.value = off ? .02 : .10;
+    if (G.manFill) G.manFill.value = .02 + .30 * G.bathL.intensity / 1.5;
+    const open = G.door ? G.door.t : 0; b.copy(a).multiplyScalar(open); if (G.day) b.setRGB(.9 * open, .9 * open, .85 * open); a.setRGB(.95, .98, 1).multiplyScalar(G.bathL.intensity / 1.5); c.setRGB(0, 0, 0); set(G.rooms.bath.mix);
+    if (G.fridgeSpots) for (const l of G.fridgeSpots) l.intensity = (G.fridgeL ? G.fridgeL.intensity : G.fridgeIn.emissiveIntensity * 2) * 1.6;
   }
   function resize() { if (!G) return; const host = G.renderer.domElement.parentNode; if (!host) return; const w = host.clientWidth || innerWidth, hh = host.clientHeight || innerHeight; G.renderer.setSize(w, hh); G.camera.aspect = w / hh; G.camera.updateProjectionMatrix(); }
 
@@ -725,7 +784,7 @@ const L3 = (() => {
     if (!G || !G.renderer) return;
     const dt = Math.min(.05, (now - (G.last || now)) / 1000); G.last = now; const t = (now - G.t0) / 1000;
     step(dt);
-    if (G.valeGlow) { const k = .5 + .5 * Math.sin(t * 1.3); G.valeGlow.gm.opacity = .14 + .14 * k; G.valeGlow.gp.intensity = .3 + .4 * k; }
+    if (G.deepGlow) { const k = .5 + .5 * Math.sin(t * 1.3); G.deepGlow.gm.opacity = .14 + .14 * k; G.deepGlow.gp.intensity = .3 + .4 * k; }
     if (!G.busy && !document.hidden) { G.acc = (G.acc || 0) + dt; if (G.acc >= 1) { drain(G.acc); G.acc = 0; hud(); } }
     const v = level(), shake = G.cut ? 0 : (v < 35 ? (35 - v) / 35 : 0) * (S().calm > 0 ? .3 : 1) + (G.jolt || 0), bob = G.cut ? 0 : -Math.abs(Math.sin(G.walk || 0)) * .03 * Math.min(1, G.speed || 0), swayX = G.cut ? 0 : Math.cos(G.walk || 0) * .012 * Math.min(1, G.speed || 0);
     if (G.jolt) G.jolt = Math.max(0, G.jolt - dt * 1.2);
@@ -752,7 +811,7 @@ const L3 = (() => {
     // look into the mirror too long and your reflection's mouth starts to open
     const staring = !G.cut && -Math.sin(eyaw) > .85 && Math.abs(ez - MZ) < .8 && BX1 - ex < 2.6 && (ex > BX0 || doorOpen()) && Math.abs(epitch) < .5 && (!G.busy || ln > .5);
     G.stare = staring ? G.stare + dt : Math.max(0, G.stare - dt * 3);
-    const open = Math.min(1, Math.max(0, (G.stare - 2.5) / 1.4)); G.jaw.position.y = Y.userData.jawY - open * .013; G.jaw.rotation.x = open * .1; // only a little: the painted mouth stays a black hole
+    const open = Math.min(1, Math.max(0, (G.stare - 2.5) / 1.4)); G.jaw.position.y = Y.userData.jawY - open * .013; G.jaw.rotation.x = open * .1; if (G.mouth) G.mouth(open * open * (3 - 2 * open)); // only a little: the painted mouth stays a black hole
     if (open >= 1 && !G.stung) { G.stung = 1; if (typeof L2Demon !== 'undefined' && L2Demon.sting) try { L2Demon.sting(); } catch (_) { } toast('🪞 Don\'t look at it for too long.'); }
     if (!G.stare) G.stung = 0;
     // the microwave's clock, steam and the like, the letters going (at the end)
@@ -766,7 +825,7 @@ const L3 = (() => {
     // focus
     if (Math.floor(t * 8) !== G.ft) { G.ft = Math.floor(t * 8); const u = G.busy ? null : pick(); const pr = G.root.querySelector('.l3-prompt'); pr.textContent = u ? u.label : ''; pr.classList.toggle('on', !!u); }
     G.root.style.setProperty('--blur', v < 15 ? ((15 - v) / 15 * 1.6).toFixed(2) + 'px' : '0px'); G.root.classList.toggle('sick', v < 35);
-    L3FX.draw(t, dt, shake);
+    mixRooms(); L3FX.draw(t, dt, shake);
     G.raf = requestAnimationFrame(frame);
   }
   function hud() {
@@ -842,9 +901,9 @@ const L3 = (() => {
     async meter() { if (S().free) return say([{ text: 'The electric meter. You haven\'t put a pound in it, and it isn\'t counting down. It\'s counting up.' }]); await L3Ev.meter(); },
     async mirror() {
       const st = S(); mark('mirror'); Career.checkAchievements();
-      if (valeOwner() && G && G.you && G.you.userData.port) G.you.userData.port.visible = true;
-      if (valeOwner() && !st.flags.port) return portScene(st);
-      if (vale()) {
+      if (draft() && G && G.you && G.you.userData.port) G.you.userData.port.visible = true;
+      if (draft() && !st.flags.port) return portScene(st);
+      if (below()) {
         const c = await choose('The mirror. It\'s still your face: the dressing gown, the hunch, the red points of the eyes. But the glass has gone soft as a held breath, and behind your face there\'s water, and a long way down, a light that blinks like a buoy.', [['down', '🌊 Go back down (HADAL)'], ...(L3Ev.stage() ? [['hold', 'Look yourself in the eye']] : []), ['stay', 'Stay in the room']]);
         if (c === 'down') { savePos(); App.save(); await fade(1, 1200, '#06121c'); location.href = '../../hadal/play/'; }
         if (c === 'hold') await L3Ev.face();
@@ -859,7 +918,7 @@ const L3 = (() => {
       const knock = L3Ev.door(); if (knock) return knock;
       S().drink = Math.max(1, S().drink - 2); hud();
       if (S().order === 'here') { S().order = 0; S().cans += 8; mark('delivered'); App.save(); hud(); return say([{ text: '*You open the door on the chain, just wide enough to pull the carrier bag in. Eight cans. The stairwell is empty. Nobody is ever there.*' }]); }
-      if ((vale() || S().free) && !S().ended) return willpower();
+      if ((below() || S().free) && !S().ended) return willpower();
       L3FX.reach('push', 1600); await say([{ text: pickOne(['Your hand on the latch. The landing beyond it, the stairs, the street, the people. Your heart goes like a bird in a box. Not today.', 'You stand at the door for a long time. You don\'t open it.', 'The last time you went out was in June. You think it was June.']) }]);
     },
     async letters() {
@@ -1114,31 +1173,23 @@ const L3 = (() => {
     for (let i = 0; i < 6; i++) mk(new THREE.BoxGeometry(.03, .9, .03), M2({ color: 0xe0d8c8 }), x0 + .06, .45, z0 + .3 + i * .36);
     mk(new THREE.BoxGeometry(.06, .05, z1 - z0 - .3), M2({ color: 0x4a2a16 }), x0 + .06, .95, cz);
   }
-  // VALE (owner only while it's built): back through the glass, the same face, and something in your arm
+  // the draft: back through the glass, and the same face
   async function portScene(st) {
     if (G) { G.leanT = 1; G.stare = 0; const u = G.you && G.you.userData; if (u && u.port) u.port.visible = true; }
-    await say([
-      { text: '*You lean in over the basin.*' },
-      { text: 'It\'s still you. The dressing gown, the hunch, the face you stopped looking at. Nothing has changed.' },
-      { text: 'Then you push the sleeve up. In the soft of your left forearm there\'s a ring of steel set into the skin, a socket the width of a coin, with a red light deep inside it that blinks when you breathe.' },
-      { text: '*It was always there. You never once looked.*' },
-      { text: 'The Meridian. The debts that never got smaller. The laptop that never closed. The dreams of the deep, and the cards, and the cards again. Every spin went somewhere. Down a cable. Into something.' },
-      { text: 'It was never about the money. It was to keep you in the chair: fed, and wired, and quiet.' },
-      { text: '*The socket is warm. Whatever it was made for is on the other side of the front door.*' },
-    ]);
+    await say(draft().mirror.map(text => ({ text })));
     st.flags.port = 1; App.save(); if (G) G.leanT = 0;
   }
-  const intoVale = () => { location.href = '/vale/play/?from=bedsit'; };
+  const goOn = () => { location.href = draft().go; };
   // the third door: the same room, the same face, and this time the hand on the latch doesn't shake
   async function willpower() {
-    if (valeOwner() && !S().flags.port) return say([{ text: 'Your hand on the latch. Your left forearm itches under the sleeve, a deep itch, like something under the skin.' }, { text: '*You want to see it in the light first. The mirror.*' }]);
+    if (draft() && !S().flags.port) return say(draft().latch.map(text => ({ text })));
     await say([{ text: 'Your hand on the latch. The landing beyond it, the stairs, the street, the people.' }, { text: '*Your heart should be going like a bird in a box. It isn\'t.*' }, { text: 'You\'ve been further down than any street. You came back up through the glass. A door is only a door.' }]);
     const c = await choose('This time your hand doesn\'t shake.', [['open', '🚪 Open the door'], ['no', 'Not yet']]);
     if (c === 'open') return walkOut();
   }
   async function walkOut() {
-    markVale('doorOpened'); App.count('l3_vale_door'); savePos(); App.save(); const met = L3Ev.ev.joyce > 0 || L3Ev.ev.deep;
-    if (!G) return valeOwner() ? intoVale() : valeCard();
+    markThird('doorOpened'); App.count('l3_third_door'); savePos(); App.save(); const met = L3Ev.ev.joyce > 0 || L3Ev.ev.deep;
+    if (!G) return draft() ? goOn() : thirdCard();
     document.querySelectorAll('.l3-bars').forEach(n => n.remove()); G.cut = 1; G.sat = null; L3FX.typing(false); G.root.classList.add('cut'); G.stare = 0; G.leanT = 0; G.lean = 0;
     const bars = h('div.l3-bars'); G.root.append(bars); requestAnimationFrame(() => bars.classList.add('on'));
     landing(); // the same landing as the good ending, but the window's light is the wrong colour: the green of deep water
@@ -1149,13 +1200,13 @@ const L3 = (() => {
     await Promise.all([glide({ x: 5.05, z: RD + .55, pitch: 0 }, 3200), cue('*It isn\'t the landing.*', 3600)]);
     await cue('The stairs are there, and the banister, and the window full of light. But the light is the wrong colour, and the stairs go down further than the building does.', 6000);
     await cue('It isn\'t what you thought. It never was.', 4200);
-    if (met) await cue(valeOwner() ? 'Two doors along, somebody has left a plate on the floor, washed, with the foil folded on top.' : 'Joyce isn\'t on the stairs. Her slippers are, side by side, eleven down.', 5200);
-    if (valeOwner()) { await cue('On the outside of your front door, stencilled in red, a sign you\'ve never seen: SUBJECT HOUSING 17.', 4600); await fade(1, 1800, '#000'); return intoVale(); }
+    if (met) await cue(draft() ? draft().plate : 'Joyce isn\'t on the stairs. Her slippers are, side by side, eleven down.', 5200);
+    if (draft()) { await cue(draft().sign, 4600); await fade(1, 1800, '#000'); return goOn(); }
     await fade(1, 1800, '#fff');
-    valeCard();
+    thirdCard();
   }
-  function valeCard() {
-    const o = h('div.l3-end.good', h('div.l3-end-box', h('small', 'The third door'), h('h2', 'VALE'), h('p', S().free ? 'You paid them all, and you left the room.' : 'You left the room.'), h('p.muted', 'To be continued.'),
+  function thirdCard() {
+    const o = h('div.l3-end.good', h('div.l3-end-box', h('small', 'HADAL'), h('h2', 'The third door'), h('p', S().free ? 'You paid them all, and you left the room.' : 'You left the room.'), h('p.muted', 'To be continued.'),
       h('div.l3-end-btns',
         h('button.l3-btn', { onclick: () => { o.remove(); fade(0, 10); unmount(); const st = S(); if (st) st.pos = { x: 4.61, z: RD - .9, yaw: 0 }; App.save(); Router.go('bedsit'); } }, '↩ Back into the room'),
         h('button.l3-btn.ghost', { onclick: () => { location.href = '../../hadal/play/'; } }, '🌊 Back down to HADAL'),
@@ -1171,7 +1222,7 @@ const L3 = (() => {
     // unless it was the good one: that debt is paid, and it stays paid
     const paid = old.free || old.ended === 'rehab' || (old.endings || {}).rehab;
     App.state.l3 = old.ended && !paid ? fresh({ endings: old.endings }) : Object.assign(fresh({ endings: old.endings }), old);
-    const st = App.state.l3; if (paid) setFree(st); st.flags.intro = 1; st.flags.valeIn = 1; st.pos = { x: BX1 - .7, z: MZ, yaw: Math.PI / 2 }; App.save();
+    const st = App.state.l3; if (paid) setFree(st); st.flags.intro = 1; st.flags.cameUp = 1; st.pos = { x: BX1 - .7, z: MZ, yaw: Math.PI / 2 }; App.save();
     Router.go('bedsit'); return true;
   }
   // the two bad ones: you go down, or the lights do
@@ -1196,7 +1247,7 @@ const L3 = (() => {
     await cue(`${money(st.cash)}. You look at it for an hour. You don't play another hand.`, 5000);
     G.lapScene.pay = performance.now(); for (let i = 0; i < DEBTS.length; i++) setTimeout(() => SFX.cash(), 900 + i * 850);
     await cue("You pay them. Vinnie's Loans, Kessler Capital, Big Nico, the cards, the council. One by one.", 6000);
-    G.lettersGone = performance.now(); if (vale()) { setFree(st); hud(); }
+    G.lettersGone = performance.now(); if (below()) { setFree(st); hud(); }
     await cue('Every one of them says £0.00, and the letters by the door say nothing at all.', 4500);
     // 2. the fridge: the leaflet, the call
     await glide({ ...lookAt(4.25, 2.05, RW - .6, 2.05, .95, 1.6), eye: 1.6 }, 1800); // back far enough to see the whole fridge door, the leaflet on it
@@ -1207,8 +1258,8 @@ const L3 = (() => {
       await cue('A woman answers. Her voice is calm and unhurried. This time she doesn\'t ask your name.', 4800);
       await cue('"Hello, Occupant," she says. "You\'re out of bed."', 4500);
       await cue('You put the phone down. You don\'t owe anybody anything. There\'s only the door.', 4800);
-      if (valeOwner() && !st.flags.port) { st.flags.port = 1; if (G && G.you && G.you.userData.port) G.you.userData.port.visible = true; App.save();
-        await cue('Your left forearm itches. You push the sleeve up. A ring of steel, set into the skin, with a red light deep inside it that blinks when you breathe.', 6000); await cue('*It was always there. You never once looked.*', 4000); }
+      if (draft() && !st.flags.port) { st.flags.port = 1; if (G && G.you && G.you.userData.port) G.you.userData.port.visible = true; App.save();
+        const [one, two] = draft().itch; await cue(one, 6000); await cue(two, 4000); }
       return walkOut();
     }
     await cue('A woman answers. Her voice is calm and unhurried, and she asks your name.', 4500);
@@ -1289,7 +1340,7 @@ const L3 = (() => {
   function screen(main) {
     // the trilogy: HADAL (same site, same browser) needs to know you made it to the room
     markMeridian('bedsit');
-    const st = S(); if (st.ended === 'rehab') { markMeridian('dayOne'); if (vale()) { setFree(st); st.flags.valeIn = 1; st.pos = { x: BX1 - .7, z: MZ, yaw: Math.PI / 2 }; } } // you've been down and come back since
+    const st = S(); if (st.ended === 'rehab') { markMeridian('dayOne'); if (below()) { setFree(st); st.flags.cameUp = 1; st.pos = { x: BX1 - .7, z: MZ, yaw: Math.PI / 2 }; } } // you've been down and come back since
     document.body.classList.add('bedsit');
     const fromLap = st.atTable && st.fromLaptop; back();
     const root = h('div.l3', h('div.l3-host'),
@@ -1304,7 +1355,7 @@ const L3 = (() => {
     setTimeout(() => { const h2 = root.querySelector('.l3-hint'); if (h2) h2.classList.add('out'); }, 9000);
     if (st.ended === 'rehab') { G.busy++; return endCard('rehab'); }
     if (st.ended) { const was = st.ended; st.ended = null; setTimeout(() => ending(was), 300); return; }
-    if (st.flags.valeIn) { delete st.flags.valeIn; App.save(); setTimeout(() => say([
+    if (st.flags.cameUp) { delete st.flags.cameUp; App.save(); setTimeout(() => say([
       { text: '*The water lets go of you. The glass closes behind you like the skin on a pond.*' },
       { text: 'The bathroom. The basin, the lime round the plughole, the cabinet. In the mirror, the same face as ever: too tall, starved thin, the dressing gown gone grey.' },
       ...(st.free ? [{ text: 'The room is as tidy as it was the day you left. No letters on the mat. The laptop says £0.00, and nothing owed. You remember paying them. You remember the stairs, and the 14, and a circle of chairs on Thursdays. You remember a whole year of it.' }, { text: 'The holdall is by the front door, still packed. You never got further than that.' }] : [{ text: 'Everything is exactly where you left it. The bulb. The fridge humming. The front door.' }]),
@@ -1337,5 +1388,5 @@ const L3 = (() => {
   async function begin() { if (!App.state.l3) App.state.l3 = fresh(); App.save(); Router.safeGo('bedsit'); } // safeGo: not from the middle of a hand // a room you've already woken in is as you left it (☰ starts it over)
 
   const kit = { say, choose, cue, toast, glide, lookAt, wait, tween, fade, hud, stock, mark, ring, blocked }; // for the events (js/bedsit-events.js)
-  return { kit, GOALS, goalsDone, openList, screen, unmount, begin, roundNeeds, lapHud, back, checkEnd, ending, restart, GOAL, START, money, get state() { return S(); }, get G() { return G; }, A, openLaptop, CHANNELS, arrive, vale };
+  return { kit, GOALS, goalsDone, openList, screen, unmount, begin, roundNeeds, lapHud, back, checkEnd, ending, restart, GOAL, START, money, get state() { return S(); }, get G() { return G; }, A, openLaptop, CHANNELS, arrive, below };
 })();

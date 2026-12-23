@@ -176,7 +176,10 @@ const Portrait = (() => {
   function svg(spec) {
     const bg = spec.color || '#334';
     if (spec.key === 'narrator') return `<svg viewBox="0 0 64 64" aria-hidden="true">${chip(bg)}</svg>`;
-    const L = lookFor(spec), hc = L.hair || '#2b1d14', id = 'pt' + (++uid);
+    const L = lookFor(spec); return typeof Busts !== 'undefined' ? Busts.html(L, bg, () => drawn(L, bg)) : drawn(L, bg);
+  }
+  function drawn(L, bg) {
+    const hc = L.hair || '#2b1d14', id = 'pt' + (++uid);
     return `<svg viewBox="0 0 64 64" aria-hidden="true"><defs><clipPath id="${id}"><circle cx="32" cy="32" r="32"/></clipPath><radialGradient id="${id}g" cx=".35" cy=".3" r=".9"><stop offset="0" stop-color="${shade(bg, .28)}"/><stop offset="1" stop-color="${shade(bg, -.2)}"/></radialGradient></defs>`
       + `<g clip-path="url(#${id})"><rect width="64" height="64" fill="url(#${id}g)"/>${hairBack(L, hc)}${body(L)}${face(L)}${hairFront(L, hc)}${beard(L, hc === '#ddd' ? '#e8e8e8' : hc)}${eyewear(L)}${hat(L)}</g></svg>`;
   }
@@ -204,6 +207,7 @@ const Portrait = (() => {
       const s = resolve(x), e = document.createElement('span');
       if (s.iso && typeof ISOART !== 'undefined') { // Level 2: drawn in the world's own style, from the same look
         e.className = 'pt iso' + (cls ? ' ' + cls : ''); e.setAttribute('role', 'img'); e.setAttribute('aria-label', s.name || 'Portrait');
+        if (typeof Busts !== 'undefined') { const L = Busts.fromCity(s.iso); e.innerHTML = Busts.html(L, '#3a4250', () => drawn({ ...L, hat: ['fedora', 'cap', 'chef'].includes(L.hat) ? L.hat : null }, '#3a4250')); return e; }
         const c = document.createElement('canvas'), g = c.getContext('2d'); c.width = c.height = 160;
         const bg = g.createRadialGradient(80, 60, 8, 80, 80, 110); bg.addColorStop(0, '#3a4250'); bg.addColorStop(1, '#0c0f14'); g.fillStyle = bg; g.fillRect(0, 0, 160, 160);
         const o = { ...s.iso, sit: false, back: false, walking: false, hold: null };

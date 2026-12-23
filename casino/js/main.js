@@ -483,7 +483,7 @@ document.addEventListener('visibilitychange', () => { if (document.visibilitySta
 window.addEventListener('pagehide', saveQuiet);
 window.addEventListener('DOMContentLoaded', () => { Me.apply();
   // through HADAL's third door: back into the bedsit you woke in, by way of the mirror
-  if (/[?&]vale=1/.test(location.search) && L3.vale()) { history.replaceState(null, '', location.pathname); if (L3.arrive()) return; Router.go('title'); return UI.toast('The third door opens onto a room you haven\'t woken in yet. Play on until you do.', 'warn'); }
+  if (/[?&]third=1/.test(location.search) && L3.below()) { history.replaceState(null, '', location.pathname); if (L3.arrive()) return; Router.go('title'); return UI.toast('The third door opens onto a room you haven\'t woken in yet. Play on until you do.', 'warn'); }
   Router.go('title'); });
 // installable/offline when served over http(s); opening the file directly still works without it
 if ('serviceWorker' in navigator && location.protocol.startsWith('http') && !window.HR_HOST) { // a host site runs its own

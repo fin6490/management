@@ -1,4 +1,4 @@
-/* Drawn crests for each table game, in place of the old emoji: used in the table header, the
+/* A crest for each table game, modelled (art/crests.py) with the 64x64 drawings below to fall back on: used in the table header, the
    world's table signs and the interact prompt. 64x64 SVGs; GameArt.img() rasterises one for the
    canvas. */
 const GameArt = (() => {
@@ -33,13 +33,16 @@ const GameArt = (() => {
     },
   };
   const svg = id => `<svg viewBox="0 0 64 64" xmlns="http://www.w3.org/2000/svg">${(ART[id] || ART.bj)()}</svg>`;
-  const imgs = {};
+  const imgs = {}, PICS = ['bj', 'tcp', 'lir', 'ms', 'war', 'uth', 'bac', 'c4', 'craps', 'roulette'], SHEET = 'assets/slots/crests.webp?v=c1', made = {}; let sheet = null, ready = false;
+  const photo = id => { const i = PICS.indexOf(id); return ready && i >= 0 ? `<i style="background-image:url(${SHEET});background-position:${i % 5 * 25}% ${Math.floor(i / 5) * 100}%"></i>` : ''; };
+  function load() { if (sheet) return; sheet = new Image(); sheet.onload = () => { ready = true; document.querySelectorAll('.ga[data-ga]').forEach(e => { e.innerHTML = photo(e.dataset.ga) || e.innerHTML; }); }; sheet.src = SHEET; }
   return {
     has: id => !!ART[id], svg,
-    el(id, cls = '') { const e = document.createElement('span'); e.className = 'ga' + (cls ? ' ' + cls : ''); e.setAttribute('aria-hidden', 'true'); e.innerHTML = svg(id); return e; },
+    el(id, cls = '') { const e = document.createElement('span'); e.className = 'ga' + (cls ? ' ' + cls : ''); e.setAttribute('aria-hidden', 'true'); load(); e.dataset.ga = id; e.innerHTML = photo(id) || svg(id); return e; },
     // a ready-to-draw image for canvas, or null until it has loaded
     img(id) {
-      if (!ART[id]) return null;
+      if (!ART[id]) return null; load(); const pi = PICS.indexOf(id);
+      if (ready && pi >= 0) { if (!made[id]) { const c = made[id] = document.createElement('canvas'); c.width = c.height = 128; c.getContext('2d').drawImage(sheet, pi % 5 * 192, Math.floor(pi / 5) * 192, 192, 192, 0, 0, 128, 128); } return made[id]; }
       if (!imgs[id]) { imgs[id] = new Image(); imgs[id].src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg(id)); }
       return imgs[id].complete && imgs[id].naturalWidth ? imgs[id] : null;
     },

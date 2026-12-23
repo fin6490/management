@@ -798,16 +798,18 @@ body[data-screen="table"] #toasts, body[data-screen="slots"] #toasts, body[data-
 .dt-aims.angle, .dt-aims.radius { font-weight: 700; color: #ffe9a8; font-size: .92rem; align-items: center; }
 
 /* ---------- slots: art, bonus overlays ---------- */
-.sl-cell svg.sym { width: 88%; height: 88%; display: block; filter: drop-shadow(0 2px 2px rgba(0, 0, 0, .25)); }
-.sl-cell.blur svg.sym { filter: blur(2px); opacity: .7; transform: translateY(6px); }
-.sl-cell.orb { flex-direction: column; } .sl-cell.orb svg.sym { width: 62%; height: 62%; }
+i.sym { display: block; aspect-ratio: 1; background-size: 1000% 600%; background-repeat: no-repeat; }
+.sl-cell svg.sym, .sl-cell i.sym { width: 92%; height: 92%; display: block; filter: drop-shadow(0 2px 2px rgba(0, 0, 0, .25)); }
+.sl-cell i.sym { height: auto; max-height: 100%; }
+.sl-cell.blur .sym { filter: blur(2px); opacity: .7; transform: translateY(6px); }
+.sl-cell.orb { flex-direction: column; } .sl-cell.orb .sym { width: 62%; height: 62%; }
 .sl-cell.sticky { box-shadow: inset 0 0 0 3px #ffd34d, 0 0 14px rgba(255, 211, 77, .7); background: radial-gradient(circle, #fff6c8, #f0b429); }
 .sl-marquee { text-align: center; font: 900 clamp(1.1rem, 5vw, 1.6rem) Georgia, serif; letter-spacing: .12em; text-transform: uppercase; color: #fff3c4; margin: -.2rem 0 .45rem; text-shadow: 0 0 10px color-mix(in srgb, var(--sl-a) 80%, transparent), 0 2px 0 #000; }
 .sl.western .sl-cab { background: linear-gradient(180deg, #6d3d14, #2a1708 70%); }
 .sl.river .sl-cab { background: linear-gradient(180deg, #0d3b66, #04121f 70%); }
 .sl.dragon .sl-cab { background: linear-gradient(180deg, #7a0d0d, #1c0606 70%); }
 .sl.vault .sl-cab { background: linear-gradient(180deg, #2a2a33, #0b0b10 70%); }
-.pt-sym { display: inline-block; width: 34px; height: 34px; vertical-align: middle; } .pt-sym svg { width: 100%; height: 100%; }
+.pt-sym { display: inline-block; width: 34px; height: 34px; vertical-align: middle; } .pt-sym svg, .pt-sym i.sym { width: 100%; height: 100%; }
 .sl-pay td .pt-sym { width: 40px; height: 40px; }
 .sl-over { position: absolute; top: 0; left: 0; right: 0; min-height: 100%; z-index: 20; display: none; flex-direction: column; gap: .5rem; padding: .7rem; border-radius: 18px; background: rgba(8, 6, 4, .96); box-shadow: 0 10px 30px rgba(0, 0, 0, .6); }
 .sl-over.show { display: flex; animation: overin .25s ease-out; }
@@ -844,7 +846,7 @@ body[data-screen="table"] #toasts, body[data-screen="slots"] #toasts, body[data-
 
 /* drawn portraits */
 .pt { display: inline-block; width: 100%; height: 100%; border-radius: 50%; overflow: hidden; line-height: 0; vertical-align: middle; }
-.pt svg { width: 100%; height: 100%; display: block; }
+.pt svg, .bust { width: 100%; height: 100%; display: block; object-fit: cover; }
 .portrait { overflow: hidden; padding: 0; background: #223; }
 .seat-face, .pk-face, .duel-face { overflow: hidden; }
 .mi .pt { width: 38px; height: 38px; }
@@ -867,7 +869,7 @@ body[data-screen="table"] #toasts, body[data-screen="slots"] #toasts, body[data-
 .lk-prev { position: sticky; top: -1px; z-index: 2; }
 
 /* game crests */
-.ga { display: inline-block; line-height: 0; flex: none; } .ga svg { width: 100%; height: 100%; display: block; }
+.ga { display: inline-block; line-height: 0; flex: none; } .ga svg, .ga i { width: 100%; height: 100%; display: block; } .ga i { background-size: 500% 200%; }
 .tt-title:has(.tt-ga) { display: grid; grid-template-columns: auto 1fr; column-gap: .5rem; align-items: center; }
 .tt-title .tt-ga { grid-column: 1; grid-row: 1 / span 2; width: 36px; height: 36px; filter: drop-shadow(0 1px 2px rgba(0, 0, 0, .5)); }
 .tt-title:has(.tt-ga) > b, .tt-title:has(.tt-ga) > span:not(.ga) { grid-column: 2; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -1072,3 +1074,5 @@ body.jittery .hud { animation: hr-jitter .18s linear infinite; }
 body[data-screen="title"] { overflow-x: clip; }
 .title.mer .slot { background: rgba(23, 19, 29, .88); backdrop-filter: blur(4px); }
 @media (prefers-reduced-motion: reduce) { .mer-rain, .mer-beacon, .title.mer h1 .flk { animation: none; } }
+/* the whole machine and its buttons fit on a wide screen: the cells are square, so the width follows from the height left over */
+@media (min-width: 700px) { .sl-cab { width: 100%; max-width: max(420px, calc((100vh - 400px) * 1.62)); margin-inline: auto; } .sl-ctl { width: 100%; max-width: max(420px, calc((100vh - 400px) * 1.62)); margin-inline: auto; } }

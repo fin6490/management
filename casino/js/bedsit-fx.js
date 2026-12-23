@@ -47,6 +47,18 @@ const L3FX = (() => {
     const grip = new THREE.Group(); grip.position.set(-k * .004, -.047, -.072); g.add(grip); // what's held in it
     return { g, fingers, th, grip, k, now: { p: [k * .26, -.6, -.3], r: [.3, 0, -k * .5], c: .4, o: .3 }, v: { p: [0, 0, 0], r: [0, 0, 0], c: 0, o: 0 } };
   }
+  // the sculpted pair (the-meridian/art/hands.py), hung on the same joints. rest: how the fingers lay while it was being made
+  function wear(set) {
+    if (!F) return;
+    for (const H of [F.R, F.L]) {
+      const k = H.k, parts = set.side(k), old = []; H.g.traverse(o => { if (o.isMesh) { let p = o; while (p && p !== H.grip) p = p.parent; if (!p) old.push(o); } }); for (const o of old) o.visible = false;
+      const X = new THREE.Vector3(1, 0, 0), Y = new THREE.Vector3(0, 1, 0), Q = (v, a) => new THREE.Quaternion().setFromAxisAngle(v, a), one = new THREE.Vector3(1, 1, 1), bones = [H.g], inv = [new THREE.Matrix4()];
+      const chain = (js, qs) => { const M = new THREE.Matrix4(); js.forEach((j, i) => { M.multiply(new THREE.Matrix4().compose(j.position, qs[i], one)); bones.push(j); inv.push(M.clone().invert()); }); };
+      H.fingers.forEach((j, f) => chain(j, [Q(Y, -k * .075 * (f - 1.4)).multiply(Q(X, -.10)), Q(X, -.16), Q(X, -.10)])); chain(H.th, [Q(X, -.15).multiply(Q(Y, k * .7)), Q(X, -.1)]);
+      const skin = set.mat(.55); skin.color = F.skin.color; const h = new THREE.SkinnedMesh(parts.hand, skin), sl = new THREE.Mesh(parts.sleeve, set.mat(.96)); H.g.add(h, sl); h.bind(new THREE.Skeleton(bones, inv), new THREE.Matrix4());
+      for (const o of [h, sl]) { o.layers.set(2); o.frustumCulled = false; o.castShadow = false; }
+    }
+  }
   // p: where the wrist is, r: how it's turned, c: how far the fingers curl, o: the thumb
   const POSE = {
     down: { p: [.27, -.52, -.3], r: [.5, .1, -.6], c: .45, o: .3 }, walk: { p: [.25, -.335, -.33], r: [.45, .12, -1.0], c: .55, o: .3 },
@@ -160,7 +172,7 @@ const L3FX = (() => {
   function picture() {
     const R = G.renderer; if (!R.capabilities.isWebGL2) return null;
     const quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2)), sc = new THREE.Scene(), cam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1); quad.frustumCulled = false; sc.add(quad);
-    const rt = (w, h, ms) => { const o = { minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, format: THREE.RGBAFormat }, T = ms ? new THREE.WebGLMultisampleRenderTarget(w, h, o) : new THREE.WebGLRenderTarget(w, h, o); T.texture.generateMipmaps = false; return T; };
+    const rt = (w, h, ms) => { const o = { minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, format: THREE.RGBAFormat }, T = new THREE.WebGLRenderTarget(w, h, ms ? { ...o, samples: 4 } : o); T.texture.generateMipmaps = false; return T; };
     const mat = (fs, u) => new THREE.ShaderMaterial({ uniforms: u, depthTest: false, depthWrite: false, toneMapped: false, vertexShader: 'varying vec2 v; void main(){ v = uv; gl_Position = vec4(position.xy, 0., 1.); }', fragmentShader: 'varying vec2 v;\n' + fs });
     const main = rt(4, 4, true); main.texture.encoding = THREE.sRGBEncoding; const a = rt(4, 4), b = rt(4, 4);
     // what's bright, small; blurred one way and then the other; laid back over the picture
@@ -244,5 +256,5 @@ const L3FX = (() => {
     if (!G || !F) return; const g = G; g.busy++; F.R.to = F.L.to = 'floor'; F.cam = { p: -.15, r: .12 }; g.jolt = 1.2; await wait(700); if (G !== g) return; SFX.thud && SFX.thud(); F.cam = { p: -.1, r: .3, fast: 6 }; await glide({ eye: .85 }, 420); if (G !== g) return;
     F.cam = { p: .05, r: 1.25, fast: 5 }; await glide({ eye: .2, pitch: 0 }, 520); if (G !== g) return; SFX.thud && SFX.thud(); g.jolt = .5; F.R.to = 'reach'; F.L.to = null; await wait(900); if (G === g) g.busy = Math.max(0, g.busy - 1);
   }
-  return { attach, detach, frame, draw, day, knock, fall, play, reach, peer, drink, tea, pills, remote, phone, page, put, typing, toss, get F() { return F; } };
+  return { attach, detach, wear, frame, draw, day, knock, fall, play, reach, peer, drink, tea, pills, remote, phone, page, put, typing, toss, get F() { return F; } };
 })();

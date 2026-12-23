@@ -31,7 +31,7 @@
 			const parameters = {
 				minFilter: THREE.LinearFilter,
 				magFilter: THREE.LinearFilter,
-				format: THREE.RGBFormat
+				format: THREE.RGBAFormat, samples: options.samples || 0
 			};
 			const renderTarget = new THREE.WebGLRenderTarget( textureWidth, textureHeight, parameters );
 

@@ -79,16 +79,19 @@ const R3 = (() => {
     ISOART.floor(g, kind, v, TW, TH);
     return (floorCache[key] = c);
   }
+  const photo = () => typeof ISOPIC !== 'undefined' && !low() ? ISOPIC.on : null; // is this place photographed (isopic.js), and has it arrived?
   function drawFloor(t) {
     const [x0, y0] = toWorld(0, 0), [x1, y1] = toWorld(W, H), [x2, y2] = toWorld(W, 0), [x3, y3] = toWorld(0, H);
     const minX = Math.max(0, Math.floor(Math.min(x0, x1, x2, x3)) - 1), maxX = Math.min(M.w - 1, Math.ceil(Math.max(x0, x1, x2, x3)) + 1);
     const minY = Math.max(0, Math.floor(Math.min(y0, y1, y2, y3)) - 1), maxY = Math.min(M.h - 1, Math.ceil(Math.max(y0, y1, y2, y3)) + 1);
     const tw = TW * zoom, th = TH * zoom;
-    for (let y = minY; y <= maxY; y++) for (let x = minX; x <= maxX; x++) {
+    const tiles = () => { for (let y = minY; y <= maxY; y++) for (let x = minX; x <= maxX; x++) {
       const k = M.floor[y * M.w + x]; if (k == null || k === 'none') continue;
       const [sx, sy] = toScreen(x, y);
       ctx.drawImage(floorTile(k, (hash(x, y, 7) * 4) | 0), sx - tw / 2, sy, tw + .6, th + .6);
-    }
+    } };
+    if (photo()) { ISOPIC.ground(ctx, cam, zoom, W, H, tiles); return; } // photographed: the paint on the road is in the picture
+    tiles();
     for (const d of M.decals) { const [sx, sy] = toScreen(d.x, d.y); if (sx > -200 && sx < W + 200 && sy > -200 && sy < H + 200) { ctx.save(); ctx.translate(sx, sy); ctx.scale(zoom, zoom); d.draw(ctx, t); ctx.restore(); } }
   }
   // everything that stands up, back to front. Buildings and furniture are boxes on the floor; people
@@ -96,8 +99,9 @@ const R3 = (() => {
   // they're in front of and before every one they're behind, so you stand behind a bar, not on it.
   function drawStanding(t) {
     const boxes = [], points = [];
-    const [px, py] = toScreen(P.x, P.y, 0);
-    for (const c of M.cubes.values()) { const [sx, sy] = toScreen(c.x + .5, c.y + .5); if (sx < -TW * 2 * zoom || sx > W + TW * 2 * zoom || sy < -40 * zoom || sy > H + (c.h * V + TH * 2) * zoom) continue; boxes.push({ d: c.x + c.y + 1.5, c, b: [c.x, c.y, c.x + 1, c.y + 1] }); }
+    const [px, py] = toScreen(P.x, P.y, 0), pic = photo();
+    if (pic) for (const s of pic.strips) if (ISOPIC.inView(s.it, cam, zoom, W, H) && Math.abs((s.k * 32 + 16 - cam.x) * zoom) < W / 2 + 60 * zoom) boxes.push({ d: s.d, s, c: s.c, b: [s.c.x, s.c.y, s.c.x + 1, s.c.y + 1] });
+    for (const c of M.cubes.values()) { if (pic && pic.blocks.has(c.id)) continue; const [sx, sy] = toScreen(c.x + .5, c.y + .5); if (sx < -TW * 2 * zoom || sx > W + TW * 2 * zoom || sy < -40 * zoom || sy > H + (c.h * V + TH * 2) * zoom) continue; boxes.push({ d: c.x + c.y + 1.5, c, b: [c.x, c.y, c.x + 1, c.y + 1] }); }
     for (const th of M.things) {
       if (th.hidden) continue;
       if (th.kind === 'person' || th.kind === 'demon') { points.push({ d: th.x + th.y, th, x: th.x, y: th.y }); continue; }
@@ -106,7 +110,7 @@ const R3 = (() => {
       const d = th.kind === 'wall' ? th.x + th.y - .2 : (th.o && th.o.depth != null ? th.o.depth : th.box ? th.box[2] + th.box[3] - .5 : rail ? rail[2] + rail[3] - .5 : th.x + th.y + .5);
       const b = th.kind === 'wall' ? null : th.box || th.foot || rail || (UPRIGHT.has(th.kind) ? [th.x - .2, th.y - .2, th.x + .2, th.y + .2] : null);
       // a stool, a chair, a bin: placed in front of or behind the long things round it (a bar, a counter, a building) the way people are, not by one depth number
-      if (b && th.kind !== 'wall' && !(th.o && th.o.depth != null) && b[2] - b[0] <= 1.2 && b[3] - b[1] <= 1.2) { points.push({ d, th, x: (b[0] + b[2]) / 2, y: (b[1] + b[3]) / 2 }); continue; }
+      if (b && th.kind !== 'wall' && !(th.o && th.o.depth != null) && b[2] - b[0] <= 1.2 && b[3] - b[1] <= 1.2) { points.push({ d: SEAT.has(th.kind) ? th.x + th.y - .3 : d, th, x: (b[0] + b[2]) / 2, y: (b[1] + b[3]) / 2 }); continue; } // whoever's on a seat is drawn over it
       boxes.push({ d, th, b });
     }
     points.push({ d: P.x + P.y, me: true, x: P.x, y: P.y });
@@ -120,7 +124,9 @@ const R3 = (() => {
       if (p.th && p.th.top && p.th.top()) { list.push(p); continue; } // something that shows through walls
       let lo = 0, hi = list.length, at = list.findIndex(it => it.d > p.d); if (at < 0) at = list.length;
       for (let i = 0; i < list.length; i++) {
-        const b = list[i].b; if (!b || p.x < b[0] - 3 || p.x > b[2] + 3 || p.y < b[1] - 3 || p.y > b[3] + 3) continue;
+        const b = list[i].b; if (list[i].s) { // a strip of a building: only matters if you're in the same upright slice of the screen, and then it's simply nearer or further
+          const s = list[i].s, u = p.x - p.y; if (Math.abs(u - s.k - .5) > 1.1) continue; if (p.x + p.y > s.c.x + s.c.y + 2 - Math.abs(Math.max(s.k, Math.min(s.k + 1, u)) - (s.c.x - s.c.y))) lo = Math.max(lo, i + 1); else hi = Math.min(hi, i); continue; }
+        if (!b || p.x < b[0] - 3 || p.x > b[2] + 3 || p.y < b[1] - 3 || p.y > b[3] + 3) continue;
         const front = p.x >= b[2] - .05 || p.y >= b[3] - .05, behind = p.x <= b[0] + .05 || p.y <= b[1] + .05;
         if (front && !(behind && (b[0] - p.x) + (b[1] - p.y) > (p.x - b[2]) + (p.y - b[3]))) lo = Math.max(lo, i + 1);
         else if (behind) hi = Math.min(hi, i);
@@ -134,24 +140,31 @@ const R3 = (() => {
       if (it.c) {
         const c = it.c, [sx, sy] = toScreen(c.x, c.y);
         // see-through if it stands between you and the camera
-        if (it.d > P.x + P.y + .3) { const ddx = Math.abs(sx - px) / (TW * 2.4 * zoom); if (ddx < 1 && py - 40 * zoom < sy + TH * zoom && py + 20 * zoom > sy - c.h * V * zoom) ctx.globalAlpha = .18 + .5 * ddx * ddx; } // a cutaway round you
-        ISOART.cube(ctx, c, M, sx, sy, zoom, TW, TH, V, t);
+        if (it.d > P.x + P.y + .3) { const ddx = Math.abs(sx - px) / (TW * 2.4 * zoom); const over = Math.min(1, (py + 90 * zoom - (sy - c.h * V * zoom)) / (110 * zoom)); if (ddx < 1 && over > 0 && py - 40 * zoom < sy + TH * zoom) ctx.globalAlpha = 1 - .82 * (1 - ddx * ddx) * over; } // a cutaway round you
+        if (!(it.s && ISOPIC.strip(ctx, it.s, cam, zoom, W, H))) ISOART.cube(ctx, c, M, sx, sy, zoom, TW, TH, V, t);
       } else {
         const th = it.th, [sx, sy] = toScreen(th.x, th.y);
         if (th.kind === 'person' && th.o.sit && th.o._seat == null) th.o._seat = !M.things.some(q => ['stool', 'chair', 'sofa', 'booth', 'pew', 'bench', 'benchy'].includes(q.kind) && (([a, b, c, d]) => th.x > a - .35 && th.x < c + .35 && th.y > b - .35 && th.y < d + .35)(q.box || [q.x - .3, q.y - .3, q.x + .3, q.y + .3])); // seated on nothing? bring a stool
-        if (th.kind === 'person') { ISOART.person(ctx, sx, sy, zoom, th.o, th.face, t + th.phase, th.o.walking ? t * 9 : 0, V); }
+        const ph = pic && pic.at.get(th);
+        if (ph === 'ground') { ctx.restore(); continue; }
+        if (ph) { const [dx, dy] = th.kind === 'wall' ? [0, 0] : iso(th.x - ph.tx, th.y - ph.ty); if (ISOPIC.item(ctx, ph, cam, zoom, W, H, dx, dy)) { ctx.restore(); continue; } }
+        else if (pic && th.kind !== 'person' && th.kind !== 'wall' && !th.draw && ISOPIC.loose(ctx, th, sx, sy, zoom)) { ctx.restore(); continue; }
+        if (th.kind === 'person' && !low() && typeof ISOPIC !== 'undefined' && ISOPIC.person(ctx, sx, sy, zoom, th.o, th.face, t + th.phase, th.o.walking ? t * 9 : 0, false, th.x, th.y, lamp && lamp())) { if (th.o.name && th.o.showName) { ctx.font = `${10 * zoom}px Georgia`; ctx.textAlign = 'center'; ctx.fillStyle = 'rgba(232,213,160,.8)'; ctx.fillText(th.o.name, sx, sy - 84 * zoom); } }
+        else if (th.kind === 'person') { ISOART.person(ctx, sx, sy, zoom, th.o, th.face, t + th.phase, th.o.walking ? t * 9 : 0, V); }
         else if (th.kind === 'wall') ISOART.wall(ctx, th, toScreen, zoom, TW, TH, V, t);
-        else if (th.draw) th.draw(ctx, sx, sy, zoom, t);
+        else if (th.draw) { if (pic && th.kind !== 'fx') ISOPIC.live(ctx, sx, sy, zoom, th.x, th.y, (c, x, y) => th.draw(c, x, y, zoom, t)); else th.draw(ctx, sx, sy, zoom, t); }
+        else if (pic && !['steam', 'glint', 'sign'].includes(th.kind)) ISOPIC.live(ctx, sx, sy, zoom, th.x, th.y, (c, x, y) => ISOART.prop(c, th.kind, x, y, zoom, th.o, t, TW, TH, V, th));
         else ISOART.prop(ctx, th.kind, sx, sy, zoom, th.o, t, TW, TH, V, th);
       }
       ctx.restore();
     }
   }
+  const SEAT = new Set(['stool', 'chair', 'barstool', 'wheelchair']);
   const UPRIGHT = new Set(['stool', 'chair', 'bin', 'lamp', 'plant', 'hydrant', 'mailbox', 'trafficlight', 'stopsign', 'floorlamp', 'ivstand', 'coatrack', 'cafetable', 'grave', 'tree', 'phone', 'column']); // small things that stand up, with no footprint of their own
   function drawMe(t) {
     const [sx, sy] = toScreen(P.x, P.y);
     ctx.save(); if (P.hidden) ctx.globalAlpha = .22; // tucked in somewhere (night.js)
-    ISOART.person(ctx, sx, sy, zoom, me(), P.dir, t, P.moving ? P.step : 0, V, true); ctx.restore();
+    if (low() || typeof ISOPIC === 'undefined' || !ISOPIC.person(ctx, sx, sy, zoom, me(), P.dir, t, P.moving ? P.step : 0, true, P.x, P.y, lamp && lamp())) ISOART.person(ctx, sx, sy, zoom, me(), P.dir, t, P.moving ? P.step : 0, V, true); ctx.restore();
   }
   function me() {
     const L = typeof Looks !== 'undefined' ? Looks.get() : {}; const s = typeof Looks !== 'undefined' ? Looks.sprite(L) : {};
@@ -159,6 +172,7 @@ const R3 = (() => {
   }
   // night: darkness with the lights cut out of it, then their colour laid over the top
   function drawLight(t) {
+    if (photo()) return ISOPIC.light(ctx, dark, dctx, W, H, zoom, toScreen, t, lamp, P, false);
     const amb = M.info.dark != null ? M.info.dark : .55; if (amb <= 0 && !M.lights.length) return;
     dctx.globalCompositeOperation = 'source-over'; dctx.clearRect(0, 0, W, H);
     dctx.fillStyle = M.info.darkColor || 'rgba(6,9,22,1)'; dctx.globalAlpha = amb; dctx.fillRect(0, 0, W, H); dctx.globalAlpha = 1;
@@ -344,7 +358,7 @@ const R3 = (() => {
     M = null; area = name;
     const info = build(api, (w, h, fill) => (M = newMap(w, h, fill))) || {};
     if (!M) M = newMap(10, 10, 'concrete');
-    M.info = info;
+    M.info = info; if (typeof ISOPIC !== 'undefined') { if (!low()) ISOPIC.enter(name, M); else ISOPIC.leave(); }
     const sp = typeof at === 'string' ? (info.entries && info.entries[at]) || info.spawn : at || info.spawn || [1, 1, 0];
     P.x = sp[0]; P.y = sp[1]; P.yaw = sp[2] || 0; P.vx = P.vy = 0;
     const [cx, cy] = iso(P.x, P.y, 1); cam.x = cx; cam.y = cy;

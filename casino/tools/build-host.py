@@ -23,7 +23,7 @@ bridge = sys.argv[4] if len(sys.argv) > 4 else '../bridge.js'
 if os.path.exists(out):
     shutil.rmtree(out)
 os.makedirs(out)
-for d in ('css', 'js', 'icons', 'vendor'):
+for d in ('css', 'js', 'icons', 'vendor', 'assets'):
     shutil.copytree(os.path.join(root, d), os.path.join(out, d))
 
 html = open(os.path.join(root, 'index.html')).read()
