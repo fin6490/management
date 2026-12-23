@@ -1239,7 +1239,7 @@ const World = (() => {
       if (q.story) { c.fillStyle = '#ffe066'; c.font = `bold ${7 * u}px sans-serif`; c.textAlign = 'center'; c.fillText('!', sx(q.fx + .5), sy(q.fy) - hy * u + Math.sin(now / 200) * u); }
     }
     over(Infinity);
-    if (art) for (const pr of m.props) if (pr.type === 'slot') { const k = .5 + .5 * Math.sin(now / 260 + pr.y * 2.1), X = sx(pr.x + .6), Y = sy(pr.y - .72), g = c.createRadialGradient(X, Y, 0, X, Y, TS * .5); g.addColorStop(0, `rgba(${['255,120,90', '255,220,120', '120,255,160'][(Math.floor(now / 900) + pr.y) % 3]},${.5 * k})`); g.addColorStop(1, 'rgba(255,200,120,0)'); c.fillStyle = g; c.fillRect(X - TS / 2, Y - TS / 2, TS, TS); } // the lamps on the machines
+    if (art) for (const pr of m.props) if (pr.type === 'slot' && pr.y % 2) { const k = .5 + .5 * Math.sin(now / 260 + pr.y * 2.1), X = sx(pr.x + .6), Y = sy(pr.y - 1), g = c.createRadialGradient(X, Y, 0, X, Y, TS * .5); g.addColorStop(0, `rgba(${['255,120,90', '255,220,120', '120,255,160'][(Math.floor(now / 900) + pr.y) % 3]},${.5 * k})`); g.addColorStop(1, 'rgba(255,200,120,0)'); c.fillStyle = g; c.fillRect(X - TS / 2, Y - TS / 2, TS, TS); } // the lamps on the machines
     for (const c0 of m.caseSpots || []) { // something worth a closer look
       if (c0.board) { // a dartboard on the wall, with an oche line on the floor
         const bx = sx(c0.x + .5), by = sy(c0.y + .45);
