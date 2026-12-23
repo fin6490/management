@@ -294,13 +294,16 @@ const Slots = (() => {
       h('div.table-top', el.back = h('button.btn.ghost.sm', { onclick: () => { if (!busy) { auto = 0; Router.go('world'); } } }, '← Leave'),
         h('div.tt-title', h('b', m.name), h('span', `${App.inReality() ? 'The Meridian' : App.inLaptop() ? 'LuckyStrike.bet' : VENUES[V].name} · ${m.tag}`)), h('button.btn.ghost.sm', { onclick: paytable }, 'Paytable')),
       el.meters = h('div.sl-meters'),
-      h('div.sl-cab', h('div.sl-marquee', m.name), el.jps = h('div.sl-jps'), reels, el.over = h('div.sl-over'), el.banner = h('div.sl-banner'), el.msg = h('div.sl-msg', 'Good luck!')),
+      h('div.sl-cab', h('div.sl-marquee', m.name), el.jps = h('div.sl-jps'), reels, el.over = h('div.sl-over'), el.banner = h('div.sl-banner'), el.msg = h('div.sl-msg', 'Good luck!'),
       h('div.sl-ctl',
         h('div.sl-bet', h('button.btn.sm', { onclick: () => setBet(-1), 'aria-label': 'Lower bet' }, '−'), el.bet = h('b'), h('button.btn.sm', { onclick: () => setBet(1), 'aria-label': 'Raise bet' }, '+')),
         el.spin = h('button.btn.primary.sl-spin', { onclick: () => spin() }, 'SPIN', h('kbd', 'Space')),
         el.auto = h('button.btn.sl-auto', { onclick: toggleAuto }, 'Auto'),
-        el.gamble = h('button.btn.ghost.sl-gamble', { onclick: gamble, hidden: true }, '🃏 Gamble')),
+        el.gamble = h('button.btn.ghost.sl-gamble', { onclick: gamble, hidden: true }, '🃏 Gamble'))),
       el.heat = h('p.small.sl-heat')));
+    // on a short screen, open with the buttons in view and let the sign on top go under the bar
+    requestAnimationFrame(() => { const c = el && el.msg.parentElement, r = c && c.getBoundingClientRect(); if (r && r.bottom > innerHeight) scrollBy(0, r.bottom - innerHeight + 2); });
+    { const m = el.msg; new MutationObserver(() => m.classList.toggle('long', m.textContent.length > 36)).observe(m, { childList: true, characterData: true, subtree: true }); } // the message window is one line tall, or two small ones
     showGrid(mach.view(mach.stops(Math.random)));
     renderMeters(); renderBet();
   }

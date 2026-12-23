@@ -139,8 +139,8 @@ const Screens = {
       try { await App.importSave(f, slot); Router.go('world'); UI.toast('Save imported', 'good'); } catch (err) { UI.toast('Import failed: ' + err.message, 'warn'); }
     } });
     main.append(h('div.title.mer',
-      h('div.mer-scene', { 'aria-hidden': 'true', html: Screens.skyline() }), h('div.mer-rain', { 'aria-hidden': 'true' }),
-      h('div.mer-sign', h('small', 'THE'), h('h1', { 'aria-label': 'The Meridian' }, ...'MERIDIAN'.split('').map((c, i) => h('span' + (i === 3 ? '.flk' : ''), c))), h('span.mer-sub', 'a casino story')),
+      h('div.mer-scene', { 'aria-hidden': 'true' }, h('i'), h('i.out')), h('div.mer-rain', { 'aria-hidden': 'true' }),
+      h('h1', { 'aria-label': 'The Meridian' }, 'THE MERIDIAN'),
       h('div.mer-say', h('p.tagline', 'Pay off Sal\'s debt. Beat the house. Find out what really happened to Sal.'),
         h('p.greeting', Me.greeting())),
       h('div.slots', slots.map(slotRow)),
@@ -373,22 +373,6 @@ const Screens = {
         rows.map(r => h('tr', r.map((c, i) => h(i ? 'td.num' : 'td', c)))))));
   },
 
-  // the title's night: a city of lit windows, and the Meridian's tower in the middle with its sign
-  skyline() {
-    let seed = 17; const r = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
-    let out = '', x = 0;
-    while (x < 1200) {
-      const w = 40 + r() * 70, hh = 90 + r() * 170, mid = x > 520 && x < 680;
-      if (mid) { x = 680; continue; }
-      out += `<rect x="${x}" y="${400 - hh}" width="${w}" height="${hh}" fill="#0c0b16"/>`;
-      for (let wy = 400 - hh + 12; wy < 392; wy += 14) for (let wx = x + 6; wx < x + w - 8; wx += 11) if (r() < .28) out += `<rect x="${wx.toFixed(0)}" y="${wy.toFixed(0)}" width="5" height="7" fill="${r() < .8 ? '#e8b860' : '#8ab0ff'}" opacity="${(.35 + r() * .6).toFixed(2)}"/>`;
-      x += w + 2;
-    }
-    // the tower
-    out += `<rect x="540" y="60" width="120" height="340" fill="#100e1c"/><rect x="560" y="40" width="80" height="24" fill="#100e1c"/><rect x="596" y="8" width="8" height="34" fill="#100e1c"/><circle cx="600" cy="8" r="4" fill="#ff3a3a" class="mer-beacon"/>`;
-    for (let wy = 80; wy < 392; wy += 16) for (let wx = 552; wx < 650; wx += 12) if (r() < .45) out += `<rect x="${wx}" y="${wy}" width="6" height="9" fill="#f0c070" opacity="${(.3 + r() * .7).toFixed(2)}"/>`;
-    return `<svg viewBox="0 0 1200 400" preserveAspectRatio="xMidYMax slice"><defs><linearGradient id="mersky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#05040c"/><stop offset=".6" stop-color="#1c1030"/><stop offset="1" stop-color="#4a1a2a"/></linearGradient></defs><rect width="1200" height="400" fill="url(#mersky)"/>${out}<rect y="396" width="1200" height="4" fill="#ff3a5a" opacity=".25"/></svg>`;
-  },
   // one line about a saved game
   slotLine(s) {
     if (!s) return 'Empty';
