@@ -8,12 +8,13 @@ one based on how it felt.
 | --- | --- |
 | `index.html` | The page: screens, timers, storage |
 | `engine.js` | The training logic: exercises, sessions, progression, rescheduling, calendar files |
-| `widget/` | The Android home screen widget, a separate private artifact |
-| `test.js` | Checks for the logic. Run `node workout/test.js` |
+| `widget/` | The Android home screen widget. It pairs with the older version of this app that ran inside Claude, not with this one |
+| `test.js` | Checks for the logic. Run `node test.js` |
 
-It runs as a private Claude artifact. There, the log is saved to the owner's account (`db`, `user`), the coach asks
-Claude (`sample`), the widget is linked through Google Drive (`mcp`), and calendar files can be saved (`downloads`).
-Opened as a plain file it still works, with the log kept in that browser and without the coach or the link.
+It is the Workout tab of Our Time. The log is saved to the owner's private space online (`openPrivate()` in
+`../js/store.js`), the coach asks Claude through the `fam-coach` function, and `share()` puts each session's name, day,
+time and done mark on the family calendar. With no family set up it still works, with the log kept in that browser
+and without the coach.
 
 **Progress** is never stored. It is replayed from the log each time, so fixing or deleting an old session corrects
 everything after it.
@@ -23,8 +24,3 @@ the week, and add new exercises. It only proposes: `clean()` in `engine.js` thro
 session, date or exercise and caps jumps in weight or distance, and nothing changes until it is accepted. Accepted
 training changes are a dated list in the settings (`coach`) that `replay()` lays over the log, so taking one out puts
 everything back. `brief()` is exactly what Claude is sent. Body weight and waist are never in it.
-
-**The app and widget** share one small private file in the owner's Google Drive. The data is JSON in the file's
-description: the app writes the plan, done days and times (`linkOut()`), the widget appends taps, and the app takes each
-tap in once (`linkIn()`). Weights, waist, lifts and notes are never in it. The file's id is not in this repository:
-replace `DRIVE_FILE_ID` in `index.html` and `widget/widget.js` in the copies that go into the artifacts.

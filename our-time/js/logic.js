@@ -202,13 +202,21 @@ const plain = t => t.toLowerCase().replace(/[^a-z0-9 ]/g, '').trim().replace(/oe
 export const sameItem = (a, b) => plain(a) === plain(b);
 export const wanted = items => items.filter(i => i.on !== false);
 
-// What has to change on the list to add these. Something already on it isn't added twice, and a usual that is off comes back.
-export function addToList(items, titles, extra = {}) {
+// What has to change on the list to add these. Something already on it isn't added twice, and a usual that is off comes
+// back. When a second dinner needs the same thing, the list says so: "1 onion, x2, for Chilli, Fajitas".
+export function addToList(items, titles, { from = '', ...extra } = {}) {
   const out = [];
   for (const title of titles) {
-    const old = items.find(i => sameItem(i.title, title));
-    if (old && old.on !== false && !old.got || out.some(o => sameItem(o.title, title))) continue;
-    out.push(old ? { ...old, ...extra, on: true, got: false } : { title, aisle: guessAisle(title), on: true, got: false, staple: false, ...extra });
+    const i = out.findIndex(o => sameItem(o.title, title));
+    const old = i >= 0 ? out[i] : items.find(o => sameItem(o.title, title));
+    if (old && old.on !== false && !old.got) {
+      const dinners = (old.from || '').split(', ').filter(Boolean);
+      if (!from || dinners.includes(from)) continue;
+      const times = !dinners.length ? old.qty : !old.qty ? 'x2' : old.qty.replace(/^x(\d+)$/, (_, n) => `x${Number(n) + 1}`);
+      const next = { ...old, from: [...dinners, from].join(', '), qty: times || '' };
+      if (i >= 0) out[i] = next; else out.push(next);
+    } else out.push(old ? { ...old, ...extra, from, qty: old.staple ? old.qty : '', on: true, got: false }
+      : { title, aisle: guessAisle(title), on: true, got: false, staple: false, from, ...extra });
   }
   return out;
 }

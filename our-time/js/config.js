@@ -1,3 +1,4 @@
-// Filled in once the shared database is set up. While empty, the app works on this phone only.
-export const SUPABASE_URL = '';
-export const SUPABASE_KEY = ''; // the publishable key, which is safe to be public
+// The shared database. The key is the publishable one, which is meant to be public: without a
+// family's own secret code it opens nothing.
+export const SUPABASE_URL = 'https://alysrhsucjhsrfhdkyco.supabase.co';
+export const SUPABASE_KEY = 'sb_publishable_E_EejJmRsdF6mJBAlDiK-Q_Y4NM8kt_';

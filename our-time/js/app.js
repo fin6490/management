@@ -406,13 +406,15 @@ function mealsView() {
           className: 'primary wide', onclick: () => {
             const chosen = ui.meals.meals.filter(m => m.pick);
             ui.meals = null;
-            const need = [];
-            chosen.forEach(m => { saveMeal(m.date, m.title, m.ingredients, undefined, false); need.push(...m.ingredients.map(i => [i, m.title])); });
-            const change = [];
-            need.forEach(([i, title]) => change.push(...L.addToList([...S.list('shop'), ...change], [i], { by: me(), from: title })));
-            change.forEach(i => S.save('shop', i));
+            chosen.forEach(m => saveMeal(m.date, m.title, m.ingredients, undefined, false));
+            let list = S.list('shop');
+            chosen.forEach(m => { // one dinner at a time, so a second onion is noticed
+              const change = L.addToList(list, m.ingredients, { by: me(), from: m.title });
+              change.forEach(i => S.save('shop', i));
+              list = S.list('shop');
+            });
             render();
-            toast(`${chosen.length} planned, ${change.length} added to the shopping list`);
+            toast(`${chosen.length} planned, shopping list updated`);
           },
         }, 'Use the ticked ones and add the shopping'),
         h('button', { className: 'wide', onclick: () => { ui.meals = null; render(); } }, 'No thanks'),

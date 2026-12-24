@@ -84,6 +84,15 @@ test('the shopping list never doubles up, and usuals come back', () => {
   assert.deepEqual(change.map(i => [i.id, i.title, i.on, i.got]), [[2, 'Milk', true, false], [3, 'Apples', true, false], [undefined, 'Rice', true, false]]);
 });
 
+test('two dinners that need an onion need two onions', () => {
+  let list = L.addToList([], ['1 onion', 'Mince'], { from: 'Chilli' }).map((i, n) => ({ ...i, id: n }));
+  const again = L.addToList(list, ['1 onion', 'Wraps'], { from: 'Fajitas' });
+  assert.deepEqual(again.map(i => [i.id, i.title, i.qty, i.from]), [[0, '1 onion', 'x2', 'Chilli, Fajitas'], [undefined, 'Wraps', undefined, 'Fajitas']]);
+  assert.equal(L.addToList([again[0]], ['1 onion'], { from: 'Pasta' })[0].qty, 'x3');
+  assert.equal(L.addToList(list, ['1 onion'], { from: 'Chilli' }).length, 0, 'saving the same dinner again changes nothing');
+  assert.equal(L.addToList(list, ['1 onion']).length, 0);
+});
+
 test('the shop falls on the right day', () => {
   assert.equal(L.nextWeekday(6, '2026-12-24'), '2026-12-26');
   assert.equal(L.nextWeekday(4, '2026-12-24'), '2026-12-24');
