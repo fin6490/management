@@ -1212,3 +1212,8 @@ x-i { display: inline-block; width: 1.32em; height: 1.32em; margin: -.16em 0; ve
 /* the trophy room: small cases, several to a row */
 .trophies .shopgrid { grid-template-columns: repeat(auto-fill, minmax(min(150px, 44%), 1fr)); gap: .6rem; } .trophies .shopgrid .item { padding-bottom: .6rem; gap: .25rem; } .trophies .shopgrid .item > :not(.item-i) { margin-inline: .65rem; } .trophies .shopgrid .item .item-i { height: 4.6rem; font-size: 2.5rem; border-bottom-width: 2px; } .trophies .shopgrid .item p { font-size: .76rem; } .trophies .shopgrid .item b { font-size: .9rem; }
 .trophies .shopgrid .item.dim { opacity: 1; } .trophies .shopgrid .item.dim > :not(.item-i) { opacity: .62; } .trophies .shopgrid .item.dim .item-i { filter: grayscale(.75) brightness(.6); }
+/* the town map on a phone: every place as a button, under the picture */
+.town-go { display: grid; grid-template-columns: repeat(3, 1fr); gap: .35rem; width: 100%; } .town-go .btn { padding: .5rem .2rem; font-size: .8rem; min-height: 40px; white-space: nowrap; } .town-go .btn.next { border-color: #ffd25a; color: #ffd25a; }
+/* the district's name: one line, below the buttons on a phone */
+.w-area { white-space: nowrap; }
+@media (max-width: 520px) { .w-right .w-area { position: absolute; right: 0; top: 46px; font-size: .9rem; padding: .3rem .7rem; } }

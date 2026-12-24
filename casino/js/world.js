@@ -1452,13 +1452,13 @@ const World = (() => {
 
   // the whole town at a glance, with a you-are-here marker
   function townMap() {
-    const m = getMap('town'), wpx = Math.min(innerWidth - 48, 640), k = wpx / (m.w * T);
-    const cv = h('canvas.town-map'); cv.width = Math.round(m.w * T * k * 2); cv.height = Math.round(m.h * T * k * 2); cv.style.width = wpx + 'px';
+    const m = getMap('town'), wpx = Math.min(innerWidth - 48, 640), k = wpx / (m.w * T), small = wpx < 460, y0 = small ? 7 : 0, rows = m.h - y0; // on a phone, leave out the woods to the north
+    const cv = h('canvas.town-map'); cv.width = Math.round(m.w * T * k * 2); cv.height = Math.round(rows * T * k * 2); cv.style.width = wpx + 'px';
     const c = cv.getContext('2d'), z = k * 2;
-    const art = ART.town && ART.town.ready && ART.town; c.imageSmoothingEnabled = !!art; c.imageSmoothingQuality = 'high'; c.drawImage(art ? art.base : m.canvas, 0, 0, cv.width, cv.height);
+    const art = ART.town && ART.town.ready && ART.town; c.imageSmoothingEnabled = !!art; c.imageSmoothingQuality = 'high'; { const im = art ? art.base : m.canvas, ih = im.naturalHeight || im.height, iw = im.naturalWidth || im.width; c.drawImage(im, 0, ih * y0 / m.h, iw, ih * rows / m.h, 0, 0, cv.width, cv.height); } c.translate(0, -y0 * T * z);
     c.textAlign = 'center'; c.textBaseline = 'middle';
     const l = lead(), fpx = Math.max(19, 7.5 * z), tag = (text, x, y, hot) => { c.font = `700 ${fpx}px system-ui, sans-serif`; const tw = c.measureText(text).width + 10, x2 = clamp(x, tw / 2 + 2, cv.width - tw / 2 - 2); c.fillStyle = hot ? '#ffd25a' : 'rgba(10,8,6,.8)'; c.beginPath(); c.roundRect(x2 - tw / 2, y - fpx * .68, tw, fpx * 1.36, fpx * .35); c.fill(); c.fillStyle = hot ? '#2a1a06' : '#ffe9a8'; c.fillText(text, x2, y + 1); };
-    const small = wpx < 460, NAMES = { spur: small ? 'Spur' : 'The Rusty Spur', diner: small ? 'Diner' : "Mel's Diner", store: 'Quik-Stop', palace: small ? 'Palace' : 'The Gilded Palace', salon: small ? 'Salon' : 'Monte Royale', motel: small ? 'Motel' : 'Starlite Motel', pawn: "Vinnie's", shop: 'Outfitters', grand: small ? 'Hotel' : 'Grand Hotel', apts: small ? 'Flats' : 'Apartments', steak: 'Prime Cut' };
+    const NAMES = { spur: small ? 'Spur' : 'The Rusty Spur', diner: small ? 'Diner' : "Mel's Diner", store: 'Quik-Stop', palace: small ? 'Palace' : 'The Gilded Palace', salon: small ? 'Salon' : 'Monte Royale', motel: small ? 'Motel' : 'Starlite Motel', pawn: "Vinnie's", shop: 'Outfitters', grand: small ? 'Hotel' : 'Grand Hotel', apts: small ? 'Flats' : 'Apartments', steak: 'Prime Cut' };
     m.buildings.forEach((b, i) => tag((l && l[0] === b.key ? '★ ' : '') + (NAMES[b.key] || b.name), (b.x + b.w / 2) * T * z, (b.y + b.h / 2 + (small ? (b.key === 'store' || b.key === 'pawn' || b.key === 'salon' ? 1.6 : -1) : 0)) * T * z, l && l[0] === b.key));
     tag((l && l[0] === 'riverboat' ? '★ ' : '') + 'Riverboat', 51.5 * T * z, 19 * T * z, l && l[0] === 'riverboat'); tag(small ? 'Park' : 'Lucky Park', 8 * T * z, 39.5 * T * z);
     // where you are: here in town, or the door of the building you're inside
@@ -1466,12 +1466,16 @@ const World = (() => {
     if (S && S.m.id === 'town') { px = S.p.x; py = S.p.y; }
     else if (App.state.world.returnTo) [px, py] = App.state.world.returnTo;
     if (px != null) { c.fillStyle = '#ff5252'; c.strokeStyle = '#fff'; c.lineWidth = 3; c.beginPath(); c.arc((px + .5) * T * z, (py + .5) * T * z, 7 * Math.max(1, z / 1.5), 0, 7); c.fill(); c.stroke(); }
+    const go = t => { const bg = cv.closest('.modal-bg'), x0 = bg && bg.querySelector('.modal-x, .modal-h button'); if (x0) x0.click(); setTimeout(() => S && walkTo(t), 250); };
     const here = S && S.m.id === 'town', go2 = here && !S.busy; let box;
     if (go2) { cv.style.cursor = 'pointer'; cv.addEventListener('click', e => { // tap a place and set off
-      const r = cv.getBoundingClientRect(), x = (e.clientX - r.left) / r.width * m.w, y = (e.clientY - r.top) / r.height * m.h, b = m.buildings.find(b => x >= b.x - 1 && x < b.x + b.w + 1 && y >= b.y - 1 && y < b.y + b.h + 1), key = b ? b.key : x > 46 && y > 13 && y < 25 ? 'riverboat' : null;
-      const bg = cv.closest('.modal-bg'), x0 = bg && bg.querySelector('.modal-x, .modal-h button'); if (x0) x0.click(); setTimeout(() => S && walkTo(key ? { door: doorOf(S.m, key) } : { x: Math.floor(x), y: Math.floor(y) }), 250);
+      const r = cv.getBoundingClientRect(), x = (e.clientX - r.left) / r.width * m.w, y = y0 + (e.clientY - r.top) / r.height * rows, b = m.buildings.find(b => x >= b.x - 1 && x < b.x + b.w + 1 && y >= b.y - 1 && y < b.y + b.h + 1), key = b ? b.key : x > 46 && y > 13 && y < 25 ? 'riverboat' : null;
+      go(key ? { door: doorOf(S.m, key) } : { x: Math.floor(x), y: Math.floor(y) });
     }); }
-    UI.modal({ title: '🗺️ Town map', wide: true, body: h('div.town-map-wrap', cv, l ? h('p.small', h('b', `★ Next: ${SHORT[l[0]] || l[0]}`), `, ${l[1]}.`) : '', h('p.muted.small', go2 ? '🔴 You are here. Tap a place to walk there.' : '🔴 You are here. Go outside to set off for somewhere else.')) });
+    // the buildings are small on a phone: the same places, as buttons
+    const FULL = { ...NAMES, spur: 'Rusty Spur', diner: "Mel's Diner", palace: 'The Palace', salon: 'Monte Royale', motel: 'Motel', grand: 'Grand Hotel', apts: 'Apartments' };
+    const places = go2 && small ? h('div.town-go', [...m.buildings.map(b => b.key), 'riverboat'].filter(k => doorOf(S.m, k)).map(k => h('button.btn' + (l && l[0] === k ? '.next' : ''), { onclick: () => go({ door: doorOf(S.m, k) }) }, FULL[k] || 'Riverboat'))) : '';
+    UI.modal({ title: '🗺️ Town map', wide: true, body: h('div.town-map-wrap', cv, places, l ? h('p.small', h('b', `★ Next: ${SHORT[l[0]] || l[0]}`), `, ${l[1]}.`) : '', h('p.muted.small', go2 ? '🔴 You are here. Tap a place to walk there.' : '🔴 You are here. Go outside to set off for somewhere else.')) });
   }
   function clock() { return App.state.clock || 540; }
   function isNight() { const t = clock() % 1440; return t >= 1200 || t < 360; }
