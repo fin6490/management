@@ -83,8 +83,12 @@ exports['the gold arrow and the map point at what is next'] = async t => {
   t.ok('then the boat', (await L('App.state.items.suit = 1')) === 'riverboat');
   await p.evaluate(() => { World.enter('town', 5, 31, 'down'); }); await p.waitForTimeout(400); await p.evaluate(() => World.townMap()); await p.waitForTimeout(300);
   t.ok('the map says so', /Next: The Riverboat/.test(await p.evaluate(() => document.querySelector('.modal-bg').innerText)));
-  const b = await (await p.$('.town-map')).boundingBox(); await p.touchscreen.tap(b.x + b.width * 13.5 / 56, b.y + b.height * 14 / 42); await p.waitForFunction(() => World._S.m.id === 'r:diner', null, { timeout: 15000 }).catch(() => { });
+  const b = await (await p.$('.town-map')).boundingBox(); await p.touchscreen.tap(b.x + b.width * 13.5 / 56, b.y + b.height * (14 - 7) / (42 - 7)); await p.waitForFunction(() => World._S.m.id === 'r:diner', null, { timeout: 15000 }).catch(() => { });
   t.ok('tap a place on the map and you walk there', (await p.evaluate(() => World._S.m.id)) === 'r:diner', await p.evaluate(() => World._S.m.id));
+  await p.evaluate(() => { World.enter('town', 5, 31, 'down'); }); await p.waitForTimeout(400); await p.evaluate(() => World.townMap()); await p.waitForTimeout(300);
+  t.ok('every place has a button on a phone', (await p.evaluate(() => document.querySelectorAll('.town-go .btn').length)) === 12);
+  await p.evaluate(() => [...document.querySelectorAll('.town-go .btn')].find(b => b.textContent === "Mel's Diner").click()); await p.waitForFunction(() => World._S.m.id === 'r:diner', null, { timeout: 15000 }).catch(() => { });
+  t.ok('and the button walks you there', (await p.evaluate(() => World._S.m.id)) === 'r:diner', await p.evaluate(() => World._S.m.id));
 };
 exports['craps: one side of the line at a time'] = async t => {
   const p = await t.open({ mode: 'free' }), r = await p.evaluate(async () => {

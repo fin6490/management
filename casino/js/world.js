@@ -119,40 +119,52 @@ const World = (() => {
 
   const INTERIOR = {
     spur: { floor: G.WOOD, wall: '#5a3a22', trim: '#2e1d10', carpet: '#8a5a33', accent: '#e74c3c', bar: 'bar_spur', npc: { who: 'dolores', x: 2, y: 6, bartender: true } },
-    riverboat: { floor: G.CARPET, wall: '#3b2414', trim: '#c9a14a', carpet: '#7a1d2a', accent: '#f1c40f', bar: 'bar_riverboat', npc: { who: 'doc', x: 5, y: 13 } },
-    palace: { floor: G.CARPET, wall: '#d8c38a', trim: '#8a6a24', carpet: '#5e1430', accent: '#f6d88d', bar: 'bar_palace', npc: { who: 'margot', x: 5, y: 14 } },
-    salon: { floor: G.CARPET, wall: '#1d1a14', trim: '#c9a14a', carpet: '#15151c', accent: '#c9a14a', bar: 'bar_salon', npc: { who: 'kessler', x: 23, y: 14 } },
+    // a long deck, port to starboard, with a little stage amidships
+    riverboat: { floor: G.WOOD, deck: true, wall: '#1d3f63', trim: '#efe6d2', carpet: '#16325c', rug: '#16325c', accent: '#ffe08a', bar: 'bar_riverboat', npc: { who: 'doc', x: 5, y: 11 },
+      size: [39, 13, 19], spots: [[7, 4], [13, 4], [25, 4], [31, 4], [7, 8], [13, 8], [19, 8], [25, 8], [31, 8]],
+      rugs: [[6, 3, 12, 8], [24, 3, 12, 8], [18.4, 2.2, 5.2, 3.6]], f: [['piano', 19, 3, 3, 2, { talk: 'A grand piano, bolted to the deck. The band plays at ten. The stool is bolted down too: Lou lost one in a swell.', label: 'The band\'s piano' }], ['lamp', 23, 3, 1, 1], ['plant', 36, 11, 1, 1]] },
+    // marble, round a fountain
+    palace: { floor: G.TILE, wall: '#d8c38a', trim: '#8a6a24', carpet: '#5e1430', rug: '#6a1230', tileA: '#e9dfc8', tileB: '#bfa477', accent: '#f6d88d', bar: 'bar_palace', npc: { who: 'margot', x: 21, y: 10 },
+      size: [36, 17, 19], spots: [[7, 4], [13, 4], [22, 4], [28, 4], [7, 8], [28, 8], [7, 12], [13, 12], [22, 12]],
+      rugs: [[6.3, 3.2, 5.4, 3.7], [12.3, 3.2, 5.4, 3.7], [21.3, 3.2, 5.4, 3.7], [27.3, 3.2, 5.4, 3.7], [6.3, 7.2, 5.4, 3.7], [27.3, 7.2, 5.4, 3.7], [6.3, 11.2, 5.4, 3.7], [12.3, 11.2, 5.4, 3.7], [21.3, 11.2, 5.4, 3.7], [18.6, 11.2, 1.8, 4.6]], f: [['fountain2', 18, 7, 3, 3, { talk: 'A marble fountain. The coins at the bottom are all twenties. Somebody is paid to fish them out at dawn.', label: 'The Palace fountain' }], ['column', 13, 8, 1, 1], ['column', 25, 8, 1, 1], ['column', 16, 10, 1, 1], ['column', 22, 10, 1, 1],
+        ['sofa', 28, 12, 3, 1, null, { col: '#7a1d3a' }], ['lamp', 31, 12, 1, 1], ['plant', 34, 15, 1, 1], ['plant', 16, 2, 1, 1], ['plant', 22, 2, 1, 1]] },
+    // deep and dark: you walk the length of it to reach him
+    salon: { floor: G.TILE, wall: '#1d1a14', trim: '#c9a14a', carpet: '#0f3a2c', rug: '#0f3a2c', tileA: '#1b1a20', tileB: '#121116', accent: '#c9a14a', bar: 'bar_salon', npc: { who: 'kessler', x: 14, y: 4 },
+      size: [20, 25, 10], spots: [[6, 8], [12, 8], [6, 12], [12, 12], [6, 16], [12, 16], [6, 20], [12, 20], [9, 4]],
+      rugs: [[10, 7, 2, 17], [8, 2.6, 6, 4.2]], f: [['lamp', 7, 3, 1, 1], ['lamp', 3, 13, 1, 1], ['lamp', 3, 18, 1, 1], ['lamp', 16, 10, 1, 1], ['lamp', 16, 18, 1, 1], ['sofa', 1, 13, 2, 1, null, { col: '#3a1420' }], ['sofa', 1, 18, 2, 1, null, { col: '#3a1420' }], ['plant', 18, 23, 1, 1]] },
   };
   function buildInterior(venueId) {
     const v = VENUES[venueId], I = INTERIOR[venueId];
-    const W = 26, H = 17, m = blank('v:' + venueId, W, H, I.floor);
+    const [W, H, doorX] = I.size || [26, 17, 13], m = blank('v:' + venueId, W, H, I.floor);
     m.venue = venueId; m.theme = I;
     m.rect(0, 0, W, 2, G.WALL); m.rect(0, 0, 1, H, G.WALL); m.rect(W - 1, 0, 1, H, G.WALL); m.rect(0, H - 1, W, 1, G.WALL);
-    const doorX = 13; m.set(doorX, H - 1, G.CARPET === I.floor ? G.CARPET : G.WOOD);
+    m.set(doorX, H - 1, I.floor);
     m.doors[doorX + ',' + (H - 1)] = { exit: venueId, label: 'Exit to the street' };
     // the bar along the left wall
     m.props.push({ type: 'counter', x: 3, y: 4, h: 6 }); m.blockRect(3, 4, 1, 6);
     for (let y = 4; y < 10; y++) m.act(3, y, { place: I.bar, label: PLACES[I.bar].name });
     m.props.push({ type: 'shelf', x: 1, y: 1, w: 3 });
     // slot machines on the right wall
-    for (let y = 3; y < 14; y += 1) { m.props.push({ type: 'slot', x: W - 2, y }); m.blockRect(W - 2, y, 1, 1); m.act(W - 2, y, { slots: venueId, label: `🎰 ${SLOT_MACHINES[venueId].name}` }); }
-    // tables, 3 x 3 grid
+    for (let y = 3; y < Math.min(14, H - 2); y += 1) { m.props.push({ type: 'slot', x: W - 2, y }); m.blockRect(W - 2, y, 1, 1); m.act(W - 2, y, { slots: venueId, label: `🎰 ${SLOT_MACHINES[venueId].name}` }); }
+    // tables: where the room says, or three by three
     const cols = [7, 13, 19], rows = [4, 8, 12];
     let reg = 0; // regulars standing by the tables
     v.games.forEach((g, i) => {
-      const x = cols[i % 3], y = rows[Math.floor(i / 3)];
+      const [x, y] = I.spots ? I.spots[i] : [cols[i % 3], rows[Math.floor(i / 3)]];
       m.tables.push({ game: g, x, y, w: 4, h: 2 });
       m.blockRect(x, y, 4, 2);
       for (let j = 0; j < 2; j++) for (let k = 0; k < 4; k++) m.act(x + k, y + j, { table: g, label: GAMES[g].name });
       m.npcs.push({ x: x + 1 + (i % 2), y: y - 1, dir: 'down', dealer: true, look: { shirt: '#f4f4f4', pants: '#111', vest: venueId === 'spur' ? '#7a2131' : '#111', skin: ['#f0c19a', '#c68863', '#8d5524'][i % 3], hair: ['#111', '#3a2a1e', '#a0522d'][i % 3], bow: true }, line: null, table: g });
       const ri = hash(i, 7, venueId.length) < 0.45 ? reg++ : -1;
-      if (ri >= 0) m.npcs.push({ x: x + (hash(i, 9) < 0.5 ? 0 : 3), y: y + 2, dir: 'up', look: { shirt: ['#2980b9', '#8e44ad', '#c0392b', '#16a085'][i % 4], pants: '#2d3436', skin: '#e0ac69', hair: '#3a2a1e' }, line: RNG.pick(['Shh. I\'m counting.', 'Dealer\'s been hot all night.', 'One more hand. Then dinner. Probably.', 'You want my seat? Tough.']), name: (REGULARS[venueId] || REGULARS.spur)[ri % 4].name, crowd() { return Crowd.regular(venueId, ri, this.line); } });
+      if (ri >= 0) m.npcs.push({ x: x + (hash(i, 9) < 0.5 && x !== doorX ? 0 : 3), y: y + 2, dir: 'up', look: { shirt: ['#2980b9', '#8e44ad', '#c0392b', '#16a085'][i % 4], pants: '#2d3436', skin: '#e0ac69', hair: '#3a2a1e' }, line: RNG.pick(['Shh. I\'m counting.', 'Dealer\'s been hot all night.', 'One more hand. Then dinner. Probably.', 'You want my seat? Tough.']), name: (REGULARS[venueId] || REGULARS.spur)[ri % 4].name, crowd() { return Crowd.regular(venueId, ri, this.line); } });
     });
     // whoever keeps the bar stands behind it (Dolores does at the Spur; she's a story character)
     const bk = STAFF_AT[I.bar];
     if (bk && STAFF[bk]) { const s2 = STAFF[bk]; m.npcs.push({ x: 2, y: 6, dir: 'right', name: s2.name, look: { shirt: '#f4f4f4', vest: s2.color, pants: '#1d1d1d', bow: true, skin: ['#f0c19a', '#c68863', '#8d5524', '#e0ac69'][bk.length % 4], hair: ['#3a2a1e', '#111', '#a0522d', '#ccc'][bk.length % 4] }, crowd: () => Crowd.staff(bk) }); }
-    // a rug under every table, a plant by the door, and at the Spur a jukebox in the corner
-    m.tables.forEach(tb => m.props.unshift({ type: 'furn', kind: 'rug', x: tb.x - 1, y: tb.y - 1, w: tb.w + 2, h: tb.h + 2 }));
+    // a rug under every table (or where the room says), a plant by the door, and at the Spur a jukebox in the corner
+    if (!I.rugs) m.tables.forEach(tb => m.props.unshift({ type: 'furn', kind: 'rug', x: tb.x - 1, y: tb.y - 1, w: tb.w + 2, h: tb.h + 2 }));
+    (I.rugs || []).forEach(([x, y, w, h]) => m.props.unshift({ type: 'furn', kind: 'rug', x, y, w, h }));
+    (I.f || []).forEach(([kind, x, y, w, h, act, o]) => { m.props.push({ type: 'furn', kind, x, y, w, h, ...o }); m.blockRect(x, y, w, h); if (act) for (let j = 0; j < h; j++) for (let k = 0; k < w; k++) m.act(x + k, y + j, act); });
     for (const [px2, py2] of [[1, H - 2]]) { m.props.push({ type: 'furn', kind: 'plant', x: px2, y: py2, w: 1, h: 1 }); m.blockRect(px2, py2, 1, 1); }
     if (venueId === 'spur') {
       m.props.push({ type: 'furn', kind: 'jukebox', x: 1, y: 12, w: 1, h: 1 }); m.blockRect(1, 12, 1, 1); m.act(1, 12, { fn: 'spurJukebox', label: '🎵 Jukebox' });
@@ -288,6 +300,7 @@ const World = (() => {
       case 'keys': R(0, 2, w, 11, '#5d4037'); R(1, 3, w - 2, 9, '#6d4c41'); for (let i = 0; i < p.w * 4; i++) for (const ky of [4, 8]) { R(2 + i * 4, ky, 1, 1, '#bdbdbd'); if ((i + ky) % 3) R(1.5 + i * 4, ky + 1, 2, 2, '#ffd54f'); } break;
       case 'guitar': for (let i = 0; i < p.w; i++) { const gx = px + i * T + 8; R(i * T + 7.5, 0, 1, 6, '#3e2723'); c.fillStyle = ['#c0392b', '#d4a35a'][i % 2]; c.beginPath(); c.ellipse(gx, py + 11, 4, 4, 0, 0, 7); c.fill(); c.beginPath(); c.ellipse(gx, py + 7, 3, 3, 0, 0, 7); c.fill(); c.fillStyle = '#1a1a1a'; c.beginPath(); c.arc(gx, py + 9, 1.2, 0, 7); c.fill(); } break;
       case 'wine': R(0, 1, w, 14, '#3e2723'); for (let i = 0; i < p.w * 3; i++) for (let j = 0; j < 3; j++) { R(1 + i * 5, 2 + j * 4, 4, 3, '#1a0f0a'); R(2 + i * 5, 3 + j * 4, 2, 2, ['#5a1020', '#2a4a20', '#6a1a2a'][(i + j) % 3]); } break;
+      case 'column': R(2, 10, 12, 5, '#bfae86'); R(4, -14, 8, 26, '#efe6d0'); R(4, -14, 2, 26, '#ffffff'); R(2, -17, 12, 4, '#cdbb90'); break;
       case 'sofa': c.fillStyle = 'rgba(0,0,0,.3)'; c.fillRect(px + 1, py + 12, w, 4); R(0, 1, w, 7, p.col || '#6d4c41'); R(0, 7, w, 7, p.col || '#795548'); R(0, 7, w, 1, 'rgba(0,0,0,.25)'); R(0, 3, 3, 11, 'rgba(0,0,0,.25)'); R(w - 3, 3, 3, 11, 'rgba(0,0,0,.25)'); for (let i = 0; i < p.w; i++) R(i * T + 3, 8, T - 5, 3, 'rgba(255,255,255,.1)'); break;
       case 'stool': c.fillStyle = 'rgba(0,0,0,.3)'; c.beginPath(); c.ellipse(px + 9, py + 13, 4, 2, 0, 0, 7); c.fill(); R(7, 7, 2, 7, '#9e9e9e'); R(5, 13, 6, 1, '#757575'); c.fillStyle = p.col || '#c62828'; c.beginPath(); c.ellipse(px + 8, py + 6, 5, 3, 0, 0, 7); c.fill(); c.fillStyle = 'rgba(255,255,255,.25)'; c.fillRect(px + 5, py + 4, 4, 1); break;
       case 'lamp': { const g = c.createRadialGradient(px + 8, py + 3, 1, px + 8, py + 3, 16); g.addColorStop(0, 'rgba(255,214,140,.45)'); g.addColorStop(1, 'rgba(255,214,140,0)'); c.fillStyle = g; c.fillRect(px - 10, py - 12, 36, 34); R(7, 5, 2, 9, '#5d4037'); R(4, 13, 8, 2, '#3e2723'); R(4, 0, 8, 6, '#f3e0b5'); R(4, 5, 8, 1, '#c9a14a'); break; }
@@ -664,6 +677,7 @@ const World = (() => {
     const bot = oy + m.h * TS; if (bot < cv.height) { c.fillStyle = 'rgba(0,0,0,.75)'; c.fillRect(0, bot, cv.width, cv.height - bot); }
   }
   // what hangs on a casino's back wall
+  const PORTS = [5, 8, 11, 14, 28, 31.5]; // the Riverboat's portholes, clear of the sign and the framed scoreboard
   function paintDecor(c, m) {
     const v = m.decor, W = m.w; if (!v) return;
     const R = (x, y, w, h2, col) => { c.fillStyle = col; c.fillRect(x, y, w, h2); };
@@ -685,9 +699,9 @@ const World = (() => {
       const px = 23.2 * T; R(px, 4, 26, 22, '#5a3a22'); R(px + 1, 5, 24, 20, '#1d2a22'); c.font = 'bold 4px sans-serif'; c.fillStyle = 'rgba(240,240,230,.85)'; c.fillText('LADDER', px + 4, 10);
       for (let i = 0; i < 4; i++) R(px + 4, 12.5 + i * 3, 16 - i * 3, 1, 'rgba(240,240,230,.6)');
     }
-    if (v === 'riverboat') for (let i = 0; i < 6; i++) { const x = (4 + i * 3.6) * T; c.fillStyle = '#c9a14a'; c.beginPath(); c.arc(x, 13, 7, 0, 7); c.fill(); c.fillStyle = '#1f4a6a'; c.beginPath(); c.arc(x, 13, 5, 0, 7); c.fill(); c.fillStyle = 'rgba(255,255,255,.4)'; c.fillRect(x - 3, 10, 2, 2); }
+    if (v === 'riverboat') for (const px of PORTS) { const x = px * T; c.fillStyle = '#c9a14a'; c.beginPath(); c.arc(x, 13, 7, 0, 7); c.fill(); c.fillStyle = '#1f4a6a'; c.beginPath(); c.arc(x, 13, 5, 0, 7); c.fill(); c.fillStyle = 'rgba(255,255,255,.4)'; c.fillRect(x - 3, 10, 2, 2); }
     if (v === 'riverboat') { c.strokeStyle = '#8a5a33'; c.lineWidth = 2; c.beginPath(); c.arc(W * T - 3 * T, 14, 8, 0, 7); c.stroke(); for (let i = 0; i < 8; i++) { const a = i * Math.PI / 4; c.beginPath(); c.moveTo(W * T - 3 * T, 14); c.lineTo(W * T - 3 * T + Math.cos(a) * 11, 14 + Math.sin(a) * 11); c.stroke(); } }
-    if (v === 'palace') for (let i = 0; i < 4; i++) { const x = (4 + i * 5) * T; frame(x, 20, (x2, y, w, h2) => { R(x2, y, w, h2, ['#6a3a2a', '#2a4a6a', '#4a6a3a', '#6a2a4a'][i]); c.fillStyle = 'rgba(255,240,200,.5)'; c.beginPath(); c.arc(x2 + w / 2, y + h2 / 2, 3, 0, 7); c.fill(); }); R(x + 26, 2, 6, 26, '#7a1d2a'); R(x + 27, 2, 1, 26, '#a33a4a'); }
+    if (v === 'palace') for (let i = 0; i < 4; i++) { const x = [5, 10.5, 24, 29.5][i] * T; frame(x, 20, (x2, y, w, h2) => { R(x2, y, w, h2, ['#6a3a2a', '#2a4a6a', '#4a6a3a', '#6a2a4a'][i]); c.fillStyle = 'rgba(255,240,200,.5)'; c.beginPath(); c.arc(x2 + w / 2, y + h2 / 2, 3, 0, 7); c.fill(); }); R(x + 26, 2, 6, 26, '#7a1d2a'); R(x + 27, 2, 1, 26, '#a33a4a'); }
     if (v === 'salon') for (let i = 0; i < W; i += 2) { R(i * T, 4, T * 2 - 2, 22, '#2a2018'); R(i * T + 2, 6, T * 2 - 6, 18, '#1d1a14'); if (i % 6 === 2) { c.fillStyle = '#ffd98a'; c.beginPath(); c.arc(i * T + T, 12, 3, 0, 7); c.fill(); } }
   }
 
@@ -699,7 +713,8 @@ const World = (() => {
   const ART = {};
   function loadArt(m) {
     if (ART[m.id]) return ART[m.id]; const n = m.id.replace(':', '_'), town = m.id === 'town', a = ART[m.id] = { ready: false };
-    a.job = Promise.all([artNotes(`${AURL}${n}.json?v=${AV}`), pic(town ? 'town_day.webp' : n + '.webp'), pic(town ? 'town_day_up.webp' : n + '_up.webp')])
+    const v = /^v_(river|pal|sal)/.test(n) ? 'a2' : AV; // drawn again since
+    a.job = Promise.all([artNotes(`${AURL}${n}.json?v=${v}`), pic(town ? 'town_day.webp' : n + '.webp', v), pic(town ? 'town_day_up.webp' : n + '_up.webp', v)])
       .then(([j, base, up]) => { Object.assign(a, { px: j.px, up: j.up, base, sheet: felted(m, up), ready: true }); if (felt() !== 'green') a.base = felted(m, base); if (S && S.m === m) resize();
         if (town) Promise.all([pic('town_night.webp'), pic('town_night_up.webp')]).then(([b, u]) => { a.night = b; a.nsheet = u; }).catch(() => {}); }).catch(() => { a.failed = 1; });
     return a;
@@ -1437,13 +1452,13 @@ const World = (() => {
 
   // the whole town at a glance, with a you-are-here marker
   function townMap() {
-    const m = getMap('town'), wpx = Math.min(innerWidth - 48, 640), k = wpx / (m.w * T);
-    const cv = h('canvas.town-map'); cv.width = Math.round(m.w * T * k * 2); cv.height = Math.round(m.h * T * k * 2); cv.style.width = wpx + 'px';
+    const m = getMap('town'), wpx = Math.min(innerWidth - 48, 640), k = wpx / (m.w * T), small = wpx < 460, y0 = small ? 7 : 0, rows = m.h - y0; // on a phone, leave out the woods to the north
+    const cv = h('canvas.town-map'); cv.width = Math.round(m.w * T * k * 2); cv.height = Math.round(rows * T * k * 2); cv.style.width = wpx + 'px';
     const c = cv.getContext('2d'), z = k * 2;
-    const art = ART.town && ART.town.ready && ART.town; c.imageSmoothingEnabled = !!art; c.imageSmoothingQuality = 'high'; c.drawImage(art ? art.base : m.canvas, 0, 0, cv.width, cv.height);
+    const art = ART.town && ART.town.ready && ART.town; c.imageSmoothingEnabled = !!art; c.imageSmoothingQuality = 'high'; { const im = art ? art.base : m.canvas, ih = im.naturalHeight || im.height, iw = im.naturalWidth || im.width; c.drawImage(im, 0, ih * y0 / m.h, iw, ih * rows / m.h, 0, 0, cv.width, cv.height); } c.translate(0, -y0 * T * z);
     c.textAlign = 'center'; c.textBaseline = 'middle';
     const l = lead(), fpx = Math.max(19, 7.5 * z), tag = (text, x, y, hot) => { c.font = `700 ${fpx}px system-ui, sans-serif`; const tw = c.measureText(text).width + 10, x2 = clamp(x, tw / 2 + 2, cv.width - tw / 2 - 2); c.fillStyle = hot ? '#ffd25a' : 'rgba(10,8,6,.8)'; c.beginPath(); c.roundRect(x2 - tw / 2, y - fpx * .68, tw, fpx * 1.36, fpx * .35); c.fill(); c.fillStyle = hot ? '#2a1a06' : '#ffe9a8'; c.fillText(text, x2, y + 1); };
-    const small = wpx < 460, NAMES = { spur: small ? 'Spur' : 'The Rusty Spur', diner: small ? 'Diner' : "Mel's Diner", store: 'Quik-Stop', palace: small ? 'Palace' : 'The Gilded Palace', salon: small ? 'Salon' : 'Monte Royale', motel: small ? 'Motel' : 'Starlite Motel', pawn: "Vinnie's", shop: 'Outfitters', grand: small ? 'Hotel' : 'Grand Hotel', apts: small ? 'Flats' : 'Apartments', steak: 'Prime Cut' };
+    const NAMES = { spur: small ? 'Spur' : 'The Rusty Spur', diner: small ? 'Diner' : "Mel's Diner", store: 'Quik-Stop', palace: small ? 'Palace' : 'The Gilded Palace', salon: small ? 'Salon' : 'Monte Royale', motel: small ? 'Motel' : 'Starlite Motel', pawn: "Vinnie's", shop: 'Outfitters', grand: small ? 'Hotel' : 'Grand Hotel', apts: small ? 'Flats' : 'Apartments', steak: 'Prime Cut' };
     m.buildings.forEach((b, i) => tag((l && l[0] === b.key ? '★ ' : '') + (NAMES[b.key] || b.name), (b.x + b.w / 2) * T * z, (b.y + b.h / 2 + (small ? (b.key === 'store' || b.key === 'pawn' || b.key === 'salon' ? 1.6 : -1) : 0)) * T * z, l && l[0] === b.key));
     tag((l && l[0] === 'riverboat' ? '★ ' : '') + 'Riverboat', 51.5 * T * z, 19 * T * z, l && l[0] === 'riverboat'); tag(small ? 'Park' : 'Lucky Park', 8 * T * z, 39.5 * T * z);
     // where you are: here in town, or the door of the building you're inside
@@ -1451,12 +1466,16 @@ const World = (() => {
     if (S && S.m.id === 'town') { px = S.p.x; py = S.p.y; }
     else if (App.state.world.returnTo) [px, py] = App.state.world.returnTo;
     if (px != null) { c.fillStyle = '#ff5252'; c.strokeStyle = '#fff'; c.lineWidth = 3; c.beginPath(); c.arc((px + .5) * T * z, (py + .5) * T * z, 7 * Math.max(1, z / 1.5), 0, 7); c.fill(); c.stroke(); }
+    const go = t => { const bg = cv.closest('.modal-bg'), x0 = bg && bg.querySelector('.modal-x, .modal-h button'); if (x0) x0.click(); setTimeout(() => S && walkTo(t), 250); };
     const here = S && S.m.id === 'town', go2 = here && !S.busy; let box;
     if (go2) { cv.style.cursor = 'pointer'; cv.addEventListener('click', e => { // tap a place and set off
-      const r = cv.getBoundingClientRect(), x = (e.clientX - r.left) / r.width * m.w, y = (e.clientY - r.top) / r.height * m.h, b = m.buildings.find(b => x >= b.x - 1 && x < b.x + b.w + 1 && y >= b.y - 1 && y < b.y + b.h + 1), key = b ? b.key : x > 46 && y > 13 && y < 25 ? 'riverboat' : null;
-      const bg = cv.closest('.modal-bg'), x0 = bg && bg.querySelector('.modal-x, .modal-h button'); if (x0) x0.click(); setTimeout(() => S && walkTo(key ? { door: doorOf(S.m, key) } : { x: Math.floor(x), y: Math.floor(y) }), 250);
+      const r = cv.getBoundingClientRect(), x = (e.clientX - r.left) / r.width * m.w, y = y0 + (e.clientY - r.top) / r.height * rows, b = m.buildings.find(b => x >= b.x - 1 && x < b.x + b.w + 1 && y >= b.y - 1 && y < b.y + b.h + 1), key = b ? b.key : x > 46 && y > 13 && y < 25 ? 'riverboat' : null;
+      go(key ? { door: doorOf(S.m, key) } : { x: Math.floor(x), y: Math.floor(y) });
     }); }
-    UI.modal({ title: '🗺️ Town map', wide: true, body: h('div.town-map-wrap', cv, l ? h('p.small', h('b', `★ Next: ${SHORT[l[0]] || l[0]}`), `, ${l[1]}.`) : '', h('p.muted.small', go2 ? '🔴 You are here. Tap a place to walk there.' : '🔴 You are here. Go outside to set off for somewhere else.')) });
+    // the buildings are small on a phone: the same places, as buttons
+    const FULL = { ...NAMES, spur: 'Rusty Spur', diner: "Mel's Diner", palace: 'The Palace', salon: 'Monte Royale', motel: 'Motel', grand: 'Grand Hotel', apts: 'Apartments' };
+    const places = go2 && small ? h('div.town-go', [...m.buildings.map(b => b.key), 'riverboat'].filter(k => doorOf(S.m, k)).map(k => h('button.btn' + (l && l[0] === k ? '.next' : ''), { onclick: () => go({ door: doorOf(S.m, k) }) }, FULL[k] || 'Riverboat'))) : '';
+    UI.modal({ title: '🗺️ Town map', wide: true, body: h('div.town-map-wrap', cv, places, l ? h('p.small', h('b', `★ Next: ${SHORT[l[0]] || l[0]}`), `, ${l[1]}.`) : '', h('p.muted.small', go2 ? '🔴 You are here. Tap a place to walk there.' : '🔴 You are here. Go outside to set off for somewhere else.')) });
   }
   function clock() { return App.state.clock || 540; }
   function isNight() { const t = clock() % 1440; return t >= 1200 || t < 360; }

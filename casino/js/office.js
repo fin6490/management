@@ -24,7 +24,7 @@ const Office = (() => {
      Take it, walk it to the person waiting somewhere in town (they stand there with a 💼 until the
      day ends), hand it over. That's when it pays, or goes wrong. */
   const RUNS = [
-    { what: 'a shoebox', contact: 'The purser', where: 'on the Riverboat', map: 'v:riverboat', at: [12, 14], look: { shirt: '#f4f4f4', vest: '#1f5f8b', pants: '#1d1d1d', skin: '#e0ac69', hair: '#555', hat: true },
+    { what: 'a shoebox', contact: 'The purser', where: 'on the Riverboat', map: 'v:riverboat', at: [12, 11], look: { shirt: '#f4f4f4', vest: '#1f5f8b', pants: '#1d1d1d', skin: '#e0ac69', hair: '#555', hat: true },
       good: 'The purser counts it twice and gives you a cigar you don\'t smoke.', bad: 'The purser isn\'t alone. Lou has questions, and so, it turns out, do the river police.' },
     { what: 'an envelope', contact: 'A man in a grey suit', where: 'in the Grand Hotel lobby', map: 'r:grand', at: [9, 7], look: { shirt: '#6b6b6b', pants: '#4a4a4a', skin: '#f0c19a', hair: '#222', tie: true },
       good: 'He tips you like you\'re the bellhop. You take it.', bad: 'He isn\'t the man. The man was the one watching from the stairs. You lose the envelope, and then some.' },
@@ -70,7 +70,7 @@ const Office = (() => {
       good: 'One counts, one watches the street. Then they\'re gone, and you\'re richer.', bad: 'A squad car turns into the alley. Everybody runs. You run slowest, and it costs you.' },
   ];
   const WINE = [
-    { what: 'a case of the 2005', contact: 'Margot\'s assistant', where: 'at the Gilded Palace', map: 'v:palace', at: [6, 13], look: { shirt: '#f4f4f4', vest: '#5e1430', pants: '#111', skin: '#f0c19a', hair: '#3a2a1e' },
+    { what: 'a case of the 2005', contact: 'Margot\'s assistant', where: 'at the Gilded Palace', map: 'v:palace', at: [17, 11], look: { shirt: '#f4f4f4', vest: '#5e1430', pants: '#111', skin: '#f0c19a', hair: '#3a2a1e' },
       good: 'She signs for it without looking up, and tips like a duchess.', bad: 'A bottle breaks on the Palace steps. The doorman charges for the smell. Philippe charges for the bottle.' },
     { what: 'six bottles of the \'96', contact: 'Mr. Pemberton\'s butler', where: 'at the Grand Hotel', map: 'r:grand', at: [13, 6], look: { shirt: '#111', vest: '#111', pants: '#111', skin: '#e0ac69', hair: '#bbb', bow: true },
       good: 'He takes them up in the lift personally and comes back with an envelope he pretends not to have.', bad: 'The penthouse guest was expecting champagne. He makes his disappointment financial.' },
