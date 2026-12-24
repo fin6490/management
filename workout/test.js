@@ -87,8 +87,8 @@ t('changed days: weather, later, missed, and Claude’s answer is checked', () =
   const c = E.clean({ reply: 'x', today: { type: 'swim', minutes: 500, energy: 'rough', time: '25:99' }, days: [{ date: '2027-01-08', type: 'mobility' }, { date: '2020-01-01', type: 'A' }, { date: '2027-01-09', type: '<b>' }], swaps: [{ slot: 'squat', id: 'split' }, { slot: 'squat', id: 'curl' }, { slot: '__proto__', id: 'curl' }] }, R([]), '2027-01-07');
   assert.deepEqual(c.today, { energy: 'rough' }); assert.deepEqual(c.days, [{ date: '2027-01-08', type: 'mobility' }]); assert.deepEqual(c.swaps, [{ slot: 'squat', id: 'split' }]);
   const s2 = Object.assign({}, S, E.apply(c, S, '2027-01-07', 5)); assert.equal(E.typeOn(s2, '2027-01-08'), 'mobility'); assert.equal(E.typeOn(s2, '2027-01-15'), 'C'); assert.equal(E.replay([], s2).cur.squat, 'split');
-  assert.deepEqual(E.clean(null, R([]), '2027-01-07'), { reply: '', days: [], swaps: [], week: [] });
-  assert(!/kg|waist/.test(E.brief(R([]), '2027-01-07', new Date(), 'hi').replace(/Recent[^\n]*/, '')));
+  assert.deepEqual(E.clean(null, R([]), '2027-01-07'), { reply: '', days: [], swaps: [], week: [], tune: [], sessions: [], exercises: [] });
+  assert(!/waist|body.?weight|tape|scales/i.test(E.brief(R([]), '2027-01-07', new Date(), 'hi'))); assert(!/brief\([^)]*body/.test(E.brief.toString()), 'the body log is never passed in');
   assert(!E.ics(S, '2027-01-04', new Date(), [E.oneOff(S, '2027-01-04', '19:45')]).includes('RRULE'));
 });
 t('only ever suggests dumbbells you own', () => {
@@ -120,4 +120,49 @@ t('whatever hurts, the swap is never a barbell lift, and there is always one', (
     const id = R([]).cur[slot], r = R([sess('2027-01-05', { type, items: [item(id, slot, 8, [8, 8], 10, 'hurt')] })]);
     const h = E.plan({ type, budget: 35, energy: 'ok', date: '2027-01-12', R: r }).hurt; assert.equal(h.length, 1, slot); assert(!E.EX[h[0].to].bar, slot);
   }
+});
+t('app and widget share the plan, ticks and moves', () => {
+  const day = '2027-01-06', r = R([sess('2027-01-04'), sess('2027-01-05', { id: 's-9', type: 'run', tick: true })], { linkLast: 10, over: { '2027-01-07': { type: 'circuit', time: '19:30' } } }), o = E.linkOut(r, day), i = E.dayDiff(o.mon, day);
+  assert.equal(o.plan.slice(i - 2, i + 5), 'ArBqCbx'); assert.equal(o.done.slice(i - 2, i + 1), 'Ar.'); assert.equal(o.tick.slice(i - 2, i + 1), '.1.'); assert.equal(o.times['2027-01-07'], '19:30'); assert.equal(o.plan.length, 49);
+  assert(!/weight|note|kg/.test(JSON.stringify(o)));
+  const got = E.linkIn(r, [{ id: 12, k: 'plan', set: { '2027-01-07': 'B', '2027-01-06': 'm', '2027-01-01': 'A', 'x': 'A', '2027-01-08': '<b>' } }, { id: 11, k: 'done', d: day, t: 'B' }, { id: 9, k: 'done', d: '2027-01-03', t: 'A' }, null, { id: 'x' }], day);
+  assert.deepEqual(got.over, { '2027-01-07': 'B', '2027-01-06': 'mobility' }); assert.deepEqual(Object.keys(got.put), ['s-11']); assert.equal(got.last, 12);
+  assert.deepEqual(E.linkIn(R([got.put['s-11']], { linkLast: 12 }), [{ id: 11, k: 'done', d: day, t: 'B' }], day).put, {}, 'an op is used once');
+});
+t('undoing a tick never removes a real session', () => {
+  const r = R([sess('2027-01-05', { id: 'real' }), sess('2027-01-05', { id: 'tick', type: 'run', tick: true })]);
+  assert.deepEqual(E.linkIn(r, [{ id: 5, k: 'undo', d: '2027-01-05' }], '2027-01-05').drop, ['tick']);
+  assert.deepEqual(E.linkIn(r, [{ id: 5, k: 'done', d: '2027-01-06', t: 'B' }, { id: 6, k: 'undo', d: '2027-01-06' }], '2027-01-06').put, {});
+  assert.deepEqual(E.linkIn(r, [{ id: 5, k: 'done', d: '2027-01-05', t: 'A' }], '2027-01-05').put, {}, 'already logged in the app');
+});
+t('a tick keeps your place but never changes a lift', () => {
+  const a = R([sess('2027-01-04', { items: [item('goblet', 'squat', 8, [8, 8], 12, 'right')] })]), p = E.linkIn(a, [{ id: Date.parse('2027-01-05T06:00:00Z'), k: 'done', d: '2027-01-05', t: 'r' }], '2027-01-05').put, b = R([sess('2027-01-04', { items: [item('goblet', 'squat', 8, [8, 8], 12, 'right')] }), ...Object.values(p)]);
+  assert.deepEqual(b.ex, a.ex); assert.deepEqual(b.cardio, a.cardio); assert.equal(b.list.length, 2);
+});
+t('Claude can develop the training, and removing a change puts it all back', () => {
+  const log = Array.from({ length: 6 }, (_, i) => sess(E.addDays('2027-01-04', i * 2), { type: 'A', items: [item('goblet', 'squat', 8, [8, 8], 12, 'right')] })), day = '2027-01-18', r = R(log), plain = JSON.stringify([r.ex, r.cur]);
+  const c = E.clean({ reply: 'More legs.', tune: [{ slot: 'press', sets: 4, lo: 5, hi: 8 }, { slot: 'squat', kg: 14 }], sessions: [{ type: 'A', slots: ['squat', 'press', 'row', 'core', 'nope'] }], exercises: [{ slot: 'core', name: 'Hollow hold', kind: 'time', lo: 20, hi: 40, cue: 'Lower back down.' }], cardio: { run: 18 }, about: 'Wants stronger legs.' }, r, day);
+  assert.equal(c.tune.length, 2); assert.deepEqual(c.sessions[0].slots, ['squat', 'press', 'row', 'core']); assert.equal(E.words(c, r).length, 5); assert(E.words(c, r).some(w => w.includes('Hollow hold')));
+  const at = +E.parse(day), S2 = E.apply(c, r.S, day, at), n = E.replay(log, { ...r.S, ...S2 });
+  assert.equal(S2.about, 'Wants stronger legs.'); assert.equal(n.ex.goblet.w, 14); assert.equal(n.cardio.run, 18); assert.equal(E.EX.bench.lo, 5);
+  const p = E.plan({ type: 'A', budget: 35, energy: 'ok', date: day, R: n }), sets = k => p.steps.filter(x => x.slot === k).length;
+  assert.deepEqual([...new Set(p.steps.filter(x => x.slot).map(x => x.slot))].sort(), ['core', 'press', 'row', 'squat']); assert.equal(sets('press'), 4); assert.equal(sets('row'), 3); assert(p.steps.some(x => x.id && E.EX[x.id].name === 'Hollow hold'));
+  const back = E.replay(log, { ...r.S, ...S2, coach: [] }); assert.equal(JSON.stringify([back.ex, back.cur]), plain); assert.equal(E.EX.bench.lo, 8); assert.equal(E.TYPES.A.blocks.flat().length, 6); assert(!Object.values(E.EX).some(x => x.own));
+});
+t('a coaching change can’t be silly, unsafe or broken', () => {
+  const r = R([sess('2027-01-05', { items: [item('goblet', 'squat', 8, [8, 8], 12, 'right')] })], { weights: '5, 10, 12, 15, 20' }), c = o => E.clean(o, r, '2027-01-06');
+  assert.equal(c({ tune: [{ slot: 'squat', kg: 100 }] }).tune[0].w, 15); assert.equal(c({ tune: [{ slot: 'press', kg: 100 }] }).tune[0].w, 15); assert.equal(c({ tune: [{ slot: 'squat', sets: 99 }] }).tune[0].sets, 5);
+  assert.deepEqual(c({ tune: [{ slot: '__proto__', sets: 3 }, { slot: 'press', lo: 'x' }, null, 4], sessions: [{ type: 'A', slots: ['squat'] }, { type: 'run', slots: ['squat', 'press', 'row'] }], exercises: [{ slot: 'squat', name: 'Goblet squat', kind: 'load', lo: 8, hi: 12 }, { slot: 'core', name: 'x', kind: 'time' }, { slot: 'core', name: 'Thing', kind: 'magic', lo: 5 }], cardio: 'lots' }), { reply: '', days: [], swaps: [], week: [], tune: [], sessions: [], exercises: [] });
+  assert.equal(c({ cardio: { run: 500 } }).cardio.run, 20); assert(!c({ exercises: [{ slot: 'core', name: '<img src=x onerror=1>', kind: 'time', lo: 20 }] }).exercises.some(x => /[<>]/.test(x.name)));
+});
+t('every shape Claude can give a session still fits its time', () => {
+  const day = '2027-03-10', log = Array.from({ length: 8 }, (_, i) => sess(E.addDays('2027-02-15', i * 2)));
+  for (const k of [3, 4, 5, 6, 7, 8]) for (const sets of [1, 2, 3, 4, 5]) for (const budget of [15, 25, 35]) for (const energy of ['ok', 'rough']) {
+    const slots = Object.keys(E.SLOT).slice(0, k), n = E.replay(log, { coach: [{ at: +E.parse(day), sessions: [{ type: 'A', slots }], tune: slots.map(slot => ({ slot, sets })) }] }), p = E.plan({ type: 'A', budget, energy, date: day, R: n });
+    assert(E.secs(p.steps) <= budget * 60 + 60, [k, sets, budget, energy, E.secs(p.steps)].join()); assert(p.steps.some(x => x.k === 'set')); p.steps.filter(x => x.k === 'set').forEach(x => assert(x.n <= x.of));
+  }
+});
+t('the brief carries what was said and remembered, never weight or waist', () => {
+  const b = E.brief(R([sess('2027-01-05', { note: 'left knee sore', items: [item('goblet', 'squat', 8, [8, 7], 12, 'hard')] })], { about: 'Bad left knee.', weights: '5,10' }), '2027-01-06', new Date('2027-01-06T06:00'), 'Make it harder', [{ said: 'hello', reply: 'hi', ok: true }]);
+  for (const x of ['left knee sore', 'Bad left knee.', '5, 10 kg only', '12kg×8', 'Make it harder', '"hello"']) assert(b.includes(x), x); assert(b.length < 14000, b.length);
 });

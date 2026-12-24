@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>Before the kids</title>
-<meta name="claude:search" content="A personal early-morning workout app. It picks the day's session (dumbbell strength, run, mountain bike, mobility), fits it to the minutes left before the household wakes, walks through it one step at a time with timers, then adjusts the next one from how it felt. A panel, helped by Claude, reworks the plan after bad weather, bad sleep or a missed day. Tracks weight, waist, flexibility and lifts, and makes calendar reminders. Dark ember-red page with a sunrise. Also: adaptive fitness planner.">
+<meta name="claude:search" content="A personal early-morning workout app with a built-in Claude coach. It picks the day's session (dumbbell strength, run, mountain bike, mobility), fits it to the minutes before the household wakes and guides it with timers. The coach reads the log and what you type, then proposes new exercises, sets, reps, weights or days to accept. Tracks weight, waist, flexibility and lifts, makes calendar reminders, and shares the plan with a home screen widget. Dark ember-red page with a sunrise. Also: adaptive fitness planner.">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Barlow:wght@400;500;600&display=swap">
 <style>
@@ -62,7 +62,7 @@ nav [aria-current=page]{color:var(--ink);box-shadow:inset 0 3px var(--sun)}
 .dial input::-webkit-inner-spin-button{appearance:none;margin:0}
 dialog{border:0;border-radius:18px;background:var(--up);color:var(--ink);width:min(92vw,460px);padding:20px;max-height:88vh;overflow:auto}dialog::backdrop{background:#120607cc}dialog input,dialog select,dialog textarea{background:var(--bg)}
 .chart{position:relative}.chart svg{display:block;width:100%;height:190px;touch-action:pan-y}.tip{position:absolute;top:0;background:var(--pale);color:var(--on);border-radius:8px;padding:3px 9px;font-size:14px;font-weight:600;pointer-events:none;white-space:nowrap;transform:translateX(-50%)}
-#toast{position:fixed;left:50%;bottom:86px;transform:translateX(-50%);background:var(--pale);color:var(--on);font-weight:600;border-radius:12px;padding:10px 16px;z-index:20;width:max-content;max-width:90vw}
+#toast{pointer-events:none;position:fixed;left:50%;bottom:86px;transform:translateX(-50%);background:var(--pale);color:var(--on);font-weight:600;border-radius:12px;padding:10px 16px;z-index:20;width:max-content;max-width:90vw}
 [hidden]{display:none!important}
 </style>
 </head>
@@ -107,12 +107,45 @@ async function push(id) {
   } catch (e) { sync = 'local'; if (e && e.code === 'unavailable') setTimeout(() => push(id), 20000); }
   busy[id] = false; write(KEY, docs); showSync();
 }
-function put(id, v, keys) { docs[id] = { v, dirty: 1, ...(keys ? { keys } : {}) }; if (!write(KEY, docs) && !col) toast('This browser won’t let the page save'); recalc(); push(id); }
-function drop(id) { docs[id] = { v: docs[id].v, gone: 1, dirty: 1 }; write(KEY, docs); recalc(); push(id); }
+const FILE = 'DRIVE_FILE_ID'; // the shared Drive file, filled in when the artifact is updated
+function put(id, v, keys) { linkSoon(); docs[id] = { v, dirty: 1, ...(keys ? { keys } : {}) }; if (!write(KEY, docs) && !col) toast('This browser won’t let the page save'); recalc(); push(id); }
+function drop(id) { linkSoon(); docs[id] = { v: docs[id].v, gone: 1, dirty: 1 }; write(KEY, docs); recalc(); push(id); }
 const setS = o => { { const d = docs.settings, was = d && d.dirty && d.keys || []; put('settings', { ...settings(), ...o, kind: 'settings' }, [...new Set([...was, ...Object.keys(o)])]); } };
 const showSync = () => { const e = $('#sync'); if (e) e.textContent = sync === 'saved' ? 'Saved to your account. Open this page on any device and your log is there.' : 'Saved in this browser only for now. It copies to your account when it can connect.'; };
+// The home screen widget and this page share one small file in the owner's Google Drive, through their own connector.
+let drive = null, linkState = 'off', linkBusy = false, linkAgain = false, linkT, linkFail = 0;
+const LINK = { off: 'Not linked here. Open this page in Claude to link it.', on: 'Linked. What you tick or move in one shows in the other.', wait: 'Linking…', ask: 'Not allowed yet. The widget needs Google Drive to share your plan.', gone: 'Google Drive isn’t connected. Check Settings, then Connectors, in Claude.', fail: 'Couldn’t reach Google Drive just now. It tries again when you come back.' };
+const showLink = () => { const e = $('#link'); if (e) { e.textContent = LINK[linkState]; $('#linkBtn').hidden = !['ask', 'gone', 'fail'].includes(linkState); } };
+function linkSoon(ms = 1500) { if (!drive || linkState === 'ask' || linkState === 'gone') return; clearTimeout(linkT); linkT = setTimeout(link, ms); }
+async function link() {
+  if (!drive || !ready) return;
+  if (linkBusy) { linkAgain = true; return; }
+  linkBusy = true; linkAgain = false; let retry = false;
+  try {
+    const got = (await drive.callTool('Google Drive', 'get_file_metadata', { fileId: FILE, excludeContentSnippets: true }, { cache: false })).payload;
+    const f = typeof got === 'string' ? JSON.parse(got) : got; if (!f || f.id !== FILE) throw new Error('shape');
+    let was = {}; try { was = JSON.parse(f.description || '{}') || {}; } catch {}
+    const o = E.linkIn(R, was.ops, today()), news = Object.keys(o.put).length + o.drop.length + Object.keys(o.over).length;
+    if (o.last > (Number(R.S.linkLast) || 0)) {
+      Object.entries(o.put).forEach(([id, v]) => put(id, v)); o.drop.forEach(drop);
+      const over = { ...R.S.over }; Object.entries(o.over).forEach(([d, type]) => { over[d] = { ...over[d], type }; });
+      setS({ over, linkLast: o.last });
+      if (news && !run && !offer && !asking && !$('#dlg').open && !/INPUT|SELECT|TEXTAREA/.test(document.activeElement.tagName)) { draw(); toast('Updated from your widget'); }
+    }
+    const description = JSON.stringify({ v: 1, app: E.linkOut(R, today()), ops: (Array.isArray(was.ops) ? was.ops : []).filter(x => x && x.id > (Number(R.S.linkLast) || 0)) });
+    if (description !== f.description) await drive.callTool('Google Drive', 'update_file', { fileId: FILE, description, etag: f.etag });
+    linkState = 'on'; linkFail = 0;
+  } catch (e) {
+    const c = e && e.code;
+    linkState = ['approval_required', 'not_in_manifest', 'consent_required', 'blocked_by_policy'].includes(c) ? 'ask' : ['server_not_connected', 'needs_reauth', 'selection_required', 'server_not_found', 'not_granted', 'capability_disabled', 'held_export'].includes(c) ? 'gone' : 'fail';
+    retry = linkState === 'fail' && ++linkFail < 4; // most often the widget wrote at the same moment: read again and redo it
+  }
+  linkBusy = false; clearTimeout(linkT); showLink();
+  if (linkAgain || retry) linkSoon(retry ? 3000 * linkFail : 300);
+}
 async function connect() {
   if (!window.claude || !claude.use) return;
+  claude.use('mcp').then(m => { drive = m; if (m) { linkState = 'wait'; showLink(); link(); } }).catch(() => {});
   claude.use('sample').then(f => { sample = f; if (!run) reChange(); }).catch(() => {});
   const [db, user] = await Promise.all([claude.use('db'), claude.use('user')]), id = user && await user.id();
   if (!db || !id) return;
@@ -125,9 +158,11 @@ async function connect() {
       if (s.id === 'settings' && !ready && mine && mine.dirty) { const v = JSON.parse(JSON.stringify(s.data())); (mine.keys || Object.keys(mine.v)).forEach(k => { v[k] = mine.v[k]; }); docs.settings = { v, dirty: 1, keys: mine.keys }; changed = true; return; }
       if (mine && (mine.dirty || busy[s.id])) return; if (!mine || JSON.stringify(mine.v) !== JSON.stringify(s.data())) { docs[s.id] = { v: JSON.parse(JSON.stringify(s.data())) }; changed = true; } });
     Object.keys(docs).forEach(k => { if (!there.has(k) && !docs[k].dirty && !busy[k]) { delete docs[k]; changed = true; } });
-    if (!ready) { ready = true; push('settings'); }
+    const first = !ready; if (first) { ready = true; push('settings'); }
     sync = 'saved'; showSync();
-    if (changed) { write(KEY, docs); recalc(); if (!run && !$('#dlg').open && !/INPUT|SELECT|TEXTAREA/.test(document.activeElement.tagName)) draw(); }
+    if (changed) { write(KEY, docs); recalc(); }
+    if (first || changed) linkSoon(first ? 0 : 1500);
+    if (changed) { if (!run && !$('#dlg').open && !/INPUT|SELECT|TEXTAREA/.test(document.activeElement.tagName)) draw(); }
   }, () => { col = null; sync = 'local'; showSync(); });
 }
 
@@ -174,7 +209,7 @@ function vToday() {
   const o = S.over[d] || {}, dr = read(DRAFT), body = live('body');
   let top;
   if (dr) top = `<h1>Pick up where you left off</h1><p class="soft">${E.TYPES[dr.type].name}, started ${short(dr.date)}.</p><button class="go" data-a="resume">Carry on</button><button class="link" data-a="bin">Bin it</button>`;
-  else if (done.length && !choice.type) { const s = done[done.length - 1], n = R.notes[s.id] || []; top = `<h1>Done for today</h1><p class="soft">${E.TYPES[s.type].name}, ${plural(s.mins, 'minute')}. Go and be a parent.</p>${n.length ? `<h3>What changes next time</h3>${notes(n)}` : ''}`; }
+  else if (done.length && !choice.type) { const s = done[done.length - 1], n = R.notes[s.id] || []; top = `<h1>Done for today</h1><p class="soft">${E.TYPES[s.type].name}${s.tick ? '' : `, ${plural(s.mins, 'minute')}`}. Go and be a parent.</p>${s.tick ? `<p class="note small">Ticked off on your widget, so no weights or feedback were saved. <button class="link" data-a="untick" data-v="${esc(s.id)}">Undo the tick</button></p>` : ''}${n.length ? `<h3>What changes next time</h3>${notes(n)}` : ''}`; }
   else if (before && !choice.type && !o.type) top = `<h1>First session ${nice(S.start, { weekday: 'long', day: 'numeric', month: 'long' })}</h1><p class="soft">${plural(days, 'day')} to go. Four things to do before then:</p>
     <ul><li><button class="link" data-a="tab" data-v="setup">Set the reminders</button><div class="small soft">Night before and morning, in your phone’s own calendar.</div></li>
     <li><button class="link" data-a="body">Log a starting weight and waist</button><div class="small soft">${body.length ? 'Done. ' : ''}Plus how far your fingertips are from the floor.</div></li>
@@ -194,18 +229,42 @@ function vToday() {
 }
 let offer = null, said = '', asking = null, sample = null;
 const CHIP = [['weather', 'Bad weather'], ['sleep', 'Slept badly'], ['missed', 'Missed one'], ['later', 'Do it later'], ['ten', 'Only 10 min']];
-function vChange() {
-  const c = offer, early = today() < R.S.start, dayName = d => nice(d, { weekday: 'long' }), T = E.TYPES;
-  const lines = c ? [c.today && c.today.type && `Today: ${T[c.today.type].name}`, c.today && c.today.energy === 'rough' && 'Today: lighter version', c.today && c.today.minutes && `Today: ${c.today.minutes} minutes`, c.today && c.today.time && c.kind !== 'later' && `Today: at ${c.today.time}`, ...(c.days || []).map(d => `${dayName(d.date)}: ${T[d.type].name}${T[E.typeOn(R.S, d.date)].name !== T[d.type].name ? `, instead of ${low(T[E.typeOn(R.S, d.date)].name)}` : ''}`), ...(c.week || []).map(d => `Every ${nice(E.addDays('2027-01-04', d.i), { weekday: 'long' })} from now on: ${T[d.type].name}`), ...(c.swaps || []).map(w => `${E.EX[w.id].name}, instead of ${E.EX[R.cur[w.slot]].name.toLowerCase()}`)].filter(Boolean) : [];
-  return `<h2>${early ? 'Ask Claude about the plan' : 'Something changed?'}</h2>${early ? '' : `<div class="row" style="gap:8px">${CHIP.map(([k, l]) => `<button data-a="quick" data-v="${k}">${l}</button>`).join('')}</div>`}
-  ${sample ? `<label>${early ? 'Ask a question, or say what won’t work for you' : 'Or tell Claude what’s going on'}<textarea id="said" data-c="said" maxlength="1000" aria-describedby="saidnote" placeholder="${early ? 'I can never do Wednesdays. Can you move that one?' : 'Raining, up at 3 with the little one, and I could do 20 minutes tonight'}">${esc(said)}</textarea></label><p class="small soft" id="saidnote">Sends your plan, recent sessions, lifting targets and session notes to Claude. Never your weight or waist.</p><button data-a="ask" ${asking ? 'disabled' : ''}>${asking ? 'Working it out…' : 'Ask Claude'}</button>${asking ? '<button class="link" data-a="stopask">Stop</button>' : ''}` : ''}
-  ${c ? `<div class="note stack" role="status"><p>${esc(c.reply)}</p>${lines.length ? `<ul>${lines.map(l => `<li>${esc(l)}</li>`).join('')}</ul>` : ''}${c.kind === 'later' ? `<label>What time?<input id="laterAt" type="time" value="${c.today.time}"></label>` : ''}${E.changes(c) ? '<button class="go" data-a="accept">Make this change</button>' : ''}<button class="link" data-a="nochange">${E.changes(c) ? 'Leave it as it was' : 'OK'}</button></div>` : ''}
+// What Claude or a button suggests, in plain words, with nothing changed until it is accepted.
+function vOffer() {
+  const c = offer, dayName = d => nice(d, { weekday: 'long' }), T = E.TYPES;
+  const lines = c ? [c.today && c.today.type && `Today: ${T[c.today.type].name}`, c.today && c.today.energy === 'rough' && 'Today: lighter version', c.today && c.today.minutes && `Today: ${c.today.minutes} minutes`, c.today && c.today.time && c.kind !== 'later' && `Today: at ${c.today.time}`, ...(c.days || []).map(d => `${dayName(d.date)}: ${T[d.type].name}${T[E.typeOn(R.S, d.date)].name !== T[d.type].name ? `, instead of ${low(T[E.typeOn(R.S, d.date)].name)}` : ''}`), ...(c.week || []).map(d => `Every ${nice(E.addDays('2027-01-04', d.i), { weekday: 'long' })} from now on: ${T[d.type].name}`), ...(c.swaps || []).map(w => `${E.EX[w.id].name}, instead of ${E.EX[R.cur[w.slot]].name.toLowerCase()}`), ...E.words(c, R), c.about && `Remember about you: ${c.about}`].filter(Boolean) : [];
+  return `${c ? `<div class="note stack" role="status"><p>${esc(c.reply)}</p>${lines.length ? `<ul>${lines.map(l => `<li>${esc(l)}</li>`).join('')}</ul>` : ''}${c.kind === 'later' ? `<label>What time?<input id="laterAt" type="time" value="${c.today.time}"></label>` : ''}${E.changes(c) ? '<button class="go" data-a="accept">Make this change</button>' : ''}<button class="link" data-a="nochange">${E.changes(c) ? 'Leave it as it was' : 'OK'}</button></div>` : ''}
   ${undo ? '<button class="link" data-a="undo">Undo the last change</button>' : ''}`;
+}
+const waiting = () => (asking ? '<div class="note row between" role="status"><span>Looking at your training…</span><button class="link" data-a="stopask">Stop</button></div>' : '');
+function vChange() {
+  if (today() < R.S.start) return `<h2>Your coach</h2><p class="soft">Tell Claude your goals, injuries and what you like before you start, and it shapes the plan around them.</p><button data-a="tab" data-v="coach">Talk to your coach</button>${waiting()}${vOffer()}`;
+  return `<h2>Something changed?</h2><div class="row" style="gap:8px">${CHIP.map(([k, l]) => `<button data-a="quick" data-v="${k}">${l}</button>`).join('')}</div>
+  ${sample ? `<label>Or tell Claude what’s going on<textarea id="said" data-c="said" maxlength="1000" placeholder="Raining, up at 3 with the little one, and I could do 20 minutes tonight">${esc(said)}</textarea></label>${asking ? '' : '<button data-a="ask">Ask Claude</button>'}` : ''}${waiting()}${vOffer()}`;
+}
+/* ---------- the coach ---------- */
+const PROMPT = [['Look over my training', 'Look over my recent training. What is working, what is stuck, and what would you change?'], ['Make it harder', 'This is too easy. Make my training harder in a sensible way.'], ['Make it easier', 'This is too much for me right now. Ease it back.'], ['I’m bored', 'I am bored of the same exercises. Freshen it up without losing progress.'], ['Something hurts', '']];
+const chat = () => (docs.chat && !docs.chat.gone && docs.chat.v.list) || [];
+function vTalk() {
+  const list = chat().slice(-4).filter(m => !(offer && offer.at === m.at));
+  if (!sample) return '<p class="note">Claude isn’t available in this view. Open the page in the Claude app or on claude.ai and it appears here.</p>' + vOffer();
+  return `${list.length ? `<details ${offer || asking ? '' : 'open'}><summary>Recent conversation</summary><ul>${list.map(m => `<li><p class="soft small">${m.auto ? 'After your session' : 'You'}, ${short(E.ymd(new Date(m.at)))}${m.auto ? '' : ': ' + esc(m.said)}</p><p>${esc(m.reply)}</p>${m.ok ? '<p class="small soft">You accepted this.</p>' : ''}</li>`).join('')}</ul></details>` : ''}
+  ${waiting()}${vOffer()}
+  <label>What’s on your mind?<textarea id="said" data-c="said" maxlength="1500" aria-describedby="saidnote" placeholder="I want to manage ten pull-ups by summer, and my left knee doesn’t like lunges">${esc(said)}</textarea></label>
+  ${asking ? '' : `<button class="go" data-a="ask">Ask Claude</button><div class="row" style="gap:8px">${PROMPT.map(([l], i) => `<button data-a="prompt" data-v="${i}">${l}</button>`).join('')}</div>`}
+  <p class="small soft" id="saidnote">Sends your plan, recent sessions, the weights you lift, your session notes, what’s under About you and your last few messages to Claude. Never your body weight or waist.</p>`;
+}
+function vCoach() {
+  const S = R.S, list = (S.coach || []).slice().reverse();
+  return `<section class="stack" style="padding-top:30px"><h1>Your coach</h1><p class="soft">Claude reads your log and changes the exercises, sets, reps, weights and running to suit you. You see every change first.</p><div class="stack" id="talk">${vTalk()}</div></section>
+  <section class="stack"><h2>About you</h2><label>Goals, injuries, likes, limits<textarea id="s-about" data-c="set" data-i="about" maxlength="700" placeholder="Example: want to lose a stone and do ten pull-ups. Old shoulder injury. Hate burpees.">${esc(S.about || '')}</textarea></label><p class="small soft">Claude uses this every time, and suggests updates when you tell it something new.</p>
+  <label class="row" style="color:var(--ink);font-size:17px;flex-wrap:nowrap"><input id="s-checkin" type="checkbox" data-c="checkin" ${S.checkin ? 'checked' : ''} style="width:24px;min-height:24px;margin:0;flex:none;accent-color:var(--sun)"> Ask Claude to check in after each session</label><p class="small soft">It counts towards your Claude usage, like a short message.</p></section>
+  <section><h2>Changes to your training</h2>${list.length ? `<ul>${list.map(c => `<li class="stack"><p class="soft small">${short(E.ymd(new Date(c.at)))}</p>${(c.said || []).map(x => `<p>${esc(x)}</p>`).join('')}<button class="link" data-a="uncoach" data-v="${Number(c.at)}">Take this out</button></li>`).join('')}</ul>` : '<p class="soft">None yet. Every change you accept is listed here, and you can take any of them out again.</p>'}</section>`;
 }
 let undo = null;
 const restDays = w => w.map(t => t === 'rest' ? 1 : 0).join(''), REDO = 'Your training days changed, so update the reminders in Setup';
 const low = n => /^Strength/.test(n) ? n : n.toLowerCase();
-const reChange = () => { const e = $('#change'); if (e) { e.innerHTML = vChange(); if (!read(DRAFT) && (sample || today() >= R.S.start)) e.hidden = false; } };
+const reChange = () => { const e = $('#change'); if (e) { e.innerHTML = vChange(); if (!read(DRAFT) && (sample || today() >= R.S.start)) e.hidden = false; } const t = $('#talk'); if (t) t.innerHTML = vTalk(); };
 const missed = t => `<p class="note">${E.TYPES[t].name} got missed this week. <button class="link" data-a="type" data-v="${t}">Do it today</button></p>`;
 const notes = n => `<ul>${n.map(x => `<li><b>${esc(x.name)}</b><div class="soft">${esc(x.note)}</div></li>`).join('')}</ul>`;
 
@@ -214,8 +273,8 @@ function vPlan() {
   const S = R.S;
   return `<section class="stack" style="padding-top:30px"><h1>Your week</h1><p class="soft">Three short strength days for tone, a run and a ride for fitness and fat loss, one long stretch, one day off. Change any day.</p>
   <div>${S.week.map((t, i) => `<label class="row" style="padding:5px 0;flex-wrap:nowrap"><span style="width:92px;flex:none;color:var(--ink)">${nice(E.addDays('2027-01-04', i), { weekday: 'long' })}</span><select id="day${i}" data-c="day" data-i="${i}" style="margin:0">${Object.entries(E.TYPES).map(([k, T]) => `<option value="${k}" ${k === t ? 'selected' : ''}>${T.name}</option>`).join('')}</select></label>`).join('')}</div></section>
-  <section><h2>What’s in each strength day</h2><p class="soft small">Pick a different exercise if one doesn’t suit you or your kit. It remembers your weights for each.</p>
-  ${['A', 'B', 'C'].map(t => `<details><summary>${E.TYPES[t].name}: ${E.TYPES[t].sub.toLowerCase()}</summary>${E.TYPES[t].blocks.flat().map(slot => { const id = R.cur[slot], x = E.EX[id], st = R.ex[id], ids = E.allowed(R, slot); return `<label style="padding:8px 0">${E.SLOT[slot][0]}<select id="slot-${slot}" data-c="swap" data-i="${slot}">${ids.map(k => `<option value="${k}" ${k === id ? 'selected' : ''}>${E.EX[k].name}</option>`).join('')}</select><span class="small">Next: ${E.amount(x, st ? st.r : x.lo)}${x.side ? ' each side' : ''}${st && st.w ? `, ${st.w} kg ${x.unit}` : ''}</span></label>`; }).join('')}</details>`).join('')}</section>
+  <section><h2>What’s in each strength day</h2><p class="soft small">Pick a different exercise if one doesn’t suit you or your kit. It remembers your weights for each. For bigger changes, ask on the Coach tab.</p>
+  ${['A', 'B', 'C'].map(t => `<details><summary>${E.TYPES[t].name}: ${E.TYPES[t].sub.toLowerCase()}</summary>${E.TYPES[t].blocks.flat().map(slot => { const id = R.cur[slot], x = E.EX[id], st = R.ex[id], ids = E.allowed(R, slot); return `<label style="padding:8px 0">${E.SLOT[slot][0]}<select id="slot-${slot}" data-c="swap" data-i="${slot}">${ids.map(k => `<option value="${k}" ${k === id ? 'selected' : ''}>${E.EX[k].name}</option>`).join('')}</select><span class="small">Next: ${R.sets[slot] ? `${R.sets[slot]} sets of ` : ''}${E.amount(x, st ? st.r : x.lo)}${x.side ? ' each side' : ''}${st && st.w ? `, ${st.w} kg ${x.unit}` : ''}</span></label>`; }).join('')}</details>`).join('')}</section>
   <section class="stack"><h2>How it adapts</h2>
   <p><b>After each exercise</b> you say easy, about right or hard. Hit your reps and the next session asks for more. At the top of the range the weight goes up to the next dumbbell you own. Miss twice and it comes down.</p>
   <p><b>When life gets in the way,</b> use “Something changed?” on the Today tab. It swaps, shortens or moves sessions, and a rough day never counts against you.</p>
@@ -236,7 +295,7 @@ function vProgress() {
   <button data-a="body">Log today’s numbers</button>
   ${body.length ? `<details><summary>All entries</summary><ul>${body.slice().reverse().map(b => `<li class="row between"><span>${short(b.date)}</span><span class="soft">${[b.kg != null ? b.kg + ' kg' : '', b.waist != null ? b.waist + ' cm waist' : '', b.reach != null ? b.reach + ' cm reach' : ''].filter(Boolean).join(', ')}</span><button class="link" data-a="del" data-v="${esc(b.id)}">Delete</button></li>`).join('')}</ul></details>` : ''}</section>
   ${lifts.length ? `<section><h2>Strength, first time and next time</h2><ul>${lifts.map(id => { const x = E.EX[id], f = R.first[id], s = R.ex[id], u = x.kind === 'time' ? 's' : ''; return `<li class="row between"><span>${x.name}</span><span class="num" style="font-size:20px"><span class="soft">${f.w ? f.w + ' kg × ' : ''}${f.r}${u} →</span> ${s.w ? s.w + ' kg × ' : ''}${s.r}${u}</span></li>`; }).join('')}</ul></section>` : ''}
-  <section><h2>Log</h2>${R.list.length ? R.list.slice().reverse().slice(0, logN).map(s => `<details id="d-${esc(s.id)}"><summary><span>${short(s.date)} · ${E.TYPES[s.type] ? E.TYPES[s.type].name : esc(s.type)}<br><span class="soft small">${esc(s.mins)} min${s.cardio && s.cardio.km ? `, ${esc(s.cardio.km)} km` : ''}${s.cut ? ', cut short' : ''}</span></span></summary>
+  <section><h2>Log</h2>${R.list.length ? R.list.slice().reverse().slice(0, logN).map(s => `<details id="d-${esc(s.id)}"><summary><span>${short(s.date)} · ${E.TYPES[s.type] ? E.TYPES[s.type].name : esc(s.type)}<br><span class="soft small">${s.tick ? 'Ticked off' : `${esc(s.mins)} min`}${s.cardio && s.cardio.km ? `, ${esc(s.cardio.km)} km` : ''}${s.cut ? ', cut short' : ''}</span></span></summary>
     ${(s.items || []).filter(e => E.EX[e.id]).map((e, i) => `<div style="padding:6px 0"><span class="small">${E.EX[e.id].name}</span>${e.sets.map((x, n) => `<div class="row" style="flex-wrap:nowrap;margin-top:5px"><input id="r-${esc(s.id)}-${i}-${n}" aria-label="Set ${n + 1} ${E.EX[e.id].kind === 'time' ? 'seconds' : 'reps'}" inputmode="numeric" data-c="fix" data-s="${esc(s.id)}" data-e="${s.items.indexOf(e)}" data-n="${n}" data-f="r" value="${esc(x.r)}"><span class="small soft">${E.EX[e.id].kind === 'time' ? 'sec' : 'reps'}</span>${E.EX[e.id].kind === 'load' ? `<input id="w-${esc(s.id)}-${i}-${n}" aria-label="Set ${n + 1} weight" inputmode="decimal" data-c="fix" data-s="${esc(s.id)}" data-e="${s.items.indexOf(e)}" data-n="${n}" data-f="w" value="${esc(x.w ?? '')}"><span class="small soft">kg</span>` : ''}</div>`).join('')}</div>`).join('')}
     ${s.note ? `<p class="note small">${esc(s.note)}</p>` : ''}<button class="link" data-a="del" data-v="${esc(s.id)}">Delete this session</button></details>`).join('') + (R.list.length > logN ? '<button data-a="older">Show older</button>' : '') : '<p class="soft">Nothing yet.</p>'}</section>`;
 }
@@ -266,11 +325,12 @@ function vSetup() {
   <details><summary>Use a calendar file instead (iPhone, Outlook)</summary><p class="soft small" style="margin-bottom:10px">One file with all ${ev.length} and their alerts set. It may not save from inside the Claude app.</p><button data-a="ics">Save the calendar file</button></details></section>
   <section class="stack"><h2>You and your kit</h2>${f('weights', 'Dumbbells you have, kg', 'text', 'inputmode="text" placeholder="5, 7.5, 10, 15" autocomplete="off"')}<p class="soft small">List them and it only ever asks for weights you own. If yours are adjustable, leave this blank and set the jump and the heaviest instead.</p><div class="two">${f('start', 'First Monday', 'date')}${f('buffer', 'Minutes spare before kids', 'number', 'min="0" max="40" inputmode="numeric"')}${f('pullups', 'Pull-ups in a row now', 'number', 'min="0" max="40" inputmode="numeric" placeholder="Not set"')}${f('step', 'Dumbbell jump, kg', 'number', 'min="0.5" max="10" step="0.5" inputmode="decimal"')}${f('max', 'Heaviest dumbbell, kg', 'number', 'min="1" step="0.5" inputmode="decimal" placeholder="Not set"')}</div>
   <label class="row" style="color:var(--ink);font-size:17px"><input id="s-sound" type="checkbox" data-c="sound" ${S.sound ? 'checked' : ''} style="width:24px;min-height:24px;margin:0;accent-color:var(--sun)"> Soft beep when a timer ends</label><label class="row" style="color:var(--ink);font-size:17px"><input id="s-buzz" type="checkbox" data-c="buzz" ${S.buzz ? 'checked' : ''} style="width:24px;min-height:24px;margin:0;accent-color:var(--sun)"> Buzz when a timer ends</label></section>
+  <section class="stack"><h2>Home screen widget</h2><p class="soft" id="link"></p><p class="soft small">They share your plan, start times and which days are done, through one private file in your Google Drive. Never your weight, waist, lifts or notes.</p><button data-a="relink" id="linkBtn" hidden>Try again</button></section>
   <section><h2>Your log</h2><p class="soft" id="sync"></p></section>`;
 }
 
 /* ---------- drawing and tabs ---------- */
-const VIEWS = { today: ['Today', vToday], plan: ['Plan', vPlan], progress: ['Progress', vProgress], setup: ['Setup', vSetup] };
+const VIEWS = { today: ['Today', vToday], coach: ['Coach', vCoach], plan: ['Plan', vPlan], progress: ['Progress', vProgress], setup: ['Setup', vSetup] };
 // A session left open from another day is saved as far as it got, so it never blocks today.
 function tidy() {
   const d = read(DRAFT); if (run || !d || d.date === today()) return;
@@ -283,7 +343,7 @@ function draw() {
   $('#main').innerHTML = VIEWS[tab][1]();
   document.querySelectorAll('#main details').forEach(d => { if (open.includes(d.querySelector('summary').textContent)) d.open = true; });
   $('#tabs').innerHTML = Object.entries(VIEWS).map(([k, v]) => `<button data-a="tab" data-v="${k}" ${k === tab ? 'aria-current="page"' : ''}>${v[0]}</button>`).join('');
-  ro.disconnect(); if ($('#chart')) { ro.observe($('#chart')); chart(); } showSync();
+  ro.disconnect(); if ($('#chart')) { ro.observe($('#chart')); chart(); } showSync(); showLink();
 }
 const go = t => { tab = VIEWS[t] ? t : 'today'; draw(); scrollTo(0, 0); };
 
@@ -358,6 +418,7 @@ function finish(cut) {
   wrap(cut);
   const some = Object.keys(run.items).length || run.main > 60 || !cut;
   if (!some) { write(DRAFT, null); toast('Nothing logged. Tomorrow, then.'); return close(); }
+  R.list.filter(s => s.tick && s.date === run.date && s.type === run.type).forEach(s => drop(s.id)); // the real thing replaces a tick
   put(run.id, doc()); save(); beep(660); paint();
 }
 function paintDone() {
@@ -381,21 +442,35 @@ document.addEventListener('submit', e => {
 });
 
 /* ---------- actions ---------- */
+// Sends the brief to Claude, checks the answer, and shows it as a suggestion. `auto` is the check-in after a session.
+async function askClaude(text, auto) {
+  if (asking || !sample) return;
+  const ctl = asking = new AbortController(); offer = null; reChange();
+  const wasOn = tab;
+  try {
+    const got = E.clean(await sample.json(E.brief(R, today(), new Date(), text, chat()), { cache: false, signal: ctl.signal }), R, today());
+    if (!got.reply) got.reply = E.changes(got) ? 'Here’s what I’d change.' : 'Nothing needs to change.';
+    got.at = Date.now(); offer = got; if (!auto) said = '';
+    put('chat', { kind: 'chat', list: [...chat(), { at: got.at, said: auto ? '(check-in after a session)' : text, reply: got.reply, ...(auto ? { auto: 1 } : {}) }].slice(-12) });
+  } catch (e) {
+    const c = e && e.code;
+    if (['not_granted', 'sampling_disabled', 'not_declared', 'capability_disabled', 'capability_removed'].includes(c)) { sample = null; if (!auto) toast('Claude isn’t switched on for this page.'); }
+    else if (c !== 'cancelled' && !auto) offer = { reply: c === 'rate_limited' ? 'You’ve hit your Claude limit for now. Your plan still adapts by itself.' : 'I couldn’t get an answer. Try again in a moment.' };
+  }
+  asking = null; if (!run) reChange();
+  if (offer && !auto && wasOn === tab) { const n = document.querySelector('#talk .note, #change .note'); if (n) n.scrollIntoView({ block: 'center' }); }
+}
 const A = {
   tab: v => { if (v !== tab) history.pushState(null, '', '#' + v); go(v); }, energy: v => { choice.energy = v; draw(); }, budget: v => { choice.budget = Number(v); draw(); }, type: v => { choice.type = v; $('#dlg').close(); draw(); scrollTo(0, 0); }, metric: v => { metric = v; draw(); },
   choose: () => dlg(`<div class="stack"><h2>Do something else</h2>${Object.entries(E.TYPES).filter(([k]) => k !== 'rest').map(([k, T]) => `<button data-a="type" data-v="${k}" style="width:100%;justify-content:flex-start;text-align:left">${T.name}</button>`).join('')}<button class="link" data-a="shut">Cancel</button></div>`),
-  logged: logForm, body: bodyForm, older: () => { logN += 40; draw(); }, shut: () => $('#dlg').close(),
+  logged: logForm, relink: () => { linkFail = 0; linkState = 'wait'; showLink(); link(); }, untick: v => { drop(v); draw(); }, body: bodyForm, older: () => { logN += 40; draw(); }, shut: () => $('#dlg').close(),
   start: () => begin(planFor()),
   quick: v => { offer = { ...E.quick(v, R, today()), kind: v }; reChange(); $('#change .note').scrollIntoView({ block: 'nearest' }); },
-  ask: async () => {
-    if (!said.trim() || asking) return said.trim() ? 0 : toast('Tell it what’s changed first');
-    const ctl = asking = new AbortController(); offer = null; reChange();
-    try { offer = E.clean(await sample.json(E.brief(R, today(), new Date(), said.trim()), { cache: false, signal: ctl.signal }), R, today()); if (!offer.reply) offer.reply = E.changes(offer) ? 'Here’s what I’d change.' : 'Nothing needs to change.'; }
-    catch (e) { const c = e && e.code; if (['not_granted', 'sampling_disabled', 'not_declared', 'capability_disabled', 'capability_removed'].includes(c)) { sample = null; toast('Claude isn’t switched on for this page. The buttons still work.'); } else if (c !== 'cancelled') offer = { reply: c === 'rate_limited' ? 'You’ve hit your Claude limit for now. The buttons above still work.' : 'I couldn’t get an answer. Try again, or use the buttons above.' }; }
-    asking = null; reChange();
-  },
+  ask: () => { if (!said.trim()) return toast('Type something first'); askClaude(said.trim()); },
+  prompt: v => { const t = PROMPT[v][1]; if (t) return askClaude(t); said = 'It hurts here: '; reChange(); const e = $('#said'); e.focus(); e.setSelectionRange(said.length, said.length); },
+  uncoach: v => { setS({ coach: (R.S.coach || []).filter(c => c.at !== Number(v)) }); undo = null; offer = null; draw(); toast('Taken out. Your training is worked out again.'); },
   stopask: () => asking && asking.abort(),
-  accept: () => { if (offer.kind === 'later') { const t = $('#laterAt').value; if (!t) return toast('Pick a time'); offer.today.time = t; } undo = { over: R.S.over, swaps: R.S.swaps, week: R.S.week }; const next = E.apply(offer, R.S, today(), Date.now()), days = restDays(next.week) !== restDays(R.S.week); setS(next); offer = null; said = ''; choice = { type: null, energy: null, budget: null, day: today() }; draw(); scrollTo(0, 0); toast(days ? REDO : 'Plan changed'); },
+  accept: () => { if (offer.kind === 'later') { const t = $('#laterAt').value; if (!t) return toast('Pick a time'); offer.today.time = t; } undo = { over: R.S.over, swaps: R.S.swaps, week: R.S.week, coach: R.S.coach, about: R.S.about }; offer.said = E.words(offer, R); const at = offer.at; if (at) put('chat', { kind: 'chat', list: chat().map(m => (m.at === at ? { ...m, ok: true } : m)) }); const next = E.apply(offer, R.S, today(), Date.now()), days = restDays(next.week) !== restDays(R.S.week); setS(next); offer = null; said = ''; choice = { type: null, energy: null, budget: null, day: today() }; draw(); scrollTo(0, 0); toast(days ? REDO : 'Plan changed'); },
   nochange: () => { offer = null; reChange(); }, undo: () => { setS(undo); undo = null; draw(); toast('Back to how it was'); },
   once: b => { const e = E.oneOff(R.S, today(), R.S.over[today()].time); dlg(`<div class="stack"><h2>Remind me at ${esc(e.time)}</h2><button class="go" data-a="onceics">Add to my calendar</button><a class="btn" style="width:100%" target="_blank" rel="noopener" href="${esc(E.googleLink(e))}">Use Google Calendar</a><button class="link" data-a="shut">Cancel</button></div>`); },
   onceics: () => saveIcs(E.ics(R.S, today(), new Date(), [E.oneOff(R.S, today(), R.S.over[today()].time)]), 'workout-today.ics'),
@@ -415,7 +490,10 @@ const A = {
   cut: () => dlg('<div class="stack"><h2>Stop here?</h2><p class="soft">Everything so far is kept.</p><button class="go" data-a="cutyes">Save and go</button><button class="link" data-a="shut">Keep going</button></div>'),
   cutyes: () => { $('#dlg').close(); const s = cur(); if (s.k === 'timed' && s.phase === 'Main') run.main += Math.max(0, s.sec - (run.left != null ? run.left : Math.max(0, (run.end - Date.now()) / 1000))); finish(true); },
   cfeel: v => { run.cfeel = v; redo(); }, sfeel: v => { run.feel = v; redo(); },
-  finish: () => { put(run.id, doc()); write(DRAFT, null); close(); },
+  finish: () => {
+    const v = doc(); put(run.id, v); write(DRAFT, null); close();
+    if (R.S.checkin && sample) askClaude(`(Automatic check-in, not typed by them.) They have just finished today's ${E.TYPES[v.type].name}, the last session in the list. Say in one or two sentences how it went against the aim. Suggest a training change only if their note, pain, or a pattern over several sessions gives a clear reason.`, true);
+  },
   del: (v, b) => { if (!b.dataset.sure) { b.dataset.sure = 1; b.textContent = 'Tap again to delete'; return; } drop(v); draw(); toast('Deleted'); },
   ics: () => saveIcs(E.ics(R.S, today(), new Date()), 'before-the-kids.ics')
 };
@@ -429,14 +507,14 @@ document.addEventListener('change', e => {
   const t = e.target, d = t.dataset, num = t.value === '' ? null : Number(t.value);
   if (d.c === 'day') { const week = R.S.week.slice(); week[d.i] = t.value; const days = restDays(week) !== restDays(R.S.week); setS({ week }); if (days) toast(REDO); }
   if (d.c === 'swap') { setS({ swaps: { ...R.S.swaps, [d.i]: { id: t.value, at: Date.now() } } }); draw(); }
-  if (d.c === 'sound' || d.c === 'buzz') setS({ [d.c]: t.checked });
-  if (d.c === 'set') { if (t.value === '' && !['pullups', 'max', 'weights'].includes(d.i) || !t.checkValidity()) { toast('That doesn’t look right'); return draw(); }
+  if (d.c === 'sound' || d.c === 'buzz' || d.c === 'checkin') setS({ [d.c]: t.checked });
+  if (d.c === 'set') { if (t.value === '' && !['pullups', 'max', 'weights', 'about'].includes(d.i) || !t.checkValidity()) { toast('That doesn’t look right'); return draw(); }
     if (d.i === 'kids' && t.value <= R.S.wake || d.i === 'wake' && t.value >= R.S.kids) { toast('Your alarm has to be before the kids are up'); return draw(); }
-    setS({ [d.i]: d.i === 'weights' ? E.rack({ weights: t.value }).join(', ') : d.i === 'start' ? E.monday(t.value) : t.type === 'number' ? num : t.value }); draw(); toast('Saved'); }
+    setS({ [d.i]: d.i === 'weights' ? E.rack({ weights: t.value }).join(', ') : d.i === 'about' ? t.value.trim() : d.i === 'start' ? E.monday(t.value) : t.type === 'number' ? num : t.value }); draw(); toast('Saved'); }
   if (d.c === 'end') { run[d.f] = d.f === 'note' ? t.value : num; save(); put(run.id, doc()); if (d.f !== 'note') $('#nx').innerHTML = (n => n.length ? `<h2>What changes next time</h2>${notes(n)}` : '')(R.notes[run.id] || []); }
   if (d.c === 'fix') { const { id, ...s } = R.list.find(x => x.id === d.s), c = JSON.parse(JSON.stringify(s)); if (num != null && !(num >= 0)) return draw(); c.items[d.e].sets[d.n][d.f] = num; put(d.s, c); toast('Fixed. Your next session has been worked out again.'); }
 });
-document.addEventListener('visibilitychange', () => { if (document.hidden) return; if (run) { wake(); onTick(); } else if (!$('#dlg').open && !offer && !asking && tab === 'today') draw(); });
+document.addEventListener('visibilitychange', () => { if (document.hidden) return; linkFail = 0; linkSoon(0); if (run) { wake(); onTick(); } else if (!$('#dlg').open && !offer && !asking && tab === 'today') draw(); });
 // Android's back button: from a workout it goes back to Today and keeps your place; from a tab, to the last tab.
 addEventListener('popstate', () => { if (run && location.hash === '#workout') return; if (run) { if (run.done) return A.finish(); save(); close(); return toast('Paused. Your place is saved.'); } go(location.hash.slice(1)); });
 setInterval(() => { if (!run && !offer && !asking && tab === 'today' && !$('#dlg').open && !document.hidden && !/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName)) draw(); }, 60000);

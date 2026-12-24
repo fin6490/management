@@ -1,6 +1,8 @@
-{"harness": "2.0", "platform": "android", 
+{
+  "harness": "2.0",
+  "platform": "android",
   "name": "Before the Kids",
-  "prompt": "Make it a home screen widget (the workout app: today's session, the week, tick it done, do it tomorrow)",
+  "prompt": "Make it a home screen widget (the workout app: today's session, the week, tick it done, do it tomorrow)\nChange: I want the app and widget to work together",
   "look": {
     "level": 3,
     "style": "Seven keys",
@@ -12,6 +14,23 @@
     "type": "default, hero Bold 34, rest 15 and 13"
   },
   "hosts": [],
-  "connector": null,
-  "updates": [{ "kind": "clock", "origin": "inferred", "every": 1440 }]
+  "connector": {
+    "name": "Google Drive",
+    "tools": [
+      "get_file_metadata",
+      "update_file"
+    ]
+  },
+  "updates": [
+    {
+      "kind": "poll",
+      "origin": "inferred",
+      "minutes": 30
+    },
+    {
+      "kind": "clock",
+      "origin": "inferred",
+      "every": 1440
+    }
+  ]
 }

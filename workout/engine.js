@@ -88,7 +88,7 @@
   const DEFAULTS = {
     start: '2027-01-04', wake: '05:30', kids: '06:30', buffer: 10, weekend: '08:00', evening: '21:15',
     week: ['A', 'run', 'B', 'mobility', 'C', 'ride', 'rest'], // Monday first
-    step: 2, max: null, weights: '', pullups: null, sound: true, buzz: true, swaps: {}, over: {}
+    step: 2, max: null, weights: '', pullups: null, sound: true, buzz: true, swaps: {}, over: {}, coach: [], about: '', checkin: true
   };
 
   // ---- dates: always local, never UTC ----
@@ -203,13 +203,39 @@
   }
 
   // Replay the whole log, oldest first.
+  // ---- coaching changes ----
+  // Changes to the training itself (sets, rep ranges, weights, what's in a session, new exercises) are a dated list in the
+  // settings. Replay lays each over the log at its own date, so removing one later puts everything back as if it never was.
+  const BASE_EX = JSON.parse(JSON.stringify(EX)), BASE_TYPES = Object.fromEntries(['A', 'B', 'C'].map(t => [t, { ...TYPES[t] }]));
+  const isNew = id => !Object.prototype.hasOwnProperty.call(BASE_EX, id);
+  const resetTraining = () => { Object.keys(EX).forEach(k => { if (isNew(k)) delete EX[k]; else EX[k] = { ...BASE_EX[k] }; }); ['A', 'B', 'C'].forEach(t => { TYPES[t].blocks = BASE_TYPES[t].blocks; TYPES[t].sub = BASE_TYPES[t].sub; }); };
+  const pairUp = slots => slots.reduce((out, x, i) => { if (i % 2) out[out.length - 1].push(x); else out.push([x]); return out; }, []);
+  // "Squat, press and row", short enough for the widget too.
+  const brieflyNamed = slots => { const n = slots.map((k, i) => (i ? SLOT[k][0].toLowerCase() : SLOT[k][0])), join = m => n.slice(0, m).join(', ').replace(/, ([^,]*)$/, ' and $1'); return join(3).length <= 26 ? join(3) : join(2); };
+  // A weight you can pick up: the nearest dumbbell you listed, or the nearest step.
+  const snap = (e, w, S) => { const l = e.bar ? [] : rack(S); if (l.length) return l.reduce((a, b) => (Math.abs(b - w) < Math.abs(a - w) ? b : a)); const step = stepFor(e, S), n = Math.max(step, Math.round(w / step) * step); return !e.bar && S.max ? Math.min(n, S.max) : n; };
+  function coachStep(c, S, ex, cur, cardio, sets) {
+    (c.exercises || []).forEach(n => { EX[n.id] = { name: n.name, kind: n.kind, unit: n.unit, lo: n.lo, hi: n.hi, side: n.side ? 1 : 0, cue: n.cue, alts: [SLOT[n.slot][1]], slot: n.slot, own: 1 }; cur[n.slot] = n.id; });
+    (c.sessions || []).forEach(x => { TYPES[x.type].blocks = pairUp(x.slots); TYPES[x.type].sub = brieflyNamed(x.slots); });
+    (c.tune || []).forEach(t => {
+      const id = cur[t.slot], e = EX[id]; if (!e) return;
+      if (t.sets) sets[t.slot] = t.sets;
+      if (t.lo) { EX[id] = { ...e, lo: t.lo, hi: t.hi }; if (ex[id]) ex[id].r = clamp(ex[id].r, t.lo, t.hi); }
+      if (t.w && e.kind === 'load') { ex[id] = Object.assign({ w: null, r: EX[id].lo, fails: 0, n: 2 }, ex[id], { w: snap(e, t.w, S), r: EX[id].lo, fails: 0 }); }
+    });
+    if (c.cardio) { if (c.cardio.run) cardio.run = c.cardio.run; if (c.cardio.ride) cardio.ride = c.cardio.ride; }
+  }
+
   function replay(sessions, settings) {
     const S = Object.assign({}, DEFAULTS, settings), ex = {}, cur = {}, notes = {}, first = {};
-    const cardio = { run: 15, ride: 45, circuit: 0, work: 35 };
+    const cardio = { run: 15, ride: 45, circuit: 0, work: 35 }, sets = {};
+    resetTraining();
     for (const k in SLOT) cur[k] = baseFor(k, S);
-    const swaps = Object.entries(S.swaps || {}).filter(([k, v]) => SLOT[k] && v && EX[v.id]).sort((a, b) => a[1].at - b[1].at);
     let si = 0;
-    const applySwaps = t => { while (si < swaps.length && swaps[si][1].at <= t) { cur[swaps[si][0]] = swaps[si][1].id; si++; } };
+    // Swaps and coaching changes, in the order they were made. A swap to a new exercise needs the change that added it.
+    const coach = (S.coach || []).filter(c => c && c.at).map(c => [c.at, () => coachStep(c, S, ex, cur, cardio, sets)]);
+    const todo = [...coach, ...Object.entries(S.swaps || {}).filter(([k, v]) => SLOT[k] && v).map(([k, v]) => [v.at, () => { if (EX[v.id]) cur[k] = v.id; }])].sort((a, b) => a[0] - b[0]);
+    const applySwaps = t => { while (si < todo.length && todo[si][0] <= t) todo[si++][1](); };
     const list = sessions.slice().sort((a, b) => a.at - b.at);
     for (const s of list) {
       applySwaps(s.at);
@@ -226,7 +252,9 @@
       if (s.cardio && TYPES[s.type]) { const n = advanceCardio(s.type, cardio, s); if (n) out.push({ name: TYPES[s.type].name, note: n }); }
     }
     applySwaps(Infinity);
-    return { S, ex, cur, cardio, notes, first, list };
+    // Exercises that were removed since keep their history out of sight rather than breaking it.
+    Object.keys(ex).concat(Object.keys(first)).forEach(id => { if (!EX[id]) { delete ex[id]; delete first[id]; } });
+    return { S, ex, cur, cardio, notes, first, list, sets };
   }
 
   const move = (phase, m) => m[3]
@@ -277,15 +305,17 @@
       const stretch = fit(STRETCH[T.end], 'Stretch', budget <= 10 ? 50 : short ? 90 : 230);
       const early = strength.length < 5, base = early || easyWeek || rough ? 2 : 3;
       if (early) notes.push('Your first five weights sessions are two sets of each. Stop with a few reps left in you.');
-      let blocks = T.blocks.map(b => ({ slots: b, sets: base }));
+      const light = base === 2, want = slot => { const n = R.sets[slot]; return !n ? base : light ? Math.min(n, 2) : n; };
+      let blocks = T.blocks.map(b => ({ slots: b, sets: Math.max(...b.map(want)) }));
       if (rough && budget > 15) blocks.length = 2;
       const build = () => {
         const out = [];
         blocks.forEach((b, bi) => {
           for (let n = 1; n <= b.sets; n++) {
             b.slots.forEach(slot => {
+              const of = Math.min(want(slot), b.sets); if (n > of) return;
               const id = R.cur[slot], t = aim(R, id, date);
-              out.push({ k: 'set', phase: 'Main', slot, id, n, of: b.sets, target: t.target, w: t.w, est: setTime(id, t.target) });
+              out.push({ k: 'set', phase: 'Main', slot, id, n, of, target: t.target, w: t.w, est: setTime(id, t.target) });
             });
             if (n < b.sets || bi < blocks.length - 1) out.push({ k: 'rest', phase: 'Main', sec: (bi === 0 ? 60 : 45) + (rough ? 15 : 0) });
           }
@@ -295,8 +325,8 @@
       const room = budget * 60 - secs(warm) - secs(stretch);
       let main = build();
       while (secs(main) > room) {
-        const i = blocks.length - 1, trim = blocks.map(b => b.sets).lastIndexOf(3);
-        if (trim >= 0) blocks[trim].sets = 2;
+        const i = blocks.length - 1, most = Math.max(...blocks.map(b => b.sets)), trim = blocks.map(b => b.sets).lastIndexOf(most);
+        if (most > 2) blocks[trim].sets--;
         else if (blocks.length > 1) blocks.pop();
         else if (blocks[i].sets > 1) blocks[i].sets--;
         else break;
@@ -434,7 +464,7 @@
   // Claude's answer is only a suggestion: keep the parts that are real sessions, dates and exercises.
   const has = (o, k) => typeof k === 'string' && Object.prototype.hasOwnProperty.call(o, k);
   function clean(raw, R, today) {
-    const o = raw && typeof raw === 'object' ? raw : {}, out = { reply: String(o.reply || '').slice(0, 700), days: [], swaps: [], week: [] }, t = o.today;
+    const o = raw && typeof raw === 'object' ? raw : {}, out = { reply: String(o.reply || '').slice(0, 700), days: [], swaps: [], week: [], tune: [], sessions: [], exercises: [] }, t = o.today;
     if (t && typeof t === 'object') {
       const x = {};
       if (has(TYPES, t.type) && t.type !== typeOn(R.S, today)) x.type = t.type;
@@ -446,10 +476,56 @@
     (Array.isArray(o.days) ? o.days : []).forEach(d => { if (d && /^\d{4}-\d\d-\d\d$/.test(d.date) && has(TYPES, d.type) && d.date > today && dayDiff(today, d.date) <= 14 && typeOn(R.S, d.date) !== d.type && !out.days.some(y => y.date === d.date)) out.days.push({ date: d.date, type: d.type }); });
     (Array.isArray(o.swaps) ? o.swaps : []).forEach(w => { if (w && has(SLOT, w.slot) && has(EX, w.id) && R.cur[w.slot] !== w.id && allowed(R, w.slot).includes(w.id)) out.swaps.push({ slot: w.slot, id: w.id }); });
     (Array.isArray(o.week) ? o.week : []).forEach(d => { const i = d ? BY.indexOf(d.day) : -1; if (i >= 0 && has(TYPES, d.type) && R.S.week[i] !== d.type && !out.week.some(y => y.i === i)) out.week.push({ i, type: d.type }); });
+    // New exercises first, so the rest can refer to them. Only plain words and sensible numbers get through.
+    const text = (x, n) => String(x == null ? '' : x).replace(/[\u0000-\u001f<>]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, n), whole = (x, a, b) => { const n = Math.round(Number(x)); return x != null && x !== '' && Number.isFinite(n) ? clamp(n, a, b) : null; };
+    const range = (lo, hi, kind) => { const a = whole(lo, kind === 'time' ? 10 : 3, kind === 'time' ? 90 : 25); if (!a) return null; const b = whole(hi, 1, kind === 'time' ? 180 : 40); return { lo: a, hi: Math.max(a + (kind === 'time' ? 10 : 2), b || 0) }; };
+    const mine = Object.keys(EX).filter(k => EX[k].own).length;
+    (Array.isArray(o.exercises) ? o.exercises : []).slice(0, 3).forEach((e, i) => {
+      if (!e || !has(SLOT, e.slot) || mine + out.exercises.length >= 24 || out.exercises.some(x => x.slot === e.slot)) return;
+      const name = text(e.name, 40), kind = ['load', 'reps', 'time'].includes(e.kind) ? e.kind : null, g = kind && range(e.lo, e.hi, kind);
+      if (name.length < 3 || !g || Object.values(EX).some(x => x.name.toLowerCase() === name.toLowerCase())) return;
+      out.exercises.push({ id: 'my' + (mine + i + 1) + name.toLowerCase().replace(/[^a-z]/g, '').slice(0, 12) + e.slot, slot: e.slot, name, kind, ...(kind === 'load' ? { unit: ['each hand', 'one dumbbell', 'total'].includes(e.unit) ? e.unit : 'each hand' } : {}), ...g, side: !!e.side, cue: text(e.cue, 140) || 'Slow and controlled.' });
+    });
+    (Array.isArray(o.sessions) ? o.sessions : []).forEach(x => {
+      if (!x || !['A', 'B', 'C'].includes(x.type) || !Array.isArray(x.slots) || out.sessions.some(y => y.type === x.type)) return;
+      const slots = [...new Set(x.slots.filter(k => has(SLOT, k)))].slice(0, 8);
+      if (slots.length >= 3 && slots.join() !== TYPES[x.type].blocks.flat().join()) out.sessions.push({ type: x.type, slots });
+    });
+    (Array.isArray(o.tune) ? o.tune : []).forEach(t => {
+      if (!t || !has(SLOT, t.slot) || out.tune.some(x => x.slot === t.slot)) return;
+      const made = out.exercises.find(x => x.slot === t.slot), sw = out.swaps.find(x => x.slot === t.slot), id = sw ? sw.id : R.cur[t.slot], e = made || EX[id], st = made ? null : R.ex[id], x = { slot: t.slot };
+      const n = whole(t.sets, 1, 5), g = t.lo != null && range(t.lo, t.hi, e.kind); let w = Number(t.kg);
+      if (n && n !== (R.sets[t.slot] || 3)) x.sets = n;
+      if (g && (g.lo !== e.lo || g.hi !== e.hi)) Object.assign(x, g);
+      if (e.kind === 'load' && w > 0 && w <= 150) {
+        // Never more than about a fifth heavier than now, or one dumbbell up. With nothing logged yet, start modestly.
+        w = Math.min(w, st && st.w ? Math.max(st.w * 1.2, heavier(e, st.w, R.S) || st.w) : e.bar ? 40 : 16); w = snap(e, w, R.S); if (!st || w !== st.w) x.w = w;
+      }
+      if (Object.keys(x).length > 1) out.tune.push(x);
+    });
+    if (o.cardio && typeof o.cardio === 'object') {
+      const c = {}, run = whole(o.cardio.run, 5, 60), ride = whole(o.cardio.ride, 15, 240);
+      if (run && run !== R.cardio.run) c.run = Math.min(run, Math.max(20, Math.round(R.cardio.run * 1.25)));
+      if (ride && ride !== R.cardio.ride) c.ride = Math.min(ride, Math.max(60, Math.round(R.cardio.ride * 1.35)));
+      if (c.run === R.cardio.run) delete c.run; if (c.ride === R.cardio.ride) delete c.ride;
+      if (Object.keys(c).length) out.cardio = c;
+    }
+    const about = text(o.about, 700); if (about && about !== R.S.about) out.about = about;
     return out;
   }
-  const allowed = (R, slot) => { const id = R.cur[slot], base = SLOT[slot][1]; return [...new Set([id, base, ...EX[base].alts, ...EX[id].alts])]; };
-  const changes = c => !!(c.today || (c.days || []).length || (c.swaps || []).length || (c.week || []).length);
+  const deep = c => !!((c.tune || []).length || (c.sessions || []).length || (c.exercises || []).length || c.cardio);
+  // Each part of a proposal in plain words. The page shows these before anything is accepted, and keeps them in the list of changes.
+  function words(c, R) {
+    const out = [], nm = slot => { const n = (c.exercises || []).find(x => x.slot === slot), w = (c.swaps || []).find(x => x.slot === slot); return n ? n.name : EX[w ? w.id : R.cur[slot]].name; };
+    (c.exercises || []).forEach(n => out.push(`New exercise: ${n.name}, ${n.lo} to ${amount(n, n.hi)}${n.side ? ' each side' : ''}, in place of ${EX[R.cur[n.slot]].name.toLowerCase()}`));
+    (c.sessions || []).forEach(x => out.push(`${TYPES[x.type].name} becomes: ${x.slots.map(k => nm(k).toLowerCase()).join(', ')}`));
+    (c.tune || []).forEach(t => { const e = (c.exercises || []).find(x => x.slot === t.slot) || EX[R.cur[t.slot]]; out.push(`${nm(t.slot)}: ${[t.sets && `${t.sets} ${t.sets === 1 ? 'set' : 'sets'}`, t.lo && `${t.lo} to ${amount(e, t.hi)}`, t.w && `${t.w} kg next time`].filter(Boolean).join(', ')}`); });
+    if (c.cardio && c.cardio.run) out.push(`Runs: ${c.cardio.run} minutes of running`);
+    if (c.cardio && c.cardio.ride) out.push(`Rides: ${c.cardio.ride} minutes`);
+    return out;
+  }
+  const allowed = (R, slot) => { const id = R.cur[slot], base = SLOT[slot][1]; return [...new Set([id, base, ...EX[base].alts, ...EX[id].alts, ...Object.keys(EX).filter(k => EX[k].slot === slot)])].filter(k => EX[k]); };
+  const changes = c => !!(c.today || (c.days || []).length || (c.swaps || []).length || (c.week || []).length || deep(c) || c.about);
   // The settings that result from accepting a change.
   function apply(c, S, today, at) {
     const over = {}; Object.entries(S.over || {}).forEach(([d, v]) => { if (dayDiff(d, today) <= 7) over[d] = v; });
@@ -457,27 +533,54 @@
     (c.days || []).forEach(d => { over[d.date] = d.date === today ? { ...over[d.date], type: d.type } : { type: d.type }; });
     const swaps = { ...S.swaps }; (c.swaps || []).forEach(w => { swaps[w.slot] = { id: w.id, at }; });
     const week = S.week.slice(); (c.week || []).forEach(d => { week[d.i] = d.type; });
-    return { over, swaps, week };
+    const next = { over, swaps, week };
+    if (deep(c)) next.coach = [...(S.coach || []), { at: at + 1, why: String(c.reply || '').slice(0, 300), said: c.said || [], ...Object.fromEntries(['tune', 'sessions', 'exercises', 'cardio'].filter(k => c[k] && (!Array.isArray(c[k]) || c[k].length)).map(k => [k, c[k]])) }].slice(-60);
+    if (c.about) next.about = c.about;
+    return next;
   }
-  // What Claude is told: the plan, the rules and recent training. Weight and waist stay out of it.
-  function brief(R, today, now, said) {
+  // What Claude is told: the plan, the rules, recent training and the last few messages. Weight and waist stay out of it.
+  function brief(R, today, now, said, chat) {
     const S = R.S, days = Array.from({ length: 10 }, (_, i) => { const d = addDays(today, i); return `${d} ${BY[dow(d)]}: ${d < S.start && !(S.over || {})[d] ? 'not started yet' : typeOn(S, d)}`; });
-    const lifts = Object.keys(R.ex).map(id => `${EX[id].name} ${R.ex[id].w ? R.ex[id].w + ' kg × ' : ''}${amount(EX[id], R.ex[id].r)}${R.ex[id].hurt ? ' (hurt last time)' : ''}`);
-    const recent = R.list.slice(-10).map(s => ({ date: s.date, type: s.type, minutes: s.mins, sleep: s.energy, after: s.feel, cutShort: !!s.cut, hurt: (s.items || []).filter(i => i.feel === 'hurt').map(i => i.id), note: s.note || undefined }));
-    return `You are the coach inside someone's personal workout app. Goals: more flexible, fitter, lose weight, tone up. Kit: dumbbells, bench, pull-up bar, running shoes, mountain bike. They train before work at ${S.wake}; their two kids are up at ${S.kids}. Programme starts ${S.start}.
-Now: ${today} ${pad(now.getHours())}:${pad(now.getMinutes())}. Usual bedtime reminder ${S.evening}.
+    const recent = R.list.slice(-14).map(s => ({ date: s.date, type: s.type, minutes: s.tick ? undefined : s.mins, tickedOffOnly: s.tick || undefined, sleep: s.energy, after: s.feel || undefined, cutShort: s.cut || undefined, cardio: s.cardio ? { planned: s.cardio.plan, did: s.cardio.min, km: s.cardio.km || undefined, felt: s.cardio.feel || undefined } : undefined, lifts: (s.items || []).filter(i => EX[i.id]).map(i => `${i.id} ${(i.sets || []).map(x => (x.w ? x.w + 'kg×' : '') + x.r).join(', ')} aim ${i.target}${i.feel ? ' felt ' + i.feel : ''}`), note: s.note || undefined }));
+    const slots = Object.fromEntries(Object.keys(SLOT).map(k => { const id = R.cur[k], e = EX[id], st = R.ex[id] || {}; return [k, { now: id, name: e.name, kind: e.kind, sets: R.sets[k] || 3, range: `${e.lo}-${e.hi}`, next: `${st.w ? st.w + 'kg × ' : ''}${st.r || e.lo}`, hurt: st.hurt || undefined, swaps: allowed(R, k).filter(x => x !== id) }]; }));
+    return `You are the coach inside someone's personal workout app. You adapt and develop their training from what they tell you and what they log. Kit: dumbbells${rack(S).length ? ` (${rack(S).join(', ')} kg only)` : S.max ? ` (up to ${S.max} kg)` : ''}, bench, pull-up bar, running shoes, mountain bike. They train before work at ${S.wake}; their two kids are up at ${S.kids}, so weekday sessions must fit 35 minutes or less including warm-up and stretch, and be quiet. Programme starts ${S.start}.
+Goals unless they say otherwise: more flexible, fitter, lose weight, tone up.
+What they have told you about themselves: ${JSON.stringify(S.about || 'nothing yet')}
+Now: ${today} ${pad(now.getHours())}:${pad(now.getMinutes())}. Week ${weekNo(today, S.start)}${isEasy(R, today) ? ', a planned easier week' : ''}. Bedtime reminder ${S.evening}.
 Session types: ${Object.entries(TYPES).map(([k, t]) => `${k} = ${t.name} (${t.sub})`).join('; ')}.
 Usual week: ${S.week.map((t, i) => BY[i] + ' ' + t).join(', ')}.
 Next days: ${days.join(', ')}.${today < S.start ? ' The programme has not started, so today is optional practice.' : ''}
-Next targets: ${lifts.join('; ') || 'no weights logged yet'}.
-Recent sessions: ${JSON.stringify(recent)}
-Current exercise per slot, with allowed swaps: ${JSON.stringify(Object.fromEntries(Object.keys(SLOT).map(k => [k, allowed(R, k)])))} (first is current).
+What is in each strength session (slots, done in pairs): ${JSON.stringify(Object.fromEntries(['A', 'B', 'C'].map(t => [t, TYPES[t].blocks.flat()])))}
+Every slot: ${JSON.stringify(slots)}
+Runs are at ${R.cardio.run} min, rides at ${R.cardio.ride} min.
+Recent sessions, oldest first: ${JSON.stringify(recent)}
+Changes you made before: ${JSON.stringify((S.coach || []).slice(-8).map(c => ({ on: ymd(new Date(c.at)), changed: c.said })))}
+Earlier messages: ${JSON.stringify((chat || []).slice(-6).map(m => ({ they: m.said, you: m.reply, accepted: !!m.ok })))}
 
-They say: ${JSON.stringify(said)}
+They say now: ${JSON.stringify(said)}
 
-Change as little as possible. Guidelines: keep strength A, B, C to about three a week, not on back-to-back days if you can avoid it; keep at least one rest day; bad weather means circuit instead of run or ride, or move it; poor sleep means energy "rough" and fewer minutes; a missed session is moved if there is a sensible gap, otherwise let go without guilt; for a daytime or evening slot set today.time, and avoid hard sessions within two hours of bed; running needs another adult home if the kids are asleep. The app picks the weights and reps itself, so don't prescribe them. For chest pain, fainting, a serious injury or illness: change today to rest and tell them to get medical help. If they only ask a question, answer it and change nothing.
-Reply with only JSON: {"reply": "one to three short, plain, friendly sentences in British English, no pep talk", "today": {"type": "...", "minutes": 10|15|25|35, "energy": "rough|ok|good", "time": "HH:MM"} or null, "days": [{"date": "YYYY-MM-DD", "type": "..."}], "swaps": [{"slot": "...", "id": "..."}], "week": [{"day": "MO|TU|WE|TH|FR|SA|SU", "type": "..."}]}
-Leave out any field in "today" that isn't changing. "days" is for one-off changes after today. "week" changes the usual week for good: use it only when they say something is permanent.`;
+How to coach:
+- Change as little as does the job, and base it on their log and words. If they only ask a question, answer it and change nothing. If you truly need one fact first, ask for it in "reply" and change nothing.
+- The app already moves weights and reps up and down from "easy / right / hard / hurt" after every exercise, makes every fourth week easier and eases off after breaks. Don't redo that. Use "tune" for what it can't see: a goal (strength: fewer reps, more sets; toning: 8-15), a plateau of three or more sessions, a weak spot, sore joints, too little time.
+- A 35 minute strength session has room for about 6 slots at 3 sets, or 4 slots at 4 sets. More sets in one place means fewer elsewhere.
+- One to three training changes at a time. Add at most about 10% to runs or a set or two per muscle a week. Beginners in their first five sessions stay at two sets.
+- Prefer "swaps" from a slot's list. Add a new exercise only if nothing there fits; it must suit their kit, be safe alone at 5:30 and be quiet: no jumping, no heavy barbell work without a rack.
+- Keep strength A, B, C to about three a week, not on back-to-back days if you can avoid it, and at least one rest day. Bad weather means circuit instead of run or ride, or move it. Poor sleep means energy "rough" and fewer minutes. A missed session is moved if there is a sensible gap, otherwise let go without guilt. For a daytime or evening slot set today.time, and avoid hard sessions within two hours of bed. Running needs another adult home if the kids are asleep.
+- Pain: take the load off that area, swap the exercise, and say to see a GP or physio if it lasts. For chest pain, fainting, a serious injury or illness: change today to rest and tell them to get medical help now. No crash diets, no calorie targets, no diagnosis.
+- "about" is your memory: when they tell you a lasting fact (a goal, an injury, a like or dislike, a limit on time), return the whole updated note in plain short sentences, keeping what is still true. Leave out names and anything not useful for training.
+
+Reply with only JSON. Leave out every field that isn't changing:
+{"reply": "one to four short, plain, friendly sentences in British English saying what you'd change and why, no pep talk",
+"today": {"type": "...", "minutes": 10|15|25|35, "energy": "rough|ok|good", "time": "HH:MM"},
+"days": [{"date": "YYYY-MM-DD", "type": "..."}],
+"week": [{"day": "MO|TU|WE|TH|FR|SA|SU", "type": "..."}],
+"swaps": [{"slot": "...", "id": "..."}],
+"tune": [{"slot": "...", "sets": 1-5, "lo": 8, "hi": 12, "kg": 12}],
+"sessions": [{"type": "A|B|C", "slots": ["...", "..."]}],
+"exercises": [{"slot": "the slot it takes over", "name": "...", "kind": "load|reps|time", "unit": "each hand|one dumbbell|total", "side": true if done one side at a time, "lo": 8, "hi": 12, "cue": "one short line on how to do it"}],
+"cardio": {"run": minutes, "ride": minutes},
+"about": "..."}
+"days" is for one-off changes after today; "week" changes the usual week for good. "lo" and "hi" are reps, or seconds when kind is time. "sessions" replaces the whole list of slots for that session.`;
   }
 
   // ---- calendar reminders ----
@@ -508,6 +611,35 @@ Leave out any field in "today" that isn't changing. "days" is for one-off change
   const googleLink = e => 'https://calendar.google.com/calendar/render?action=TEMPLATE&text=' + encodeURIComponent(e.title) + '&dates=' + stamp(e.date, e.time) + '/' + stamp(e.date, e.time, e.len) + (e.by ? '&recur=' + encodeURIComponent('RRULE:FREQ=WEEKLY;BYDAY=' + e.by.join(',')) : '');
   const oneOff = (S, date, time) => ({ uid: 'once' + date, title: TYPES[typeOn(S, date)].name, date, time, len: 40 });
 
-  const api = { EX, TYPES, SLOT, DEFAULTS, ymd, parse, addDays, dayDiff, dow, monday, mins, stampLess, weekNo, isEasyWeek, isEasy, clamp, stepFor, rack, heavier, lighter, aim, setTime, amount, advance, replay, plan, phases, secs, timeLeft, suggestBudget, review, weekView, catchUp, typeOn, reflow, quick, clean, allowed, changes, apply, brief, oneOff, events, ics, googleLink };
+  // ---- the home screen widget ----
+  // App and widget share one small record. The app writes the plan as one letter a day; the widget adds taps to `ops`.
+  // An op is used once: the app remembers the last id it took in.
+  const CODE = { A: 'A', B: 'B', C: 'C', run: 'r', circuit: 'q', ride: 'b', mobility: 'm', rest: 'x' }, TYPE = Object.fromEntries(Object.entries(CODE).map(([k, v]) => [v, k]));
+  const isDay = d => typeof d === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(d) && ymd(parse(d)) === d;
+  function linkOut(R, today) {
+    const mon = addDays(monday(today), -21), days = Array.from({ length: 49 }, (_, i) => addDays(mon, i)), S = R.S, on = {}, times = {};
+    R.list.forEach(s => { if (CODE[s.type]) (on[s.date] = on[s.date] || []).push(s); });
+    Object.entries(S.over || {}).forEach(([d, o]) => { if (d >= today && o && o.time) times[d] = o.time; });
+    return { mon, plan: days.map(d => CODE[typeOn(S, d)] || 'x').join(''), done: days.map(d => (on[d] ? CODE[on[d][on[d].length - 1].type] : '.')).join(''), tick: days.map(d => (on[d] && on[d].every(s => s.tick) ? '1' : '.')).join(''), start: S.start, wake: S.wake, weekend: S.weekend, times, about: ['A', 'B', 'C'].map(t => TYPES[t].sub).join('|'), last: Number(S.linkLast) || 0 };
+  }
+  // Turns the widget's new taps into sessions to add or remove and days to change. Anything odd is ignored.
+  function linkIn(R, ops, today) {
+    const from = Number(R.S.linkLast) || 0, out = { put: {}, drop: [], over: {}, last: from };
+    (Array.isArray(ops) ? ops : []).filter(o => o && Number.isSafeInteger(o.id) && o.id > from).sort((a, b) => a.id - b.id).slice(0, 200).forEach(o => {
+      out.last = o.id;
+      if (o.k === 'done' && isDay(o.d) && o.d <= addDays(today, 1) && TYPE[o.t] && o.t !== 'x') {
+        if (R.list.some(s => s.date === o.d && s.type === TYPE[o.t]) || Object.values(out.put).some(s => s.date === o.d && s.type === TYPE[o.t])) return;
+        out.put['s-' + o.id] = { kind: 'session', type: TYPE[o.t], date: o.d, at: o.id, mins: 0, energy: 'ok', easyWeek: isEasy(R, o.d), week: weekNo(o.d, R.S.start), tick: true, items: [], feel: null, note: '', cardio: null };
+      } else if (o.k === 'undo' && isDay(o.d)) {
+        for (const id in out.put) if (out.put[id].date === o.d) delete out.put[id];
+        R.list.forEach(s => { if (s.tick && s.date === o.d) out.drop.push(s.id); }); // never a session with real details
+      } else if (o.k === 'plan' && o.set && typeof o.set === 'object') {
+        Object.entries(o.set).forEach(([d, t]) => { if (isDay(d) && d >= today && dayDiff(today, d) < 14 && TYPE[t]) out.over[d] = TYPE[t]; });
+      }
+    });
+    return out;
+  }
+
+  const api = { words, deep, snap, resetTraining, linkOut, linkIn, EX, TYPES, SLOT, DEFAULTS, ymd, parse, addDays, dayDiff, dow, monday, mins, stampLess, weekNo, isEasyWeek, isEasy, clamp, stepFor, rack, heavier, lighter, aim, setTime, amount, advance, replay, plan, phases, secs, timeLeft, suggestBudget, review, weekView, catchUp, typeOn, reflow, quick, clean, allowed, changes, apply, brief, oneOff, events, ics, googleLink };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.Engine = api;
 })(typeof self !== 'undefined' ? self : this);
