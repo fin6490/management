@@ -222,9 +222,9 @@ const Mystery = {
   spots(m) {
     const act = this.act(), out = [];
     if (m.id === 'town' && (act === 2 || act === 3) && this.has('report') && !this.has('yachtlog')) out.push({ x: 46, y: 22, id: 'yachtlog', label: 'Something snagged on the dock pilings' });
-    if (m.id === 'v:riverboat' && act === 2 && !this.has('enginelog')) out.push({ x: 24, y: 15, id: 'enginelog', label: 'The captain\'s lectern' });
-    if (m.id === 'v:riverboat' && this.has('badge') && !this.has('road')) out.push({ x: 20, y: 1, id: 'road', label: 'A framed baccarat scoreboard' });
-    if (m.id === 'v:salon' && act === 4) out.push({ x: 13, y: 1, id: 'vault', label: 'A plain steel door marked PRIVATE' });
+    if (m.id === 'v:riverboat' && act === 2 && !this.has('enginelog')) out.push({ x: 29, y: 11, id: 'enginelog', label: 'The captain\'s lectern' });
+    if (m.id === 'v:riverboat' && this.has('badge') && !this.has('road')) out.push({ x: 25, y: 1, id: 'road', label: 'A framed baccarat scoreboard' });
+    if (m.id === 'v:salon' && act === 4) out.push({ x: 16, y: 1, id: 'vault', label: 'A plain steel door marked PRIVATE' });
     return out;
   },
   async examine(spot) {

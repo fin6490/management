@@ -560,11 +560,18 @@ const Slots = (() => {
   async function bonusGame(B) {
     const s = st(); s.bonus = (s.bonus || 0) + 1; App.count('slotBonus');
     const type = mach.cfg.bonus;
+    ({ pick: ['poster'], wheel: ['rim', 'helm', 'hub', 'ptr'], vault: ['safe', 'safe-open'] }[type]).forEach(n => { new Image().src = pic(n); }); // fetched while the banner is up
     banner({ pick: 'WANTED! POSTER BONUS', wheel: 'SPIN THE PADDLEWHEEL!', vault: 'CRACK THE VAULT!' }[type], 'jackpot', 2000); SFX.big(); await sleep(1800);
     if (type === 'pick') return pickBonus(B);
     if (type === 'wheel') return wheelBonus(B);
     return vaultBonus(B);
   }
+  const pic = n => `assets/bonus/${n}.webp?v=b1`;
+  // who's wanted round here. The faces are the game's own sculpted heads, printed in brown ink
+  const OUTLAWS = [['Dusty Pete', { hair: '#6a4a2a', beard: 'full', hat: 'cowboy' }], ['Ma Barlow', { hair: '#c9c4bc', style: 'bun', glasses: true }], ['The Deacon', { hair: '#222', beard: 'goatee', hat: 'top', collar: 'bow' }], ['Slim Nickel', { hair: '#3a2a1e', style: 'slick', hat: 'fedora', collar: 'tie' }],
+    ['Lil Magpie', { hair: '#1c1612', style: 'long', hat: 'cowboy' }], ['Whiskey Bill', { hair: '#9a9288', beard: 'stache', hat: 'cowboy' }], ['The Clerk', { hair: '#4a3a2a', style: 'pomp', glasses: true, collar: 'bow' }], ['Red Agnes', { hair: '#7a3018', style: 'curly' }],
+    ['Baby Face Orr', { hair: '#8a6a3a', hat: 'cap' }], ['Shotgun Sue', { hair: '#5a3a22', style: 'pony', hat: 'flatcap' }], ['Nobody', { hair: '#111', style: 'bald', shades: true, collar: 'tie' }], ['Colonel Tibbs', { hair: '#e0dcd4', beard: 'full', style: 'pomp', monocle: true, collar: 'vest' }]];
+  function mugshot(i) { const L = { skin: ['#e6c3a0', '#c99b7a', '#a87850', '#d9b08c'][i % 4], shirt: '#4a4036', ...OUTLAWS[i][1] }, alt = () => art(M.B); return h('span.sl-mug', { html: typeof Busts !== 'undefined' ? Busts.html(L, '#cdb48c', alt) : alt() }); }
   // twelve wanted posters: cash adds up until you turn over a COLLECT
   async function pickBonus(B) {
     const tiles = mach.pickBoard(Math.random), order = tiles.map((_, i) => i).sort(() => Math.random() - .5);
@@ -572,22 +579,23 @@ const Slots = (() => {
     hold(win); App.credit(win); App.save();
     let total = 0, n = 0, done = false, star = 0;
     const grid = h('div.sl-picks');
-    const cards = Array.from({ length: 12 }, (_, i) => h('button.sl-pick', { onclick: () => { if (!done && !cards[i].classList.contains('open') && el._tap) el._tap(i); } }, h('span.sl-pick-b', h('span', { html: art(M.B) }))));
+    const cast = OUTLAWS.map((_, i) => i).sort(() => Math.random() - .5);
+    const cards = cast.map((k, i) => h('button.sl-pick.poster', { 'aria-label': 'Wanted: ' + OUTLAWS[k][0], onclick: () => { if (!done && !cards[i].classList.contains('open') && el._tap) el._tap(i); } }, mugshot(k), h('span.sl-mug-n', OUTLAWS[k][0])));
     cards.forEach(c => grid.append(c));
+    const stamp = (c, ...x) => { c.querySelector('.sl-stamp')?.remove(); c.append(h('span.sl-stamp', ...x)); };
     const status = h('div.sl-over-s', 'Pick a poster. Keep picking until you find a COLLECT.');
     overlay('WANTED: DEAD OR ALIVE', 'Bounties add up until a COLLECT. One poster is special: ×2, or a Sheriff\'s Star that stops a COLLECT', h('div', grid, status));
     while (!done) {
       const i = await tap(), v = seq[n++];
-      cards[i].classList.add('open');
-      cards[i].innerHTML = '';
-      if (v === 'COLLECT' && star) { star--; cards[i].append(h('b.collect', 'COLLECT'), h('small', '⭐ blocked!')); SFX.win(); status.textContent = `The Sheriff's Star saves you! Bounties: ${money(total)}. Pick again!`; }
-      else if (v === 'COLLECT') { cards[i].append(h('b.collect', 'COLLECT')); done = true; SFX.chip(); }
-      else if (v === 'x2') { total *= 2; cards[i].append(h('b.x2', '×2')); SFX.big(); status.textContent = `DOUBLE BOUNTY! ${money(total)}. Pick again!`; }
-      else if (v === 'STAR') { star++; cards[i].append(h('b.star', '⭐'), h('small', "Sheriff's Star")); SFX.win(); status.textContent = `A Sheriff's Star: it'll stop the next COLLECT. Bounties: ${money(total)}.`; }
-      else { total += v * B; cards[i].append(h('b', money(v * B))); SFX.win(); status.textContent = `Bounties so far: ${money(total)}. Pick again!`; }
+      cards[i].classList.add('open'); const who = OUTLAWS[cast[i]][0];
+      if (v === 'COLLECT' && star) { star--; stamp(cards[i], h('b.collect', 'COLLECT'), h('small', 'blocked!')); SFX.win(); status.textContent = `The Sheriff's Star saves you! Bounties: ${money(total)}. Pick again!`; }
+      else if (v === 'COLLECT') { stamp(cards[i], h('b.collect', 'COLLECT')); done = true; SFX.chip(); }
+      else if (v === 'x2') { total *= 2; stamp(cards[i], h('b.x2', '×2')); SFX.big(); status.textContent = `DOUBLE BOUNTY! ${money(total)}. Pick again!`; }
+      else if (v === 'STAR') { star++; stamp(cards[i], h('b.star', '★'), h('small', "Sheriff's Star")); SFX.win(); status.textContent = `A Sheriff's Star: it'll stop the next COLLECT. Bounties: ${money(total)}.`; }
+      else { total += v * B; stamp(cards[i], h('b', money(v * B))); SFX.win(); status.textContent = `${who}: ${money(v * B)}. Bounties so far: ${money(total)}. Pick again!`; }
     }
     // show what the other posters were hiding
-    let rest = seq.slice(n); cards.forEach(c => { if (!c.classList.contains('open')) { const v = rest.shift(); c.classList.add('open', 'dim'); c.innerHTML = ''; c.append(h(v === 'COLLECT' ? 'b.collect' : 'b', v === 'COLLECT' ? 'COLLECT' : v === 'x2' ? '×2' : v === 'STAR' ? '⭐' : money(v * B))); } });
+    let rest = seq.slice(n); cards.forEach(c => { if (!c.classList.contains('open')) { const v = rest.shift(); c.classList.add('open', 'dim'); stamp(c, h(v === 'COLLECT' ? 'b.collect' : v === 'x2' ? 'b.x2' : v === 'STAR' ? 'b.star' : 'b', v === 'COLLECT' ? 'COLLECT' : v === 'x2' ? '×2' : v === 'STAR' ? '★' : money(v * B))); } });
     status.textContent = `The sheriff pays ${money(win)}!`;
     await sleep(1800); closeOverlay();
     await countUp(win, B);
@@ -598,12 +606,13 @@ const Slots = (() => {
   function wheelSvg(list, inner) {
     const tot = list.reduce((a, [, w]) => a + w, 0);
     let a0 = 0; const wedges = list.map(([v, w], i) => { const a = a0, span = w / tot * 360; a0 += span; return { v, a, span, i }; });
-    const col = (v, i) => v === 'GRAND' ? '#ffd34d' : v === 'MAJOR' ? '#ff8af0' : v === 'FS' ? '#7c4dff' : v === 'UP' ? '#00bfa5' : (inner ? ['#6d4c41', '#8d6e63', '#4e342e'] : ['#c62828', '#1565c0', '#2e7d32', '#ef6c00'])[i % (inner ? 3 : 4)];
+    const col = (v, i) => v === 'GRAND' ? '#f0b92e' : v === 'MAJOR' ? '#b0308f' : v === 'FS' ? '#5a2ec0' : v === 'UP' ? '#0b9c88' : (inner ? ['#0f4f56', '#efe3c6', '#7a2a14'] : ['#a3181f', '#efe3c6', '#14447e', '#1f6a35'])[i % (inner ? 3 : 4)];
     const P = (a, r) => [50 + r * Math.sin(a * Math.PI / 180), 50 - r * Math.cos(a * Math.PI / 180)];
-    const label = v => v === 'FS' ? '8 FS' : v === 'UP' ? '⬆ UP' : typeof v === 'number' ? v + '×' : v;
-    const svg = `<svg viewBox="0 0 100 100" class="sl-wheel-svg">${wedges.map(w => { const [x1, y1] = P(w.a, 48), [x2, y2] = P(w.a + w.span, 48), [tx, ty] = P(w.a + w.span / 2, 31); return `<path d="M50 50 L${x1} ${y1} A48 48 0 ${w.span > 180 ? 1 : 0} 1 ${x2} ${y2} Z" fill="${col(w.v, w.i)}" stroke="#111" stroke-width=".4"/><text x="${tx}" y="${ty}" transform="rotate(${w.a + w.span / 2 - 90} ${tx} ${ty})" text-anchor="middle" dominant-baseline="middle" font-size="${w.span < 12 ? 4 : 5}" font-weight="800" fill="#fff">${label(w.v)}</text>`; }).join('')}<circle cx="50" cy="50" r="7" fill="#ffd34d" stroke="#111"/></svg>`;
-    return { el: h('div.sl-wheel' + (inner ? '.inner' : ''), { html: svg }), wedges, label };
+    const gid = inner ? 'slwi' : 'slwo', label = v => v === 'FS' ? '8 FS' : v === 'UP' ? '⬆ UP' : typeof v === 'number' ? v + '×' : v;
+    const svg = `<svg viewBox="0 0 100 100" class="sl-wheel-svg">${wedges.map(w => { const [x1, y1] = P(w.a, 50), [x2, y2] = P(w.a + w.span, 50), [tx, ty] = P(w.a + w.span / 2, 35), f = col(w.v, w.i), ink = f === '#efe3c6' || f === '#f0b92e' ? '#3a1a0c' : '#fff6dc'; return `<path d="M50 50 L${x1} ${y1} A50 50 0 ${w.span > 180 ? 1 : 0} 1 ${x2} ${y2} Z" fill="${f}" stroke="#d9a441" stroke-width=".7"/><text x="${tx}" y="${ty}" transform="rotate(${w.a + w.span / 2 - 90} ${tx} ${ty})" text-anchor="middle" dominant-baseline="middle" font-size="${w.span < 12 ? 5 : 6.4}" font-weight="900" font-family="Georgia,serif" fill="${ink}">${label(w.v)}</text>`; }).join('')}<defs><radialGradient id="${gid}"><stop offset="0" stop-color="#000" stop-opacity=".5"/><stop offset=".45" stop-color="#000" stop-opacity="0"/><stop offset=".86" stop-color="#000" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".55"/></radialGradient></defs><circle cx="50" cy="50" r="50" fill="url(#${gid})"/></svg>`;
+    return { el: h('div.sl-wheel' + (inner ? '.inner' : ''), h('div.sl-wheel-disc', { html: svg }), h('img.sl-wheel-rim', { src: pic(inner ? 'helm' : 'rim'), alt: '' }), h('img.sl-wheel-hub', { src: pic('hub'), alt: '' })), wedges, label };
   }
+  const wheelBox = W => h('div.sl-wheel-box', W.el, h('i.sl-wheel-shine'), h('img.sl-wheel-ptr', { src: pic('ptr'), alt: '' })); // the wheel turns; the light on it and the pointer don't
   async function spinWheel(W, idx, btn) {
     // hold to wind up (or just tap); the result is already decided, the wind-up only sets the drama
     let power = 0, t0 = 0;
@@ -618,7 +627,7 @@ const Slots = (() => {
     const turns = 360 * (4 + Math.round(power * 4)) + (360 - land), secs = (3 + power * 1.6) * Math.max(.5, App.speedFactor());
     W.el.style.transition = `transform ${secs}s cubic-bezier(.12,.7,.2,1)`;
     requestAnimationFrame(() => { W.el.style.transform = `rotate(${turns}deg)`; });
-    SFX.wheel(secs * 1000);
+    SFX.wheel(secs * 1000); const box = W.el.parentNode; box.classList.add('spin'); setTimeout(() => box.classList.remove('spin'), secs * 780);
     await new Promise(r => setTimeout(r, secs * 1000 + 300));
   }
   async function wheelBonus(B) {
@@ -628,14 +637,14 @@ const Slots = (() => {
     if (cash) { hold(cash); App.credit(cash); App.save(); }
     const W = wheelSvg(M.WHEEL), btn = h('button.btn.primary.sl-spinbtn', 'HOLD TO SPIN');
     const msg = h('div.sl-over-s', 'Hold the button to wind it up, then let go. Land on ⬆ UP to spin the Captain\'s Wheel.');
-    overlay('THE PADDLEWHEEL', 'Wedges are sized by how often they land', h('div.sl-wheel-wrap', h('div.sl-wheel-ptr'), W.el, msg, btn));
+    overlay('THE PADDLEWHEEL', 'Wedges are sized by how often they land', h('div.sl-wheel-wrap', wheelBox(W), msg, btn));
     await spinWheel(W, idx, btn);
     SFX.big();
     if (val === 'UP') {
       msg.textContent = '⬆ UPGRADE! The Captain\'s Wheel: every wedge is 100× or better.'; btn.textContent = 'HOLD TO SPIN';
       await sleep(1300);
       const I = wheelSvg(M.INNER, true), btn2 = h('button.btn.primary.sl-spinbtn', 'HOLD TO SPIN');
-      el.over.querySelector('.sl-wheel-wrap').replaceWith(h('div.sl-wheel-wrap', h('div.sl-wheel-ptr'), I.el, msg, btn2));
+      el.over.querySelector('.sl-wheel-wrap').replaceWith(h('div.sl-wheel-wrap', wheelBox(I), msg, btn2));
       el.over.querySelector('.sl-over-h b').textContent = 'THE CAPTAIN\'S WHEEL';
       await spinWheel(I, innerIdx, btn2);
       SFX.big(); btn2.textContent = `${I.label(prize)}: ${money(cash)}`;
