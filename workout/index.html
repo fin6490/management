@@ -89,13 +89,13 @@ const KEY = 'before-the-kids-v1', DRAFT = KEY + '-draft';
 const read = k => { try { return JSON.parse(localStorage.getItem(k)); } catch { return null; } };
 const write = (k, v) => { try { v == null ? localStorage.removeItem(k) : localStorage.setItem(k, JSON.stringify(v)); return true; } catch { return false; } };
 const docs = read(KEY) || {}; // id -> {v: data, dirty, gone}
-let col = null, sync = 'local', R;
+let col = null, ready = false, sync = 'local', R;
 const live = kind => Object.entries(docs).filter(([, d]) => !d.gone && d.v && d.v.kind === kind).map(([id, d]) => ({ id, ...d.v }));
 const settings = () => ({ ...E.DEFAULTS, ...(docs.settings && !docs.settings.gone ? docs.settings.v : {}) });
 const recalc = () => { R = E.replay(live('session'), settings()); };
 const busy = {};
 async function push(id) {
-  if (!col || busy[id]) return;
+  if (!col || busy[id] || (id === 'settings' && !ready)) return; // settings wait until the account's copy has been read
   busy[id] = true;
   try {
     while (docs[id] && docs[id].dirty) {
@@ -107,9 +107,9 @@ async function push(id) {
   } catch (e) { sync = 'local'; if (e && e.code === 'unavailable') setTimeout(() => push(id), 20000); }
   busy[id] = false; write(KEY, docs); showSync();
 }
-function put(id, v) { docs[id] = { v, dirty: 1 }; if (!write(KEY, docs) && !col) toast('This browser won’t let the page save'); recalc(); push(id); }
+function put(id, v, keys) { docs[id] = { v, dirty: 1, ...(keys ? { keys } : {}) }; if (!write(KEY, docs) && !col) toast('This browser won’t let the page save'); recalc(); push(id); }
 function drop(id) { docs[id] = { v: docs[id].v, gone: 1, dirty: 1 }; write(KEY, docs); recalc(); push(id); }
-const setS = o => { put('settings', { ...settings(), ...o, kind: 'settings' }); };
+const setS = o => { { const d = docs.settings, was = d && d.dirty && d.keys || []; put('settings', { ...settings(), ...o, kind: 'settings' }, [...new Set([...was, ...Object.keys(o)])]); } };
 const showSync = () => { const e = $('#sync'); if (e) e.textContent = sync === 'saved' ? 'Saved to your account. Open this page on any device and your log is there.' : 'Saved in this browser only for now. It copies to your account when it can connect.'; };
 async function connect() {
   if (!window.claude || !claude.use) return;
@@ -121,8 +121,11 @@ async function connect() {
   col.onSnapshot(snap => {
     if (snap.metadata.fromCache || snap.metadata.hasPendingWrites) return;
     const there = new Set(); let changed = false;
-    snap.docs.forEach(s => { there.add(s.id); const mine = docs[s.id]; if (mine && (mine.dirty || busy[s.id])) return; if (!mine || JSON.stringify(mine.v) !== JSON.stringify(s.data())) { docs[s.id] = { v: JSON.parse(JSON.stringify(s.data())) }; changed = true; } });
+    snap.docs.forEach(s => { there.add(s.id); const mine = docs[s.id];
+      if (s.id === 'settings' && !ready && mine && mine.dirty) { const v = JSON.parse(JSON.stringify(s.data())); (mine.keys || Object.keys(mine.v)).forEach(k => { v[k] = mine.v[k]; }); docs.settings = { v, dirty: 1, keys: mine.keys }; changed = true; return; }
+      if (mine && (mine.dirty || busy[s.id])) return; if (!mine || JSON.stringify(mine.v) !== JSON.stringify(s.data())) { docs[s.id] = { v: JSON.parse(JSON.stringify(s.data())) }; changed = true; } });
     Object.keys(docs).forEach(k => { if (!there.has(k) && !docs[k].dirty && !busy[k]) { delete docs[k]; changed = true; } });
+    if (!ready) { ready = true; push('settings'); }
     sync = 'saved'; showSync();
     if (changed) { write(KEY, docs); recalc(); if (!run && !$('#dlg').open && !/INPUT|SELECT|TEXTAREA/.test(document.activeElement.tagName)) draw(); }
   }, () => { col = null; sync = 'local'; showSync(); });
@@ -156,6 +159,7 @@ function hourBar(p) {
   const spare = Math.round((total - E.secs(p.steps)) / 60);
   return `<div><div class="hour">${cells}${spare > 3 ? `<i class="b">${spare > 9 ? spare + ' min spare' : ''}</i>` : ''}</div>${weekend || p.type === 'ride' ? '' : `<div class="row between small soft" style="margin-top:4px"><span>${S.wake} up</span><span>${S.kids} kids up</span></div>`}</div>`;
 }
+const how = n => `<a class="btn link" target="_blank" rel="noopener" href="https://www.youtube.com/results?search_query=${encodeURIComponent('how to ' + n + ' proper form')}">Show me how</a>`;
 const wt = (ex, w) => ex.kind !== 'load' ? '' : w ? `${w} kg` : 'pick a weight';
 function outline(p) {
   const T = E.TYPES[p.type];
@@ -171,7 +175,7 @@ function vToday() {
   let top;
   if (dr) top = `<h1>Pick up where you left off</h1><p class="soft">${E.TYPES[dr.type].name}, started ${short(dr.date)}.</p><button class="go" data-a="resume">Carry on</button><button class="link" data-a="bin">Bin it</button>`;
   else if (done.length && !choice.type) { const s = done[done.length - 1], n = R.notes[s.id] || []; top = `<h1>Done for today</h1><p class="soft">${E.TYPES[s.type].name}, ${plural(s.mins, 'minute')}. Go and be a parent.</p>${n.length ? `<h3>What changes next time</h3>${notes(n)}` : ''}`; }
-  else if (before && !choice.type) top = `<h1>First session ${nice(S.start, { weekday: 'long', day: 'numeric', month: 'long' })}</h1><p class="soft">${plural(days, 'day')} to go. Four things to do before then:</p>
+  else if (before && !choice.type && !o.type) top = `<h1>First session ${nice(S.start, { weekday: 'long', day: 'numeric', month: 'long' })}</h1><p class="soft">${plural(days, 'day')} to go. Four things to do before then:</p>
     <ul><li><button class="link" data-a="tab" data-v="setup">Set the reminders</button><div class="small soft">Night before and morning, in your phone’s own calendar.</div></li>
     <li><button class="link" data-a="body">Log a starting weight and waist</button><div class="small soft">${body.length ? 'Done. ' : ''}Plus how far your fingertips are from the floor.</div></li>
     <li><button class="link" data-a="tab" data-v="setup">Tell it how many pull-ups you can do</button><div class="small soft">${S.pullups == null ? 'It starts you on slow-lowering ones until you say.' : 'Set to ' + S.pullups + '.'}</div></li>
@@ -182,25 +186,26 @@ function vToday() {
     <div><p style="margin-bottom:7px">How did you sleep?</p>${pick('energy', [['rough', 'Badly'], ['ok', 'OK'], ['good', 'Well']], p.args.energy)}</div>
     ${p.type === 'ride' ? '' : `<div><p style="margin-bottom:7px">How long have you got?</p>${pick('budget', [[10, '10 min'], [15, '15'], [25, '25'], [35, '35']], p.args.budget)}</div>`}
     ${p.type === 'run' ? '<p class="note small">Dark, wet, or the only adult home? <button class="link" data-a="type" data-v="circuit">Do the quiet indoor circuit</button></p>' : ''}
-    ${p.notes.map(n => `<p class="note small">${n}</p>`).join('')}<button class="go" data-a="start">Start</button>${outline(p)}`;
+    ${p.notes.map(n => `<p class="note small">${n}</p>`).join('')}${(p.hurt || []).map(h => `<p class="note small">${E.EX[h.id].name} hurt last time. <button class="link" data-a="swapout" data-slot="${h.slot}" data-v="${h.to}">Swap it for ${low(E.EX[h.to].name)}</button></p>`).join('')}<button class="go" data-a="start">Start</button>${outline(p)}`;
   return `${dawn()}<section class="stack">${top}</section>
-  ${before || dr ? '' : `<section class="stack" id="change">${vChange()}</section>`}
+  <section class="stack" id="change" ${dr || before && !sample && !offer && !undo ? 'hidden' : ''}>${vChange()}</section>
   <section><h2>${before ? 'A normal week' : `Week ${E.weekNo(d, S.start)}`}</h2>${weekStrip()}
   <div class="row" style="margin-top:14px"><button data-a="choose">Do something else</button><button data-a="logged">Log something I did</button></div></section>`;
 }
 let offer = null, said = '', asking = null, sample = null;
 const CHIP = [['weather', 'Bad weather'], ['sleep', 'Slept badly'], ['missed', 'Missed one'], ['later', 'Do it later'], ['ten', 'Only 10 min']];
 function vChange() {
-  const c = offer, dayName = d => nice(d, { weekday: 'long' }), T = E.TYPES;
-  const lines = c ? [c.today && c.today.type && `Today: ${T[c.today.type].name}`, c.today && c.today.energy === 'rough' && 'Today: lighter version', c.today && c.today.minutes && `Today: ${c.today.minutes} minutes`, c.today && c.today.time && c.kind !== 'later' && `Today: at ${c.today.time}`, ...(c.days || []).map(d => `${dayName(d.date)}: ${T[d.type].name}${T[E.typeOn(R.S, d.date)].name !== T[d.type].name ? `, instead of ${low(T[E.typeOn(R.S, d.date)].name)}` : ''}`), ...(c.swaps || []).map(w => `${E.EX[w.id].name}, instead of ${E.EX[R.cur[w.slot]].name.toLowerCase()}`)].filter(Boolean) : [];
-  return `<h2>Something changed?</h2><div class="row" style="gap:8px">${CHIP.map(([k, l]) => `<button data-a="quick" data-v="${k}">${l}</button>`).join('')}</div>
-  ${sample ? `<label>Or tell Claude what’s going on<textarea id="said" data-c="said" maxlength="1000" aria-describedby="saidnote" placeholder="Raining, up at 3 with the little one, and I could do 20 minutes tonight">${esc(said)}</textarea></label><p class="small soft" id="saidnote">Sends your plan, recent sessions and session notes to Claude. Never your weight or waist.</p><button data-a="ask" ${asking ? 'disabled' : ''}>${asking ? 'Working it out…' : 'Ask Claude'}</button>${asking ? '<button class="link" data-a="stopask">Stop</button>' : ''}` : ''}
+  const c = offer, early = today() < R.S.start, dayName = d => nice(d, { weekday: 'long' }), T = E.TYPES;
+  const lines = c ? [c.today && c.today.type && `Today: ${T[c.today.type].name}`, c.today && c.today.energy === 'rough' && 'Today: lighter version', c.today && c.today.minutes && `Today: ${c.today.minutes} minutes`, c.today && c.today.time && c.kind !== 'later' && `Today: at ${c.today.time}`, ...(c.days || []).map(d => `${dayName(d.date)}: ${T[d.type].name}${T[E.typeOn(R.S, d.date)].name !== T[d.type].name ? `, instead of ${low(T[E.typeOn(R.S, d.date)].name)}` : ''}`), ...(c.week || []).map(d => `Every ${nice(E.addDays('2027-01-04', d.i), { weekday: 'long' })} from now on: ${T[d.type].name}`), ...(c.swaps || []).map(w => `${E.EX[w.id].name}, instead of ${E.EX[R.cur[w.slot]].name.toLowerCase()}`)].filter(Boolean) : [];
+  return `<h2>${early ? 'Ask Claude about the plan' : 'Something changed?'}</h2>${early ? '' : `<div class="row" style="gap:8px">${CHIP.map(([k, l]) => `<button data-a="quick" data-v="${k}">${l}</button>`).join('')}</div>`}
+  ${sample ? `<label>${early ? 'Ask a question, or say what won’t work for you' : 'Or tell Claude what’s going on'}<textarea id="said" data-c="said" maxlength="1000" aria-describedby="saidnote" placeholder="${early ? 'I can never do Wednesdays. Can you move that one?' : 'Raining, up at 3 with the little one, and I could do 20 minutes tonight'}">${esc(said)}</textarea></label><p class="small soft" id="saidnote">Sends your plan, recent sessions, lifting targets and session notes to Claude. Never your weight or waist.</p><button data-a="ask" ${asking ? 'disabled' : ''}>${asking ? 'Working it out…' : 'Ask Claude'}</button>${asking ? '<button class="link" data-a="stopask">Stop</button>' : ''}` : ''}
   ${c ? `<div class="note stack" role="status"><p>${esc(c.reply)}</p>${lines.length ? `<ul>${lines.map(l => `<li>${esc(l)}</li>`).join('')}</ul>` : ''}${c.kind === 'later' ? `<label>What time?<input id="laterAt" type="time" value="${c.today.time}"></label>` : ''}${E.changes(c) ? '<button class="go" data-a="accept">Make this change</button>' : ''}<button class="link" data-a="nochange">${E.changes(c) ? 'Leave it as it was' : 'OK'}</button></div>` : ''}
   ${undo ? '<button class="link" data-a="undo">Undo the last change</button>' : ''}`;
 }
 let undo = null;
+const restDays = w => w.map(t => t === 'rest' ? 1 : 0).join(''), REDO = 'Your training days changed, so update the reminders in Setup';
 const low = n => /^Strength/.test(n) ? n : n.toLowerCase();
-const reChange = () => { const e = $('#change'); if (e) e.innerHTML = vChange(); };
+const reChange = () => { const e = $('#change'); if (e) { e.innerHTML = vChange(); if (!read(DRAFT) && (sample || today() >= R.S.start)) e.hidden = false; } };
 const missed = t => `<p class="note">${E.TYPES[t].name} got missed this week. <button class="link" data-a="type" data-v="${t}">Do it today</button></p>`;
 const notes = n => `<ul>${n.map(x => `<li><b>${esc(x.name)}</b><div class="soft">${esc(x.note)}</div></li>`).join('')}</ul>`;
 
@@ -212,15 +217,15 @@ function vPlan() {
   <section><h2>What’s in each strength day</h2><p class="soft small">Pick a different exercise if one doesn’t suit you or your kit. It remembers your weights for each.</p>
   ${['A', 'B', 'C'].map(t => `<details><summary>${E.TYPES[t].name}: ${E.TYPES[t].sub.toLowerCase()}</summary>${E.TYPES[t].blocks.flat().map(slot => { const id = R.cur[slot], x = E.EX[id], st = R.ex[id], ids = E.allowed(R, slot); return `<label style="padding:8px 0">${E.SLOT[slot][0]}<select id="slot-${slot}" data-c="swap" data-i="${slot}">${ids.map(k => `<option value="${k}" ${k === id ? 'selected' : ''}>${E.EX[k].name}</option>`).join('')}</select><span class="small">Next: ${E.amount(x, st ? st.r : x.lo)}${x.side ? ' each side' : ''}${st && st.w ? `, ${st.w} kg ${x.unit}` : ''}</span></label>`; }).join('')}</details>`).join('')}</section>
   <section class="stack"><h2>How it adapts</h2>
-  <p><b>After each exercise</b> you say easy, about right or hard. Hit your reps and the next session asks for more. At the top of the range the weight goes up. Miss twice and it comes down.</p>
+  <p><b>After each exercise</b> you say easy, about right or hard. Hit your reps and the next session asks for more. At the top of the range the weight goes up to the next dumbbell you own. Miss twice and it comes down.</p>
   <p><b>When life gets in the way,</b> use “Something changed?” on the Today tab. It swaps, shortens or moves sessions, and a rough day never counts against you.</p>
-  <p><b>Every fourth week</b> is easier on purpose. After ten days off, weights restart about 10% lighter.</p>
+  <p><b>Every fourth week</b> is easier on purpose, if you’ve been training regularly. After ten days off, weights restart about 10% lighter.</p>
   <p><b>Pull-ups and push-ups</b> move to a harder version when you’ve outgrown the one you’re on.</p>
   <p class="soft small">If you have a heart condition, chest pain, dizziness or an old injury, check with your GP before you start. Stop if something hurts sharply.</p></section>`;
 }
 
 /* ---------- progress ---------- */
-let metric = 'kg';
+let metric = 'kg', logN = 40;
 const METRIC = { kg: ['Weight', 'kg'], waist: ['Waist', 'cm'], reach: ['Fingertips to floor', 'cm'] };
 function vProgress() {
   const body = live('body').sort((a, b) => a.date < b.date ? -1 : 1), rev = E.review(R, body, today()), lifts = Object.keys(R.ex).filter(id => R.first[id]);
@@ -231,9 +236,9 @@ function vProgress() {
   <button data-a="body">Log today’s numbers</button>
   ${body.length ? `<details><summary>All entries</summary><ul>${body.slice().reverse().map(b => `<li class="row between"><span>${short(b.date)}</span><span class="soft">${[b.kg != null ? b.kg + ' kg' : '', b.waist != null ? b.waist + ' cm waist' : '', b.reach != null ? b.reach + ' cm reach' : ''].filter(Boolean).join(', ')}</span><button class="link" data-a="del" data-v="${esc(b.id)}">Delete</button></li>`).join('')}</ul></details>` : ''}</section>
   ${lifts.length ? `<section><h2>Strength, first time and next time</h2><ul>${lifts.map(id => { const x = E.EX[id], f = R.first[id], s = R.ex[id], u = x.kind === 'time' ? 's' : ''; return `<li class="row between"><span>${x.name}</span><span class="num" style="font-size:20px"><span class="soft">${f.w ? f.w + ' kg × ' : ''}${f.r}${u} →</span> ${s.w ? s.w + ' kg × ' : ''}${s.r}${u}</span></li>`; }).join('')}</ul></section>` : ''}
-  <section><h2>Log</h2>${R.list.length ? R.list.slice().reverse().slice(0, 60).map(s => `<details id="d-${esc(s.id)}"><summary><span>${short(s.date)} · ${E.TYPES[s.type] ? E.TYPES[s.type].name : esc(s.type)}<br><span class="soft small">${esc(s.mins)} min${s.cardio && s.cardio.km ? `, ${esc(s.cardio.km)} km` : ''}${s.cut ? ', cut short' : ''}</span></span></summary>
+  <section><h2>Log</h2>${R.list.length ? R.list.slice().reverse().slice(0, logN).map(s => `<details id="d-${esc(s.id)}"><summary><span>${short(s.date)} · ${E.TYPES[s.type] ? E.TYPES[s.type].name : esc(s.type)}<br><span class="soft small">${esc(s.mins)} min${s.cardio && s.cardio.km ? `, ${esc(s.cardio.km)} km` : ''}${s.cut ? ', cut short' : ''}</span></span></summary>
     ${(s.items || []).filter(e => E.EX[e.id]).map((e, i) => `<div style="padding:6px 0"><span class="small">${E.EX[e.id].name}</span>${e.sets.map((x, n) => `<div class="row" style="flex-wrap:nowrap;margin-top:5px"><input id="r-${esc(s.id)}-${i}-${n}" aria-label="Set ${n + 1} ${E.EX[e.id].kind === 'time' ? 'seconds' : 'reps'}" inputmode="numeric" data-c="fix" data-s="${esc(s.id)}" data-e="${s.items.indexOf(e)}" data-n="${n}" data-f="r" value="${esc(x.r)}"><span class="small soft">${E.EX[e.id].kind === 'time' ? 'sec' : 'reps'}</span>${E.EX[e.id].kind === 'load' ? `<input id="w-${esc(s.id)}-${i}-${n}" aria-label="Set ${n + 1} weight" inputmode="decimal" data-c="fix" data-s="${esc(s.id)}" data-e="${s.items.indexOf(e)}" data-n="${n}" data-f="w" value="${esc(x.w ?? '')}"><span class="small soft">kg</span>` : ''}</div>`).join('')}</div>`).join('')}
-    ${s.note ? `<p class="note small">${esc(s.note)}</p>` : ''}<button class="link" data-a="del" data-v="${esc(s.id)}">Delete this session</button></details>`).join('') : '<p class="soft">Nothing yet.</p>'}</section>`;
+    ${s.note ? `<p class="note small">${esc(s.note)}</p>` : ''}<button class="link" data-a="del" data-v="${esc(s.id)}">Delete this session</button></details>`).join('') + (R.list.length > logN ? '<button data-a="older">Show older</button>' : '') : '<p class="soft">Nothing yet.</p>'}</section>`;
 }
 const ro = new ResizeObserver(() => chart());
 function chart() {
@@ -255,17 +260,25 @@ function vSetup() {
   const S = R.S, ev = E.events(S, today()), f = (id, l, type, extra = '') => `<label>${l}<input id="s-${id}" type="${type}" data-c="set" data-i="${id}" value="${esc(S[id] ?? '')}" ${extra}></label>`;
   return `<section class="stack" style="padding-top:30px"><h1>Reminders</h1><p class="soft">They live in your phone’s calendar, so they go off even when this page is closed.</p>
   <div class="two">${f('wake', 'Weekday alarm', 'time')}${f('kids', 'Kids are up', 'time')}${f('evening', 'Night-before nudge', 'time')}${f('weekend', 'Weekend sessions', 'time')}</div>
-  <button class="go" data-a="ics" id="icsBtn">Add all ${ev.length} to my calendar</button>
-  <p class="soft small">Opens a calendar file with an alert set on each one. If you change the times later, delete the old events before you add new ones. For the 5:30 start, set your normal phone alarm too: calendar alerts can be silenced by Do Not Disturb or Sleep mode.</p>
-  <details><summary>Add them to Google Calendar one at a time</summary><ul>${ev.map(e => `<li class="row between"><span>${e.eve ? 'Nights before' : nice(e.date, { weekday: 'long' })}, ${esc(e.time)}<br><span class="small soft">${esc(e.title)}</span></span><a class="btn" href="${esc(E.googleLink(e))}" target="_blank" rel="noopener">Add</a></li>`).join('')}</ul><p class="soft small">Google uses its own default alert, usually 30 minutes before. Change it to “at time of event”.</p></details></section>
-  <section class="stack"><h2>You and your kit</h2><div class="two">${f('start', 'First Monday', 'date')}${f('buffer', 'Minutes spare before kids', 'number', 'min="0" max="40" inputmode="numeric"')}${f('pullups', 'Pull-ups in a row now', 'number', 'min="0" max="40" inputmode="numeric" placeholder="Not set"')}${f('step', 'Dumbbell jump, kg', 'number', 'min="0.5" max="10" step="0.5" inputmode="decimal"')}${f('max', 'Heaviest dumbbell, kg', 'number', 'min="1" step="0.5" inputmode="decimal" placeholder="Not set"')}</div>
-  <label class="row" style="color:var(--ink);font-size:17px"><input id="s-sound" type="checkbox" data-c="sound" ${S.sound ? 'checked' : ''} style="width:24px;min-height:24px;margin:0;accent-color:var(--sun)"> Soft beep when a timer ends</label></section>
+  <ul>${ev.map(e => `<li class="row between" style="flex-wrap:nowrap"><span>${esc(e.title)}<br><span class="small soft">${esc(e.time)}, ${e.eve ? 'the night before each session' : e.by.length === 5 ? 'Monday to Friday' : e.by.map(b => ({ MO: 'Mon', TU: 'Tue', WE: 'Wed', TH: 'Thu', FR: 'Fri', SA: 'Saturday', SU: 'Sunday' })[b]).join(', ')}</span></span><a class="btn go" style="width:auto;min-height:48px;font-size:17px;flex:none" href="${esc(E.googleLink(e))}" target="_blank" rel="noopener">Add</a></li>`).join('')}</ul>
+  <p class="note small">Each one opens Google Calendar filled in. Before you save, check two things: that it <b>repeats weekly</b>, and that the notification says <b>at time of event</b>. Google often picks 30 minutes before, which would be ${esc(E.stampLess(S.wake, 30))}.</p>
+  <p class="soft small">Set your normal phone alarm for ${esc(S.wake)} too. Do Not Disturb and Bedtime mode can silence calendar alerts. If you change the times here later, delete the old events first.</p>
+  <details><summary>Use a calendar file instead (iPhone, Outlook)</summary><p class="soft small" style="margin-bottom:10px">One file with all ${ev.length} and their alerts set. It may not save from inside the Claude app.</p><button data-a="ics">Save the calendar file</button></details></section>
+  <section class="stack"><h2>You and your kit</h2>${f('weights', 'Dumbbells you have, kg', 'text', 'inputmode="text" placeholder="5, 7.5, 10, 15" autocomplete="off"')}<p class="soft small">List them and it only ever asks for weights you own. If yours are adjustable, leave this blank and set the jump and the heaviest instead.</p><div class="two">${f('start', 'First Monday', 'date')}${f('buffer', 'Minutes spare before kids', 'number', 'min="0" max="40" inputmode="numeric"')}${f('pullups', 'Pull-ups in a row now', 'number', 'min="0" max="40" inputmode="numeric" placeholder="Not set"')}${f('step', 'Dumbbell jump, kg', 'number', 'min="0.5" max="10" step="0.5" inputmode="decimal"')}${f('max', 'Heaviest dumbbell, kg', 'number', 'min="1" step="0.5" inputmode="decimal" placeholder="Not set"')}</div>
+  <label class="row" style="color:var(--ink);font-size:17px"><input id="s-sound" type="checkbox" data-c="sound" ${S.sound ? 'checked' : ''} style="width:24px;min-height:24px;margin:0;accent-color:var(--sun)"> Soft beep when a timer ends</label><label class="row" style="color:var(--ink);font-size:17px"><input id="s-buzz" type="checkbox" data-c="buzz" ${S.buzz ? 'checked' : ''} style="width:24px;min-height:24px;margin:0;accent-color:var(--sun)"> Buzz when a timer ends</label></section>
   <section><h2>Your log</h2><p class="soft" id="sync"></p></section>`;
 }
 
 /* ---------- drawing and tabs ---------- */
 const VIEWS = { today: ['Today', vToday], plan: ['Plan', vPlan], progress: ['Progress', vProgress], setup: ['Setup', vSetup] };
+// A session left open from another day is saved as far as it got, so it never blocks today.
+function tidy() {
+  const d = read(DRAFT); if (run || !d || d.date === today()) return;
+  if (!d.done && (Object.keys(d.items).length || d.main > 300)) { run = d; wrap(true); put(run.id, doc()); run = null; toast('Saved your unfinished session'); }
+  write(DRAFT, null);
+}
 function draw() {
+  tidy();
   const open = [...document.querySelectorAll('#main details[open]')].map(d => d.querySelector('summary').textContent);
   $('#main').innerHTML = VIEWS[tab][1]();
   document.querySelectorAll('#main details').forEach(d => { if (open.includes(d.querySelector('summary').textContent)) d.open = true; });
@@ -276,16 +289,16 @@ const go = t => { tab = VIEWS[t] ? t : 'today'; draw(); scrollTo(0, 0); };
 
 /* ---------- the workout ---------- */
 let run = null, tick, ctx, lock;
-const beep = (hz = 520) => { if (!R.S.sound || !ctx) return; try { const o = ctx.createOscillator(), g = ctx.createGain(), t = ctx.currentTime; o.frequency.value = hz; g.gain.setValueAtTime(.0001, t); g.gain.exponentialRampToValueAtTime(.09, t + .03); g.gain.exponentialRampToValueAtTime(.0001, t + .45); o.connect(g).connect(ctx.destination); o.start(t); o.stop(t + .5); } catch {} };
+const beep = (hz = 520) => { if (R.S.buzz) try { navigator.vibrate && navigator.vibrate(hz > 600 ? [120, 80, 120] : 180); } catch {} if (!R.S.sound || !ctx) return; try { const o = ctx.createOscillator(), g = ctx.createGain(), t = ctx.currentTime; o.frequency.value = hz; g.gain.setValueAtTime(.0001, t); g.gain.exponentialRampToValueAtTime(.09, t + .03); g.gain.exponentialRampToValueAtTime(.0001, t + .45); o.connect(g).connect(ctx.destination); o.start(t); o.stop(t + .5); } catch {} };
 const wake = async () => { try { ctx = ctx || new (window.AudioContext || window.webkitAudioContext)(); ctx.resume(); } catch {} try { if (!lock || lock.released) lock = await navigator.wakeLock.request('screen'); } catch {} };
 const save = () => write(DRAFT, run);
 const cur = () => run.steps[run.i];
 function begin(p) {
-  run = { type: p.type, date: today(), at: Date.now(), steps: p.steps, planned: p.planned, easyWeek: p.easyWeek, energy: p.light && !p.easyWeek ? 'rough' : p.args.energy, week: p.week, i: 0, items: {}, main: 0 };
+  run = { type: p.type, date: today(), at: Date.now(), steps: p.steps, planned: p.planned, easyWeek: p.easyWeek, energy: p.light && !p.easyWeek ? 'rough' : p.args.energy, week: p.week, i: 0, items: {}, main: 0, act: 0 };
   arm(); open();
 }
-function open() { wake(); $('#play').hidden = false; document.body.style.overflow = 'hidden'; clearInterval(tick); tick = setInterval(onTick, 250); paint(); }
-function close() { clearInterval(tick); $('#play').hidden = true; document.body.style.overflow = ''; try { lock && lock.release(); } catch {} run = null; choice = { type: null, energy: null, budget: null, day: today() }; go('today'); }
+function open() { if (location.hash !== '#workout') history.pushState(null, '', '#workout'); run.seen = Date.now(); wake(); $('#play').hidden = false; document.body.style.overflow = 'hidden'; clearInterval(tick); tick = setInterval(onTick, 250); paint(); }
+function close() { clearInterval(tick); $('#play').hidden = true; document.body.style.overflow = ''; try { lock && lock.release(); } catch {} run = null; choice = { type: null, energy: null, budget: null, day: today() }; history.replaceState(null, '', '#today'); go('today'); }
 // Timers store the moment they end, so they stay right if the phone locks.
 function arm(from) { const s = cur(); run.ask = run.hold = run.left = null; run.end = s && s.k !== 'set' ? (from || Date.now()) + s.sec * 1000 : null; if (s && s.k === 'set') prefill(s); save(); }
 function prefill(s) { const it = run.items[s.slot], l = it && it.sets[it.sets.length - 1]; run.r = s.target; run.w = l ? l.w : s.w; }
@@ -295,7 +308,9 @@ function next(from) {
 }
 function onTick() {
   if (!run || run.done) return;
-  const now = Date.now();
+  const now = Date.now(), gone = now - (run.seen || now); run.seen = now;
+  // Time you were actually at it. A run counts while the phone is locked; a forgotten screen doesn't.
+  run.act = (run.act || 0) + (cur().go ? Math.min(gone, E.secs(run.steps.slice(run.i).filter(s => s.go)) * 1000) : Math.min(gone, 90000));
   if (run.hold) { const s = cur(), left = (run.hold - now) / 1000; if (E.EX[s.id].side && !run.half && left <= s.target) { run.half = 1; beep(660); } if (left <= 0) { run.hold = null; run.half = 0; beep(); paint(); return; } }
   if (run.end && run.left == null && now >= run.end) {
     const late = now - run.end, outside = cur().go; beep();
@@ -304,18 +319,19 @@ function onTick() {
   const c = $('#clock'); if (c) c.textContent = mmss(((run.hold || run.end || now) - now) / 1000 * (run.left == null ? 1 : 0) + (run.left || 0)); const h = $('#left'); if (h) h.textContent = leftText();
   const sd = $('#side'); if (sd && run.hold) sd.textContent = E.EX[cur().id].side ? (run.half ? 'Now the other side' : 'First side') : 'Hold';
 }
-const leftText = () => { const n = new Date(), m = E.mins(R.S.kids) - n.getHours() * 60 - n.getMinutes(); return m > 0 && m <= 150 ? `${m} min until the kids are up` : `${Math.floor((Date.now() - run.at) / 60000)} min in`; };
+const leftText = () => { const n = new Date(), m = E.mins(R.S.kids) - n.getHours() * 60 - n.getMinutes(); return m > 0 && m <= 150 ? `${m} min until the kids are up` : `${Math.floor((run.act || 0) / 60000)} min in`; };
 function upNext() { const s = run.steps.slice(run.i + 1).find(x => x.k !== 'rest'); if (!s) return 'Last one.'; if (s.k === 'timed') return `Next: ${s.name.toLowerCase()}${/side/.test(s.side || '') ? ', ' + s.side.toLowerCase() : ''}`; const x = E.EX[s.id]; return `Next: ${x.name.toLowerCase()}, ${E.amount(x, s.target)}${s.w ? `, ${s.w} kg` : ''}`; }
 function paint() {
   const P = $('#play'), s = cur(); if (run.done) return paintDone();
   const top = `<header><div class="row between"><span class="soft small" id="left">${leftText()}</span><button class="link" data-a="cut">${new Date().getHours() < 9 ? 'Kids are up' : 'Stop here'}</button></div><div class="bar"><i style="width:${run.i / run.steps.length * 100}%"></i></div></header>`;
-  const foot = main => `<footer class="stack">${main}<div class="row between"><button class="link" data-a="back" ${run.i ? '' : 'disabled'}>Back</button><button class="link" data-a="skip">Skip</button></div></footer>`;
+  const name = s.k === 'set' ? E.EX[s.id].name : s.k === 'timed' && !s.go ? s.name : '', canSwap = s.k === 'set' && !run.items[s.slot] && !run.hold;
+  const foot = main => `<footer class="stack">${main}<div class="row between"><button class="link" data-a="back" ${run.i ? '' : 'disabled'}>Back</button>${name ? how(name) : ''}${canSwap ? '<button class="link" data-a="swapnow">Swap</button>' : ''}<button class="link" data-a="skip">Skip</button></div></footer>`;
   if (run.ask) { P.innerHTML = `${top}<div class="mid"><p class="soft">${E.EX[s.id].name}, all done</p><h1 class="big">How was that?</h1></div><footer class="stack"><button class="go" data-a="feel" data-v="easy">Easy, had plenty left</button><button class="go" data-a="feel" data-v="right">About right</button><button class="go" data-a="feel" data-v="hard">Hard, nothing left</button><button class="link" data-a="feel" data-v="hurt">Something hurt</button></footer>`; return; }
   if (s.k === 'set') {
     const x = E.EX[s.id], timed = x.kind === 'time';
     P.innerHTML = `${top}<div class="mid"><p class="soft">Set ${s.n} of ${s.of}</p><h1 class="big">${x.name}</h1><p>${x.cue}</p>
     ${run.hold ? `<p class="soft" id="side"></p><div class="num clock" id="clock"></div>` : `<div class="${x.kind === 'load' ? 'steps' : ''}"><div class="dial"><span class="small soft">${timed ? 'Seconds' : 'Reps'}${x.side ? ', each side' : ''}</span><div><button data-a="bump" data-f="r" data-v="${timed ? -5 : -1}" aria-label="Fewer">−</button><input id="in-r" data-c="live" data-f="r" inputmode="numeric" type="number" aria-label="${timed ? 'Seconds' : 'Reps'}" value="${esc(run.r)}"><button data-a="bump" data-f="r" data-v="${timed ? 5 : 1}" aria-label="More">+</button></div></div>
-    ${x.kind === 'load' ? `<div class="dial"><span class="small soft">kg, ${x.unit}</span><div><button data-a="bump" data-f="w" data-v="${-E.stepFor(x, R.S)}" aria-label="Lighter">−</button><input id="in-w" data-c="live" data-f="w" inputmode="decimal" type="number" step="0.5" placeholder="?" aria-label="Weight in kg" value="${esc(run.w ?? '')}"><button data-a="bump" data-f="w" data-v="${E.stepFor(x, R.S)}" aria-label="Heavier">+</button></div></div>` : ''}</div>
+    ${x.kind === 'load' ? `<div class="dial"><span class="small soft">kg, ${x.unit}</span><div><button data-a="bump" data-f="w" data-v="-1" aria-label="Lighter">−</button><input id="in-w" data-c="live" data-f="w" inputmode="decimal" type="number" step="0.5" placeholder="?" aria-label="Weight in kg" value="${esc(run.w ?? '')}"><button data-a="bump" data-f="w" data-v="1" aria-label="Heavier">+</button></div></div>` : ''}</div>
     ${x.kind === 'load' && run.w == null ? `<p class="note small">First time: pick a weight you could lift about ${s.target + 4} times, then stop at ${s.target}.</p>` : `<p class="soft small">Aim for ${E.amount(x, s.target)}. If you did more or fewer, change the number.</p>`}`}</div>
     ${foot(run.hold ? '<button class="go" data-a="unhold">Stop early</button>' : (timed ? `<button data-a="hold" style="width:100%">Start the ${x.side ? '2 × ' : ''}${s.target}-second timer</button>` : '') + '<button class="go" data-a="did">Done</button>')}`;
   } else {
@@ -333,13 +349,16 @@ function doc() {
   const T = E.TYPES[run.type], items = Object.values(run.items).map(i => ({ ...i, sets: i.sets.filter(Boolean) })).filter(i => i.sets.length);
   return { kind: 'session', type: run.type, date: run.date, at: run.at, mins: run.mins, energy: run.energy, easyWeek: !!run.easyWeek, week: run.week, cut: !!run.cut, items, feel: run.feel || null, note: run.note || '', cardio: T.cardio ? { plan: run.planned, min: run.min, km: run.km || null, feel: run.cfeel || null } : null };
 }
-function finish(cut) {
-  run.mins = Math.max(1, Math.round((Date.now() - run.at) / 60000)); run.cut = cut; run.done = true;
+function wrap(cut) {
+  run.mins = Math.max(1, Math.round((run.act || 0) / 60000)); run.cut = cut; run.done = true; run.id = 's-' + run.at;
   // A run you left on in your pocket is worth its own time, not the walk either side.
   if (E.TYPES[run.type].cardio) { const walk = run.type === 'run' ? 5 : 0; run.min = Math.max(0, Math.round(run.main / 60) - walk); if (!cut || run.min > run.planned) run.min = Math.min(run.min || run.planned, run.planned); }
+}
+function finish(cut) {
+  wrap(cut);
   const some = Object.keys(run.items).length || run.main > 60 || !cut;
   if (!some) { write(DRAFT, null); toast('Nothing logged. Tomorrow, then.'); return close(); }
-  run.id = 's-' + run.at; put(run.id, doc()); save(); beep(660); paint();
+  put(run.id, doc()); save(); beep(660); paint();
 }
 function paintDone() {
   const T = E.TYPES[run.type], n = R.notes[run.id] || [];
@@ -357,15 +376,15 @@ const logForm = () => dlg(`<form class="stack" id="fLog"><h2>Log something you d
 document.addEventListener('submit', e => {
   e.preventDefault(); const v = id => $(id).value === '' ? null : Number($(id).value);
   if (e.target.id === 'fBody') { const b = { kind: 'body', date: today(), kg: v('#b-kg'), waist: v('#b-waist'), reach: v('#b-reach') }; if (b.kg == null && b.waist == null && b.reach == null) return toast('Fill in at least one'); put('b-' + b.date, b); toast('Saved'); }
-  else { const type = $('#l-type').value, date = $('#l-date').value, m = v('#l-min'), now = new Date(), at = date === today() ? +now : +E.parse(date) + now.getSeconds() * 1000 + now.getMilliseconds(), plan = R.cardio[type]; put('s-' + at, { kind: 'session', type, date, at, mins: m, energy: 'ok', easyWeek: E.isEasyWeek(E.weekNo(date, R.S.start)), week: E.weekNo(date, R.S.start), manual: true, items: [], feel: null, note: '', cardio: E.TYPES[type].cardio ? { plan: plan || m, min: m, km: v('#l-km'), feel: $('#l-feel').value } : null }); toast('Logged'); }
+  else { const type = $('#l-type').value, date = $('#l-date').value, m = v('#l-min'), now = new Date(), at = date === today() ? +now : +E.parse(date) + now.getSeconds() * 1000 + now.getMilliseconds(), plan = R.cardio[type]; put('s-' + at, { kind: 'session', type, date, at, mins: m, energy: 'ok', easyWeek: E.isEasy(R, date), week: E.weekNo(date, R.S.start), manual: true, items: [], feel: null, note: '', cardio: E.TYPES[type].cardio ? { plan: plan || m, min: m, km: v('#l-km'), feel: $('#l-feel').value } : null }); toast('Logged'); }
   $('#dlg').close(); draw();
 });
 
 /* ---------- actions ---------- */
 const A = {
-  tab: v => { go(v); history.replaceState(null, '', '#' + v); }, energy: v => { choice.energy = v; draw(); }, budget: v => { choice.budget = Number(v); draw(); }, type: v => { choice.type = v; $('#dlg').close(); draw(); scrollTo(0, 0); }, metric: v => { metric = v; draw(); },
+  tab: v => { if (v !== tab) history.pushState(null, '', '#' + v); go(v); }, energy: v => { choice.energy = v; draw(); }, budget: v => { choice.budget = Number(v); draw(); }, type: v => { choice.type = v; $('#dlg').close(); draw(); scrollTo(0, 0); }, metric: v => { metric = v; draw(); },
   choose: () => dlg(`<div class="stack"><h2>Do something else</h2>${Object.entries(E.TYPES).filter(([k]) => k !== 'rest').map(([k, T]) => `<button data-a="type" data-v="${k}" style="width:100%;justify-content:flex-start;text-align:left">${T.name}</button>`).join('')}<button class="link" data-a="shut">Cancel</button></div>`),
-  logged: logForm, body: bodyForm, shut: () => $('#dlg').close(),
+  logged: logForm, body: bodyForm, older: () => { logN += 40; draw(); }, shut: () => $('#dlg').close(),
   start: () => begin(planFor()),
   quick: v => { offer = { ...E.quick(v, R, today()), kind: v }; reChange(); $('#change .note').scrollIntoView({ block: 'nearest' }); },
   ask: async () => {
@@ -376,7 +395,7 @@ const A = {
     asking = null; reChange();
   },
   stopask: () => asking && asking.abort(),
-  accept: () => { if (offer.kind === 'later') { const t = $('#laterAt').value; if (!t) return toast('Pick a time'); offer.today.time = t; } undo = { over: R.S.over, swaps: R.S.swaps }; setS(E.apply(offer, R.S, today(), Date.now())); offer = null; said = ''; choice = { type: null, energy: null, budget: null, day: today() }; draw(); scrollTo(0, 0); toast('Plan changed'); },
+  accept: () => { if (offer.kind === 'later') { const t = $('#laterAt').value; if (!t) return toast('Pick a time'); offer.today.time = t; } undo = { over: R.S.over, swaps: R.S.swaps, week: R.S.week }; const next = E.apply(offer, R.S, today(), Date.now()), days = restDays(next.week) !== restDays(R.S.week); setS(next); offer = null; said = ''; choice = { type: null, energy: null, budget: null, day: today() }; draw(); scrollTo(0, 0); toast(days ? REDO : 'Plan changed'); },
   nochange: () => { offer = null; reChange(); }, undo: () => { setS(undo); undo = null; draw(); toast('Back to how it was'); },
   once: b => { const e = E.oneOff(R.S, today(), R.S.over[today()].time); dlg(`<div class="stack"><h2>Remind me at ${esc(e.time)}</h2><button class="go" data-a="onceics">Add to my calendar</button><a class="btn" style="width:100%" target="_blank" rel="noopener" href="${esc(E.googleLink(e))}">Use Google Calendar</a><button class="link" data-a="shut">Cancel</button></div>`); },
   onceics: () => saveIcs(E.ics(R.S, today(), new Date(), [E.oneOff(R.S, today(), R.S.over[today()].time)]), 'workout-today.ics'),
@@ -384,7 +403,10 @@ const A = {
   bin: () => { write(DRAFT, null); draw(); },
   did: () => { if (E.EX[cur().id].kind === 'load' && !(Number(run.w) > 0)) { $('#in-w').focus(); return toast('Add the weight you used'); } logSet(); if (cur().last) { run.ask = 1; save(); paint(); } else next(); },
   feel: v => { run.items[cur().slot].feel = v; next(); },
-  bump: (v, b) => { const f = b.dataset.f; run[f] = Math.max(0, Math.round(((Number(run[f]) || 0) + Number(v)) * 100) / 100); $('#in-' + f).value = run[f]; save(); },
+  bump: (v, b) => { const f = b.dataset.f, x = E.EX[cur().id], w = Number(run.w) || 0; if (f === 'w') run.w = v > 0 ? E.heavier(x, w, { ...R.S, max: null }) || w : w ? E.lighter(x, w, R.S) : null; else run[f] = Math.max(0, Math.round(((Number(run[f]) || 0) + Number(v)) * 100) / 100); $('#in-' + f).value = run[f] ?? ''; save(); },
+  swapnow: () => { const s = cur(), used = run.steps.map(x => x.id); dlg(`<div class="stack"><h2>Swap ${E.EX[s.id].name.toLowerCase()}</h2><p class="soft">Just for today.</p>${E.allowed(R, s.slot).filter(id => id !== s.id && !used.includes(id)).map(id => `<button data-a="swapto" data-v="${id}" style="width:100%;justify-content:flex-start">${E.EX[id].name}</button>`).join('')}<button class="link" data-a="shut">Cancel</button></div>`); },
+  swapto: v => { $('#dlg').close(); const slot = cur().slot, t = E.aim(R, v, run.date); run.steps.forEach(x => { if (x.slot === slot) Object.assign(x, { id: v, target: t.target, w: t.w, est: E.setTime(v, t.target) }); }); arm(); paint(); },
+  swapout: (v, b) => { setS({ swaps: { ...R.S.swaps, [b.dataset.slot]: { id: v, at: Date.now() } } }); draw(); toast('Swapped. Change it back on the Plan tab.'); },
   hold: () => { const s = cur(); run.half = 0; run.hold = Date.now() + s.target * 1000 * (E.EX[s.id].side ? 2 : 1); wake(); paint(); }, unhold: () => { run.hold = null; paint(); },
   nextstep: () => next(), skip: () => { const s = cur(); if (s.k === 'timed') { run.i++; if (run.i >= run.steps.length) return finish(false); arm(); paint(); } else if (s.k === 'set' && s.last && run.items[s.slot]) { run.ask = 1; save(); paint(); } else next(); },
   back: () => { if (!run.i) return; run.i--; while (run.i && cur().k === 'rest') run.i--; arm(); paint(); },
@@ -398,24 +420,25 @@ const A = {
   ics: () => saveIcs(E.ics(R.S, today(), new Date()), 'before-the-kids.ics')
 };
 async function saveIcs(data, filename) {
-    try { if (window.claude && claude.use) { const d = await claude.use('downloads'); if (!d) return toast('Can’t save files here. Use the Google Calendar option.'); await d.save({ filename, data }); } else { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([data], { type: 'text/calendar' })); a.download = filename; a.click(); } toast('Open the file to add them'); }
-    catch (e) { if (!e || e.code !== 'declined') toast('That didn’t work. Use the Google Calendar option.'); } }
+    try { if (window.claude && claude.use) { const d = await claude.use('downloads'); if (!d) return toast('Can’t save files here. Use the Google Calendar buttons.'); await d.save({ filename, data }); } else { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([data], { type: 'text/calendar' })); a.download = filename; a.click(); } toast('Open the file to add them'); }
+    catch (e) { if (!e || e.code !== 'declined') toast('The file wouldn’t save here. Use the Google Calendar buttons.'); } }
 const redo = () => { save(); put(run.id, doc()); paintDone(); };
 document.addEventListener('click', e => { const b = e.target.closest('[data-a]'); if (b && !b.disabled) A[b.dataset.a](b.dataset.v, b); });
 document.addEventListener('input', e => { const d = e.target.dataset; if (d.c === 'said') said = e.target.value; if (d.c === 'live') { run[d.f] = e.target.value; save(); } if (d.c === 'end' && d.f === 'note') { run.note = e.target.value; save(); } });
 document.addEventListener('change', e => {
   const t = e.target, d = t.dataset, num = t.value === '' ? null : Number(t.value);
-  if (d.c === 'day') { const week = R.S.week.slice(); week[d.i] = t.value; setS({ week }); }
+  if (d.c === 'day') { const week = R.S.week.slice(); week[d.i] = t.value; const days = restDays(week) !== restDays(R.S.week); setS({ week }); if (days) toast(REDO); }
   if (d.c === 'swap') { setS({ swaps: { ...R.S.swaps, [d.i]: { id: t.value, at: Date.now() } } }); draw(); }
-  if (d.c === 'sound') setS({ sound: t.checked });
-  if (d.c === 'set') { if (t.value === '' && !['pullups', 'max'].includes(d.i) || !t.checkValidity()) { toast('That doesn’t look right'); return draw(); }
+  if (d.c === 'sound' || d.c === 'buzz') setS({ [d.c]: t.checked });
+  if (d.c === 'set') { if (t.value === '' && !['pullups', 'max', 'weights'].includes(d.i) || !t.checkValidity()) { toast('That doesn’t look right'); return draw(); }
     if (d.i === 'kids' && t.value <= R.S.wake || d.i === 'wake' && t.value >= R.S.kids) { toast('Your alarm has to be before the kids are up'); return draw(); }
-    setS({ [d.i]: d.i === 'start' ? E.monday(t.value) : t.type === 'number' ? num : t.value }); draw(); toast('Saved'); }
+    setS({ [d.i]: d.i === 'weights' ? E.rack({ weights: t.value }).join(', ') : d.i === 'start' ? E.monday(t.value) : t.type === 'number' ? num : t.value }); draw(); toast('Saved'); }
   if (d.c === 'end') { run[d.f] = d.f === 'note' ? t.value : num; save(); put(run.id, doc()); if (d.f !== 'note') $('#nx').innerHTML = (n => n.length ? `<h2>What changes next time</h2>${notes(n)}` : '')(R.notes[run.id] || []); }
   if (d.c === 'fix') { const { id, ...s } = R.list.find(x => x.id === d.s), c = JSON.parse(JSON.stringify(s)); if (num != null && !(num >= 0)) return draw(); c.items[d.e].sets[d.n][d.f] = num; put(d.s, c); toast('Fixed. Your next session has been worked out again.'); }
 });
 document.addEventListener('visibilitychange', () => { if (document.hidden) return; if (run) { wake(); onTick(); } else if (!$('#dlg').open && !offer && !asking && tab === 'today') draw(); });
-addEventListener('hashchange', () => { if (!run) go(location.hash.slice(1)); });
+// Android's back button: from a workout it goes back to Today and keeps your place; from a tab, to the last tab.
+addEventListener('popstate', () => { if (run && location.hash === '#workout') return; if (run) { if (run.done) return A.finish(); save(); close(); return toast('Paused. Your place is saved.'); } go(location.hash.slice(1)); });
 setInterval(() => { if (!run && !offer && !asking && tab === 'today' && !$('#dlg').open && !document.hidden && !/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName)) draw(); }, 60000);
 
 recalc(); go(location.hash.slice(1) || 'today'); connect().catch(() => {});

@@ -44,8 +44,9 @@ t('every session fits its time, all year, however strong', () => {
   }
 });
 t('week 4 is easier than week 3', () => {
-  const n = w => E.plan({ type: 'A', budget: 35, energy: 'ok', date: E.addDays(S.start, (w - 1) * 7), R: R([]) }).steps.filter(s => s.k === 'set').length;
-  assert(n(4) < n(3), n(4) + ' ' + n(3)); console.log('   sets by week', [1, 2, 3, 4, 5].map(n));
+  const log = Array.from({ length: 35 }, (_, i) => i).filter(i => S.week[i % 7] !== 'rest').map(i => sess(E.addDays(S.start, i), { type: S.week[i % 7] }));
+  const n = (w, l = log) => E.plan({ type: 'A', budget: 35, energy: 'ok', date: E.addDays(S.start, (w - 1) * 7), R: R(l.filter(s => s.date < E.addDays(S.start, (w - 1) * 7))) }).steps.filter(s => s.k === 'set').length;
+  assert(n(4) < n(3), n(4) + ' ' + n(3)); const easy = l => E.isEasy(R(l), E.addDays(S.start, 21)); assert(easy(log.filter(s => s.date < E.addDays(S.start, 21)))); assert(!easy(log.slice(0, 5)), 'an easy week has to be earned'); console.log('   sets by week', [1, 2, 3, 4, 5].map(w => n(w)));
 });
 t('a layoff eases loads', () => {
   const r = R([sess('2027-01-05', { items: [item('goblet', 'squat', 8, [8, 8], 20, 'right')] })]);
@@ -65,7 +66,7 @@ t('missed strength is offered on a mobility day', () => {
 t('dates and calendar', () => {
   assert.equal(E.dow('2027-01-04'), 0); assert.equal(E.weekNo('2027-01-31', S.start), 4);
   const c = E.ics(S, '2026-12-24', new Date()); assert(c.includes('DTSTART:20270104T053000')); assert(c.includes('DTSTART:20270103T211500')); assert(c.includes('DTSTART:20270109T080000'));
-  assert.equal((c.match(/BEGIN:VEVENT/g) || []).length, 7); assert(c.includes('BYDAY=MO,TU,WE,TH,FR,SU'));
+  assert.equal((c.match(/BEGIN:VEVENT/g) || []).length, 3); assert(c.includes('BYDAY=MO,TU,WE,TH,FR\r')); assert(c.includes('BYDAY=SA\r')); assert(c.includes('BYDAY=MO,TU,WE,TH,FR,SU'));
 });
 
 t('changed days: weather, later, missed, and Claude’s answer is checked', () => {
@@ -86,7 +87,37 @@ t('changed days: weather, later, missed, and Claude’s answer is checked', () =
   const c = E.clean({ reply: 'x', today: { type: 'swim', minutes: 500, energy: 'rough', time: '25:99' }, days: [{ date: '2027-01-08', type: 'mobility' }, { date: '2020-01-01', type: 'A' }, { date: '2027-01-09', type: '<b>' }], swaps: [{ slot: 'squat', id: 'split' }, { slot: 'squat', id: 'curl' }, { slot: '__proto__', id: 'curl' }] }, R([]), '2027-01-07');
   assert.deepEqual(c.today, { energy: 'rough' }); assert.deepEqual(c.days, [{ date: '2027-01-08', type: 'mobility' }]); assert.deepEqual(c.swaps, [{ slot: 'squat', id: 'split' }]);
   const s2 = Object.assign({}, S, E.apply(c, S, '2027-01-07', 5)); assert.equal(E.typeOn(s2, '2027-01-08'), 'mobility'); assert.equal(E.typeOn(s2, '2027-01-15'), 'C'); assert.equal(E.replay([], s2).cur.squat, 'split');
-  assert.deepEqual(E.clean(null, R([]), '2027-01-07'), { reply: '', days: [], swaps: [] });
+  assert.deepEqual(E.clean(null, R([]), '2027-01-07'), { reply: '', days: [], swaps: [], week: [] });
   assert(!/kg|waist/.test(E.brief(R([]), '2027-01-07', new Date(), 'hi').replace(/Recent[^\n]*/, '')));
   assert(!E.ics(S, '2027-01-04', new Date(), [E.oneOff(S, '2027-01-04', '19:45')]).includes('RRULE'));
+});
+t('only ever suggests dumbbells you own', () => {
+  const W = { weights: '5, 7.5, 10 15,20kg' }, go = (reps, w, target, feel) => R([sess('2027-01-05', { items: [item('goblet', 'squat', target, reps, w, 'hard')] }), sess('2027-01-07', { items: [item('goblet', 'squat', target, reps, w, 'hard')] }), sess('2027-01-11', { items: [item('goblet', 'squat', target, reps, w, feel)] })], W).ex.goblet;
+  assert.deepEqual(E.rack(W), [5, 7.5, 10, 15, 20]);
+  assert.deepEqual([go([12, 12], 10, 12, 'right').w, go([12, 12], 10, 12, 'right').r], [10, 13]); // 10 to 15 is a big jump, so more reps first
+  assert.deepEqual([go([15, 15], 10, 15, 'right').w, go([15, 15], 10, 15, 'right').r], [15, 8]);
+  assert.equal(go([5, 5], 20, 8, 'hard').w, 15); assert.equal(go([20, 20], 20, 20, 'right').w, 20);
+  for (const w of [5, 7.5, 10, 15, 20]) for (const share of [0, .1, .2]) assert(E.rack(W).includes(E.lighter(E.EX.goblet, w, W, share)));
+});
+t('a short run doesn’t make the next one longer', () => {
+  const run = (plan, min) => R([sess('2027-01-05', { type: 'run', cardio: { min, plan, feel: 'easy' } })]).cardio.run;
+  assert.equal(run(8, 8), 15); assert.equal(run(15, 15), 18);
+});
+t('after a break every exercise restarts lighter, not just the first day’s', () => {
+  const l = [sess('2027-01-05', { items: [item('goblet', 'squat', 10, [10, 10], 20, 'right')] }), sess('2027-01-06', { type: 'B', items: [item('hip', 'hips', 12, [12, 12], 20, 'right')] }), sess('2027-01-20', { items: [item('goblet', 'squat', 8, [8, 8], 18, 'right')] })];
+  assert.equal(E.aim(R(l), 'goblet', '2027-01-22').w, 18); assert.equal(E.aim(R(l), 'hip', '2027-01-22').w, 18); assert.equal(E.aim(R(l.slice(0, 2)), 'hip', '2027-01-13').w, 20);
+});
+t('something that hurt comes with a swap', () => {
+  const p = E.plan({ type: 'A', budget: 35, energy: 'ok', date: '2027-01-11', R: R([sess('2027-01-05', { items: [item('goblet', 'squat', 8, [8, 8], 16, 'hurt')] })]) });
+  assert.equal(p.hurt[0].id, 'goblet'); assert(p.hurt[0].to && p.hurt[0].to !== 'goblet' && !p.steps.some(s => s.id === p.hurt[0].to));
+});
+t('Claude can change the usual week for good', () => {
+  const c = E.clean({ week: [{ day: 'WE', type: 'rest' }, { day: 'XX', type: 'A' }, { day: 'TH', type: 'nope' }] }, R([]), '2026-12-24');
+  assert.deepEqual(c.week, [{ i: 2, type: 'rest' }]); assert.equal(E.apply(c, S, '2026-12-24', 1).week[2], 'rest'); assert(E.brief(R([]), '2026-12-24', new Date(), 'x').includes('not started'));
+});
+t('whatever hurts, the swap is never a barbell lift, and there is always one', () => {
+  for (const type of ['A', 'B', 'C']) for (const slot of E.TYPES[type].blocks.flat()) {
+    const id = R([]).cur[slot], r = R([sess('2027-01-05', { type, items: [item(id, slot, 8, [8, 8], 10, 'hurt')] })]);
+    const h = E.plan({ type, budget: 35, energy: 'ok', date: '2027-01-12', R: r }).hurt; assert.equal(h.length, 1, slot); assert(!E.EX[h[0].to].bar, slot);
+  }
 });

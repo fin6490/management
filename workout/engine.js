@@ -6,7 +6,7 @@
   // kind: load = weighted, reps = bodyweight, time = held for seconds.
   // up / down = the harder / easier version that the app moves you to by itself.
   const EX = {
-    goblet:   { name: 'Goblet squat', kind: 'load', unit: 'one dumbbell', lo: 8, hi: 12, cue: 'Hold it at your chest. Sit down between your knees, whole foot flat.', alts: ['bbsquat', 'split'] },
+    goblet:   { name: 'Goblet squat', kind: 'load', unit: 'one dumbbell', lo: 8, hi: 12, cue: 'Hold it at your chest. Sit down between your knees, whole foot flat.', alts: ['split', 'lunge', 'bbsquat'] },
     bbsquat:  { name: 'Barbell back squat', kind: 'load', unit: 'total', bar: 1, lo: 6, hi: 10, cue: 'Only with a rack or stands. Brace, sit down, drive the floor away.', alts: ['goblet', 'split'] },
     split:    { name: 'Bulgarian split squat', kind: 'load', unit: 'each hand', lo: 6, hi: 10, side: 1, cue: 'Back foot on the bench. Drop straight down, front heel stays planted.', alts: ['lunge', 'goblet'] },
     lunge:    { name: 'Reverse lunge', kind: 'load', unit: 'each hand', lo: 8, hi: 12, side: 1, cue: 'Step back softly, knee just above the floor, push through the front heel.', alts: ['split', 'goblet'] },
@@ -88,7 +88,7 @@
   const DEFAULTS = {
     start: '2027-01-04', wake: '05:30', kids: '06:30', buffer: 10, weekend: '08:00', evening: '21:15',
     week: ['A', 'run', 'B', 'mobility', 'C', 'ride', 'rest'], // Monday first
-    step: 2, max: null, pullups: null, sound: true, swaps: {}, over: {}
+    step: 2, max: null, weights: '', pullups: null, sound: true, buzz: true, swaps: {}, over: {}
   };
 
   // ---- dates: always local, never UTC ----
@@ -100,11 +100,26 @@
   const dow = s => (parse(s).getDay() + 6) % 7;
   const monday = s => addDays(s, -dow(s));
   const mins = t => { const [h, m] = t.split(':').map(Number); return h * 60 + m; };
+  const stampLess = (t, n) => { const m = (mins(t) - n + 1440) % 1440; return pad(Math.floor(m / 60)) + ':' + pad(m % 60); };
   const weekNo = (date, start) => Math.max(1, Math.floor(dayDiff(monday(start), date) / 7) + 1);
   const isEasyWeek = w => w % 4 === 0;
   const clamp = (n, a, b) => Math.max(a, Math.min(b, n));
 
+  // Weights you can actually pick up: the dumbbells you listed, or steps of a set size.
+  const rack = S => [...new Set(String(S.weights || '').split(/[^\d.]+/).map(Number).filter(n => n > 0 && n < 200))].sort((a, b) => a - b);
   const stepFor = (ex, S) => ex.bar ? 2.5 : (Number(S.step) || 2);
+  const heavier = (ex, w, S) => {
+    const l = ex.bar ? [] : rack(S);
+    if (l.length) return l.find(n => n > w) || null;
+    const n = Math.round((w + stepFor(ex, S)) * 100) / 100;
+    return !ex.bar && S.max && n > S.max ? null : n;
+  };
+  // At least one step lighter, and by about this share of the weight.
+  const lighter = (ex, w, S, share) => {
+    const l = ex.bar ? [] : rack(S), step = stepFor(ex, S), to = w * (1 - (share || 0));
+    if (l.length) return l.filter(n => n < w && n <= to).pop() || Math.min(w, l[0]);
+    return Math.max(step, Math.min(w - step, Math.floor(to / step) * step));
+  };
   const amount = (ex, r) => ex.kind === 'time' ? r + 's' : r + (r === 1 ? ' rep' : ' reps');
   const baseFor = (slot, S) => slot === 'pull' && !(S.pullups >= 5) ? 'negative' : SLOT[slot][1];
 
@@ -117,34 +132,36 @@
     const used = sets.map(s => Number(s.w)).filter(w => w > 0);
     if (ex.kind === 'load' && used.length) st.w = Math.max(...used);
     st.n++;
-    const step = stepFor(ex, S), inc = ex.kind === 'time' ? 5 : 1;
+    const inc = ex.kind === 'time' ? 5 : 1;
     const kg = () => st.w ? ` at ${st.w} kg` : '';
     if (e.feel === 'hurt') {
       st.hurt = true; st.r = ex.lo; st.fails = 0;
-      if (st.w) st.w = Math.max(step, st.w - Math.max(step, Math.round(st.w * 0.2 / step) * step));
-      return { st, note: 'It hurt, so it drops back. Swap it for something else on the Plan tab, and get it looked at if it carries on.' };
+      if (st.w) st.w = lighter(ex, st.w, S, 0.2);
+      return { st, note: 'It hurt, so it drops back. You’ll be offered a swap next time, and get it looked at if it carries on.' };
     }
     st.hurt = false;
+    // A big jump to the next dumbbell has to be earned with a few extra reps first.
+    const up = ex.kind === 'load' && st.w ? heavier(ex, st.w, S) : null, top = ex.hi + (up && up > st.w * 1.2 ? 3 : 0);
     if (low >= target) {
       st.fails = 0;
       const enough = sets.length >= Math.min(2, Number(e.planned) || 2);
       if (!e.feel || e.feel === 'hard' || light || !enough) {
-        st.r = clamp(target, ex.lo, Math.max(ex.hi, target));
+        st.r = clamp(target, ex.lo, Math.max(top, target));
         const why = !enough ? 'only part done' : light ? 'it was a lighter day' : 'that was hard enough';
         return { st, note: `Same again: ${amount(ex, st.r)}${kg()}, because ${why}.` };
       }
-      const easy = e.feel === 'easy', capped = S.max && !ex.bar && st.w + step > S.max;
+      const easy = e.feel === 'easy', capped = !up;
       if (ex.kind === 'load' && st.w && !capped && easy && st.n <= 2) {
-        st.w += step; st.r = target;
+        st.w = up; st.r = target;
         return { st, note: `Up to ${st.w} kg. Still finding your starting weight.` };
       }
-      const next = Math.min(low, Math.max(ex.hi, target)) + inc * (easy ? 2 : 1);
-      if (next <= ex.hi) { st.r = next; return { st, note: `Up to ${amount(ex, next)}${kg()}.` }; }
-      if (low < ex.hi) { st.r = ex.hi; return { st, note: `Up to ${amount(ex, ex.hi)}${kg()}.` }; }
+      const next = Math.min(low, Math.max(top, target)) + inc * (easy ? 2 : 1);
+      if (next <= top) { st.r = next; return { st, note: `Up to ${amount(ex, next)}${kg()}.` }; }
+      if (low < top) { st.r = top; return { st, note: `Up to ${amount(ex, top)}${kg()}.` }; }
       if (ex.kind === 'load') {
         if (!st.w) { st.r = ex.hi; return { st, note: 'Enter the weight you use and it can start going up.' }; }
         if (capped) { st.r = Math.min(ex.hi + 8, next); return { st, note: `That’s your heaviest dumbbell, so ${amount(ex, st.r)} next. Lower for a count of three.` }; }
-        st.w = Math.round((st.w + step) * 100) / 100; st.r = ex.lo;
+        st.w = up; st.r = ex.lo;
         return { st, note: `Up to ${st.w} kg, back to ${amount(ex, ex.lo)}.` };
       }
       if (ex.up) { st.r = ex.hi; return { st, move: ex.up, note: `Moving up to: ${EX[ex.up].name.toLowerCase()}.` }; }
@@ -154,8 +171,8 @@
     if (light) return { st, note: `Same again: ${amount(ex, st.r)}${kg()}. A rough day doesn’t count against you.` };
     st.fails++;
     if (low >= ex.lo && st.fails < 2) { st.r = target; return { st, note: `Same again: ${amount(ex, target)}${kg()}.` }; }
-    if (ex.kind === 'load' && st.w > step && (low < ex.lo || st.fails >= 2)) {
-      st.w = Math.max(step, Math.round((st.w - Math.max(step, st.w * 0.1)) / step) * step);
+    if (ex.kind === 'load' && st.w > lighter(ex, st.w, S) && (low < ex.lo || st.fails >= 2)) {
+      st.w = lighter(ex, st.w, S, 0.1);
       st.r = clamp(low, ex.lo, ex.hi); st.fails = 0;
       return { st, note: `Down to ${st.w} kg so every rep is a good one.` };
     }
@@ -176,9 +193,11 @@
     const cap = type === 'run' ? 40 : 150, plus = type === 'run' ? { easy: 3, right: 2 } : { easy: 10, right: 5 };
     const plan = Number(s.cardio.plan) || c[type], was = c[type];
     if (light) return `Next time: about ${was} min.`;
+    // A short morning isn't a reason to run further next time: only a full-length one moves it on.
+    const full = plan >= was * 0.9;
     if (feel === 'hurt') c[type] = Math.max(10, Math.round(was * 0.7));
     else if (feel === 'hard') { c[type + 'Hard'] = (c[type + 'Hard'] || 0) + 1; if (c[type + 'Hard'] > 1) { c[type] = Math.max(10, was - plus.easy); c[type + 'Hard'] = 0; } }
-    else { c[type + 'Hard'] = 0; if (done >= plan * 0.9) c[type] = clamp(Math.max(was, Math.min(done, was + plus.easy)) + plus[feel], 10, cap); }
+    else { c[type + 'Hard'] = 0; if (full && done >= plan * 0.9) c[type] = clamp(Math.max(was, Math.min(done, was + plus.easy)) + plus[feel], 10, cap); }
     if (feel === 'hurt') return `Cut to ${c[type]} min. If it still hurts, skip it and get it looked at.`;
     return c[type] > was ? `Next time: ${c[type]} min of it.` : `Next time: stay at ${c[type]} min.`;
   }
@@ -199,7 +218,7 @@
         if (!EX[e.id]) continue;
         const r = advance(e.id, ex[e.id], e, S, light);
         if (!r.note) continue;
-        ex[e.id] = r.st;
+        ex[e.id] = r.st; r.st.date = s.date;
         if (!first[e.id]) first[e.id] = { w: Math.max(0, ...e.sets.map(x => Number(x.w) || 0)), r: Math.max(0, ...e.sets.map(x => Number(x.r) || 0)), date: s.date };
         if (r.move && cur[e.slot] === e.id) cur[e.slot] = r.move;
         out.push({ name: EX[e.id].name, note: r.note });
@@ -220,10 +239,27 @@
     return out;
   };
 
+  // The last day before a break of ten days or more, if the break is recent enough to matter.
+  function breakBefore(R, date) {
+    const days = R.list.filter(s => s.date <= date && TYPES[s.type] && TYPES[s.type].strength).map(s => s.date).concat(date);
+    for (let i = days.length - 1; i > 0; i--) { if (dayDiff(days[i], date) > 14) return null; if (dayDiff(days[i - 1], days[i]) >= 10) return days[i - 1]; }
+    return null;
+  }
+  // What to aim for on one exercise today. Anything not done since a break starts lighter.
+  function aim(R, id, date) {
+    const ex = EX[id], st = R.ex[id], off = breakBefore(R, date);
+    if (!st) return { w: null, target: ex.lo };
+    const ease = off && st.date <= off;
+    return { w: ex.kind !== 'load' || !st.w ? null : ease ? lighter(ex, st.w, R.S, 0.1) : st.w, target: ease ? ex.lo : st.r };
+  }
+  const setTime = (id, target) => Math.round((EX[id].kind === 'time' ? target : target * 3.2) * (EX[id].side ? 2 : 1) + 18);
+  // Every fourth week is easier, but only if you've trained enough for it to be earned.
+  const isEasy = (R, date) => { const m = monday(date); return isEasyWeek(weekNo(date, R.S.start)) && R.list.filter(s => s.date < m && dayDiff(s.date, m) <= 21).length >= 6; };
+
   // Build one session that fits the time and the morning you are having.
   function plan(o) {
     const { type, budget, energy, date, R } = o, S = R.S, T = TYPES[type];
-    const week = weekNo(date, S.start), easyWeek = isEasyWeek(week), notes = [];
+    const week = weekNo(date, S.start), easyWeek = isEasy(R, date), notes = [];
     const past = R.list.filter(s => s.date <= date), last = past[past.length - 1];
     const strength = past.filter(s => TYPES[s.type] && TYPES[s.type].strength);
     const lastS = strength[strength.length - 1];
@@ -239,8 +275,8 @@
       if (gap >= 10) notes.push(`${gap} days since your last weights session, so loads start a little lighter.`);
       const short = budget <= 15, warm = fit(WARM, 'Warm-up', budget <= 10 ? 90 : short ? 125 : 270);
       const stretch = fit(STRETCH[T.end], 'Stretch', budget <= 10 ? 50 : short ? 90 : 230);
-      const base = week <= 2 || easyWeek || rough ? 2 : 3;
-      if (week <= 2 && !easyWeek) notes.push('First two weeks: two sets of each, and stop with a few reps left in you.');
+      const early = strength.length < 5, base = early || easyWeek || rough ? 2 : 3;
+      if (early) notes.push('Your first five weights sessions are two sets of each. Stop with a few reps left in you.');
       let blocks = T.blocks.map(b => ({ slots: b, sets: base }));
       if (rough && budget > 15) blocks.length = 2;
       const build = () => {
@@ -248,11 +284,8 @@
         blocks.forEach((b, bi) => {
           for (let n = 1; n <= b.sets; n++) {
             b.slots.forEach(slot => {
-              const id = R.cur[slot], ex = EX[id], st = R.ex[id] || { w: null, r: ex.lo }, step = stepFor(ex, S);
-              let w = ex.kind === 'load' ? st.w : null, r = st.r;
-              if (gap >= 10) { if (w) w = Math.max(step, Math.floor(w * 0.9 / step) * step); r = ex.lo; }
-              const each = ex.kind === 'time' ? r : r * 3.2;
-              out.push({ k: 'set', phase: 'Main', slot, id, n, of: b.sets, target: r, w, est: Math.round(each * (ex.side ? 2 : 1) + 18) });
+              const id = R.cur[slot], t = aim(R, id, date);
+              out.push({ k: 'set', phase: 'Main', slot, id, n, of: b.sets, target: t.target, w: t.w, est: setTime(id, t.target) });
             });
             if (n < b.sets || bi < blocks.length - 1) out.push({ k: 'rest', phase: 'Main', sec: (bi === 0 ? 60 : 45) + (rough ? 15 : 0) });
           }
@@ -274,10 +307,10 @@
       const end = fit(STRETCH.cardio, 'Stretch', budget <= 10 ? 0 : budget <= 15 ? 80 : 230);
       const room = Math.floor((budget * 60 - secs(end)) / 60) - 5;
       planned = Math.max(5, Math.min(rough || easyWeek ? Math.round(R.cardio.run * 0.8) : R.cardio.run, room));
-      const quick = week >= 3 && week % 2 === 1 && !rough && planned >= 12, runs = past.filter(s => s.type === 'run').length;
+      const runs = past.filter(s => s.type === 'run').length, quick = runs >= 3 && runs % 2 === 1 && !rough && planned >= 12;
       steps.push({ k: 'timed', phase: 'Main', go: 1, name: 'Brisk walk', cue: 'Lights on, hi-vis on. Let your breathing settle.', sec: 180 });
       if (quick) {
-        const n = Math.min(8, 3 + Math.floor(week / 3)), lead = Math.max(4, Math.floor((planned - n * 2) / 2) + 2), reps = Math.min(n, Math.floor((planned - lead) / 2));
+        const n = Math.min(8, 3 + Math.floor(runs / 3)), lead = Math.max(4, Math.floor((planned - n * 2) / 2) + 2), reps = Math.min(n, Math.floor((planned - lead) / 2));
         steps.push({ k: 'timed', phase: 'Main', go: 1, name: 'Easy run', cue: 'You should be able to talk in full sentences.', sec: lead * 60 });
         for (let i = 1; i <= reps; i++) steps.push({ k: 'timed', phase: 'Main', go: 1, name: `Quicker minute, ${i} of ${reps}`, cue: 'Strong, not flat out.', sec: 60 }, { k: 'timed', phase: 'Main', go: 1, name: 'Ease off', cue: 'Jog or walk until it’s comfortable again.', sec: 60 });
         const left = planned - lead - reps * 2;
@@ -287,7 +320,7 @@
     } else if (type === 'circuit') {
       const warm = fit(WARM.slice(0, 5), 'Warm-up', budget <= 15 ? 85 : 200), end = fit(STRETCH.cardio, 'Stretch', budget <= 15 ? 80 : 230);
       let rounds = Math.floor((budget * 60 - secs(warm) - secs(end)) / 300);
-      rounds = clamp(rounds, 1, rough || easyWeek || week <= 2 ? 3 : 5);
+      rounds = clamp(rounds, 1, rough || easyWeek || past.length < 5 ? 3 : 5);
       const work = rough ? Math.max(25, R.cardio.work - 10) : R.cardio.work;
       planned = rounds * 5; steps.push(...warm);
       for (let r = 1; r <= rounds; r++) CIRCUIT.forEach(m => steps.push({ k: 'timed', phase: 'Main', name: m[0], side: `Round ${r} of ${rounds}`, cue: m[1], sec: work }, { k: 'rest', phase: 'Main', sec: 60 - work }));
@@ -300,7 +333,9 @@
     // Which set is the last of its exercise? That's when the app asks how it felt.
     const seen = {}; steps.forEach((s, i) => { if (s.k === 'set') seen[s.slot] = i; });
     Object.values(seen).forEach(i => { steps[i].last = true; });
-    return { type, steps, planned, notes, week, easyWeek, light: rough || easyWeek, mins: Math.round(secs(steps) / 60), last };
+    // Anything that hurt last time comes with something to swap it for.
+    const used = steps.map(s => s.id), hurt = Object.keys(seen).filter(k => (R.ex[R.cur[k]] || {}).hurt).map(slot => ({ slot, id: R.cur[slot], to: allowed(R, slot).find(id => !EX[id].bar && !used.includes(id) && !(R.ex[id] || {}).hurt) })).filter(h => h.to);
+    return { type, steps, planned, notes, hurt, week, easyWeek, light: rough || easyWeek, mins: Math.round(secs(steps) / 60), last };
   }
 
   // Split a session into its phases, for the picture of the hour.
@@ -330,7 +365,7 @@
     const rough = month.filter(s => s.energy === 'rough').length;
     if (month.length >= 6 && rough / month.length > 0.4) out.push('A lot of rough mornings lately. Going to bed half an hour earlier will do more than another session.');
     const hurt = Object.keys(R.ex).filter(id => R.ex[id].hurt);
-    if (hurt.length) out.push(`${EX[hurt[0]].name} hurt last time. Swap it on the Plan tab before you do it again.`);
+    if (hurt.length) out.push(`${EX[hurt[0]].name} hurt last time. You’ll be offered a swap next time it comes up.`);
     const ws = body.filter(b => b.kg).sort((a, b) => a.date < b.date ? -1 : 1);
     if (ws.length >= 3) {
       const a = ws.filter(b => dayDiff(b.date, today) <= 35), f = a[0], l = a[a.length - 1];
@@ -399,7 +434,7 @@
   // Claude's answer is only a suggestion: keep the parts that are real sessions, dates and exercises.
   const has = (o, k) => typeof k === 'string' && Object.prototype.hasOwnProperty.call(o, k);
   function clean(raw, R, today) {
-    const o = raw && typeof raw === 'object' ? raw : {}, out = { reply: String(o.reply || '').slice(0, 700), days: [], swaps: [] }, t = o.today;
+    const o = raw && typeof raw === 'object' ? raw : {}, out = { reply: String(o.reply || '').slice(0, 700), days: [], swaps: [], week: [] }, t = o.today;
     if (t && typeof t === 'object') {
       const x = {};
       if (has(TYPES, t.type) && t.type !== typeOn(R.S, today)) x.type = t.type;
@@ -410,34 +445,39 @@
     }
     (Array.isArray(o.days) ? o.days : []).forEach(d => { if (d && /^\d{4}-\d\d-\d\d$/.test(d.date) && has(TYPES, d.type) && d.date > today && dayDiff(today, d.date) <= 14 && typeOn(R.S, d.date) !== d.type && !out.days.some(y => y.date === d.date)) out.days.push({ date: d.date, type: d.type }); });
     (Array.isArray(o.swaps) ? o.swaps : []).forEach(w => { if (w && has(SLOT, w.slot) && has(EX, w.id) && R.cur[w.slot] !== w.id && allowed(R, w.slot).includes(w.id)) out.swaps.push({ slot: w.slot, id: w.id }); });
+    (Array.isArray(o.week) ? o.week : []).forEach(d => { const i = d ? BY.indexOf(d.day) : -1; if (i >= 0 && has(TYPES, d.type) && R.S.week[i] !== d.type && !out.week.some(y => y.i === i)) out.week.push({ i, type: d.type }); });
     return out;
   }
   const allowed = (R, slot) => { const id = R.cur[slot], base = SLOT[slot][1]; return [...new Set([id, base, ...EX[base].alts, ...EX[id].alts])]; };
-  const changes = c => !!(c.today || (c.days || []).length || (c.swaps || []).length);
+  const changes = c => !!(c.today || (c.days || []).length || (c.swaps || []).length || (c.week || []).length);
   // The settings that result from accepting a change.
   function apply(c, S, today, at) {
     const over = {}; Object.entries(S.over || {}).forEach(([d, v]) => { if (dayDiff(d, today) <= 7) over[d] = v; });
     if (c.today) { const { minutes, ...x } = c.today; over[today] = { ...over[today], ...x, ...(minutes ? { budget: minutes } : {}) }; }
     (c.days || []).forEach(d => { over[d.date] = d.date === today ? { ...over[d.date], type: d.type } : { type: d.type }; });
     const swaps = { ...S.swaps }; (c.swaps || []).forEach(w => { swaps[w.slot] = { id: w.id, at }; });
-    return { over, swaps };
+    const week = S.week.slice(); (c.week || []).forEach(d => { week[d.i] = d.type; });
+    return { over, swaps, week };
   }
   // What Claude is told: the plan, the rules and recent training. Weight and waist stay out of it.
   function brief(R, today, now, said) {
-    const S = R.S, days = Array.from({ length: 10 }, (_, i) => { const d = addDays(today, i); return `${d} ${BY[dow(d)]}: ${typeOn(S, d)}`; });
+    const S = R.S, days = Array.from({ length: 10 }, (_, i) => { const d = addDays(today, i); return `${d} ${BY[dow(d)]}: ${d < S.start && !(S.over || {})[d] ? 'not started yet' : typeOn(S, d)}`; });
+    const lifts = Object.keys(R.ex).map(id => `${EX[id].name} ${R.ex[id].w ? R.ex[id].w + ' kg × ' : ''}${amount(EX[id], R.ex[id].r)}${R.ex[id].hurt ? ' (hurt last time)' : ''}`);
     const recent = R.list.slice(-10).map(s => ({ date: s.date, type: s.type, minutes: s.mins, sleep: s.energy, after: s.feel, cutShort: !!s.cut, hurt: (s.items || []).filter(i => i.feel === 'hurt').map(i => i.id), note: s.note || undefined }));
     return `You are the coach inside someone's personal workout app. Goals: more flexible, fitter, lose weight, tone up. Kit: dumbbells, bench, pull-up bar, running shoes, mountain bike. They train before work at ${S.wake}; their two kids are up at ${S.kids}. Programme starts ${S.start}.
 Now: ${today} ${pad(now.getHours())}:${pad(now.getMinutes())}. Usual bedtime reminder ${S.evening}.
 Session types: ${Object.entries(TYPES).map(([k, t]) => `${k} = ${t.name} (${t.sub})`).join('; ')}.
-Next days: ${days.join(', ')}.
+Usual week: ${S.week.map((t, i) => BY[i] + ' ' + t).join(', ')}.
+Next days: ${days.join(', ')}.${today < S.start ? ' The programme has not started, so today is optional practice.' : ''}
+Next targets: ${lifts.join('; ') || 'no weights logged yet'}.
 Recent sessions: ${JSON.stringify(recent)}
 Current exercise per slot, with allowed swaps: ${JSON.stringify(Object.fromEntries(Object.keys(SLOT).map(k => [k, allowed(R, k)])))} (first is current).
 
 They say: ${JSON.stringify(said)}
 
 Change as little as possible. Guidelines: keep strength A, B, C to about three a week, not on back-to-back days if you can avoid it; keep at least one rest day; bad weather means circuit instead of run or ride, or move it; poor sleep means energy "rough" and fewer minutes; a missed session is moved if there is a sensible gap, otherwise let go without guilt; for a daytime or evening slot set today.time, and avoid hard sessions within two hours of bed; running needs another adult home if the kids are asleep. The app picks the weights and reps itself, so don't prescribe them. For chest pain, fainting, a serious injury or illness: change today to rest and tell them to get medical help. If they only ask a question, answer it and change nothing.
-Reply with only JSON: {"reply": "one to three short, plain, friendly sentences in British English, no pep talk", "today": {"type": "...", "minutes": 10|15|25|35, "energy": "rough|ok|good", "time": "HH:MM"} or null, "days": [{"date": "YYYY-MM-DD", "type": "..."}], "swaps": [{"slot": "...", "id": "..."}]}
-Leave out any field in "today" that isn't changing. "days" is only for dates after today.`;
+Reply with only JSON: {"reply": "one to three short, plain, friendly sentences in British English, no pep talk", "today": {"type": "...", "minutes": 10|15|25|35, "energy": "rough|ok|good", "time": "HH:MM"} or null, "days": [{"date": "YYYY-MM-DD", "type": "..."}], "swaps": [{"slot": "...", "id": "..."}], "week": [{"day": "MO|TU|WE|TH|FR|SA|SU", "type": "..."}]}
+Leave out any field in "today" that isn't changing. "days" is for one-off changes after today. "week" changes the usual week for good: use it only when they say something is permanent.`;
   }
 
   // ---- calendar reminders ----
@@ -445,11 +485,11 @@ Leave out any field in "today" that isn't changing. "days" is only for dates aft
   const stamp = (date, t, add) => { const d = parse(date), m = mins(t) + (add || 0); d.setHours(0, m, 0, 0); return `${d.getFullYear()}${pad(d.getMonth() + 1)}${pad(d.getDate())}T${pad(d.getHours())}${pad(d.getMinutes())}00`; };
   function events(S, today) {
     const from = S.start > today ? S.start : addDays(today, 1), out = [];
-    const on = i => { let d = from; while (dow(d) !== i) d = addDays(d, 1); return d; };
-    S.week.forEach((type, i) => {
-      if (type === 'rest') return;
-      const t = i > 4 ? S.weekend : S.wake, len = type === 'ride' ? 90 : 45;
-      out.push({ uid: 'day' + i, day: i, title: `${TYPES[type].name}: ${TYPES[type].sub.toLowerCase()}`, date: on(i), time: t, len, by: [BY[i]] });
+    // One repeating event for work days and one for weekends: fewer to add, and still right when a day's session changes.
+    [[0, 1, 2, 3, 4], [5, 6]].forEach((days, wkend) => {
+      const on = days.filter(i => S.week[i] !== 'rest'); if (!on.length) return;
+      let d = from; while (!on.includes(dow(d))) d = addDays(d, 1);
+      out.push({ uid: wkend ? 'weekend' : 'weekday', title: wkend && on.every(i => S.week[i] === 'ride') ? 'Mountain bike' : 'Workout before the kids', date: d, time: wkend ? S.weekend : S.wake, len: wkend ? 90 : 45, by: on.map(i => BY[i]) });
     });
     const eves = S.week.map((t, i) => t !== 'rest' ? (i + 6) % 7 : null).filter(x => x !== null).sort();
     if (eves.length) {
@@ -468,6 +508,6 @@ Leave out any field in "today" that isn't changing. "days" is only for dates aft
   const googleLink = e => 'https://calendar.google.com/calendar/render?action=TEMPLATE&text=' + encodeURIComponent(e.title) + '&dates=' + stamp(e.date, e.time) + '/' + stamp(e.date, e.time, e.len) + (e.by ? '&recur=' + encodeURIComponent('RRULE:FREQ=WEEKLY;BYDAY=' + e.by.join(',')) : '');
   const oneOff = (S, date, time) => ({ uid: 'once' + date, title: TYPES[typeOn(S, date)].name, date, time, len: 40 });
 
-  const api = { EX, TYPES, SLOT, DEFAULTS, ymd, parse, addDays, dayDiff, dow, monday, mins, weekNo, isEasyWeek, clamp, stepFor, amount, advance, replay, plan, phases, secs, timeLeft, suggestBudget, review, weekView, catchUp, typeOn, reflow, quick, clean, allowed, changes, apply, brief, oneOff, events, ics, googleLink };
+  const api = { EX, TYPES, SLOT, DEFAULTS, ymd, parse, addDays, dayDiff, dow, monday, mins, stampLess, weekNo, isEasyWeek, isEasy, clamp, stepFor, rack, heavier, lighter, aim, setTime, amount, advance, replay, plan, phases, secs, timeLeft, suggestBudget, review, weekView, catchUp, typeOn, reflow, quick, clean, allowed, changes, apply, brief, oneOff, events, ics, googleLink };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.Engine = api;
 })(typeof self !== 'undefined' ? self : this);
