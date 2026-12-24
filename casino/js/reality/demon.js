@@ -17,15 +17,60 @@ const L2Demon = (() => {
   const mix = (a, b, k) => { const p = h => [1, 3, 5].map(i => parseInt(h.replace('#', '').padEnd(6, '0').slice(i - 1, i + 1), 16)); const A = p(a), B = p(b); return '#' + A.map((v, i) => Math.round(v + (B[i] - v) * k).toString(16).padStart(2, '0')).join(''); };
   const looks = () => (typeof Looks !== 'undefined' ? Looks.get() : { skin: '#f0c19a', hair: '#3a2a1e', style: 'short', beard: '', glasses: false, shirt: '#4a7a46' });
 
-  /* ---------- the shape ---------- */
+  /* ---------- the thing itself ---------- */
+  // sculpted and photographed the way the city is (the-meridian/art/barman.py): eleven poses, from in front and
+  // from behind, and he jumps from one to the next. Until the pictures arrive he's drawn by hand, below.
+  let him = null, himJob = null; const cells = new Map(), SIZE = 1.3;
+  const mk = (w, h) => { const c = document.createElement('canvas'); c.width = Math.max(1, w); c.height = Math.max(1, h); return c; };
+  function fetchHim() { if (!himJob) himJob = ISOPIC.load('barman').then(([j, img]) => { him = { j, img }; }).catch(() => { himJob = null; }); return himJob; }
+  function cell(key, L) { // one pose, in the light it's standing in; L 'red': only its shape
+    const a = him.j.at[key], q = L === 'red' ? 'red' : L.map(v => Math.round(Math.max(.42, Math.min(1, v * 1.15)) * 8)).join(), id = key + '/' + q; let cv = cells.get(id); if (cv) return cv;
+    cv = mk(a.r[2], a.r[3]); const c = cv.getContext('2d'), put = () => c.drawImage(him.img, a.r[0], a.r[1], a.r[2], a.r[3], 0, 0, a.r[2], a.r[3]); put();
+    if (q === 'red') { c.globalCompositeOperation = 'source-in'; c.fillStyle = '#8a0a06'; c.fillRect(0, 0, cv.width, cv.height); }
+    else { const [r, g, b] = q.split(',').map(v => Math.round(v / 8 * 255)); c.globalCompositeOperation = 'multiply'; c.fillStyle = `rgb(${Math.min(255, r + 12)},${g},${b})`; c.fillRect(0, 0, cv.width, cv.height); c.globalCompositeOperation = 'destination-in'; put(); }
+    if (cells.size > 160) cells.clear(); cells.set(id, cv); return cv;
+  }
+  let puffC = null; // one breath of smoke
+  function puff() { if (puffC) return puffC; puffC = mk(64, 64); const c = puffC.getContext('2d'), g = c.createRadialGradient(32, 32, 0, 32, 32, 32); g.addColorStop(0, 'rgba(12,5,7,.85)'); g.addColorStop(.5, 'rgba(12,5,7,.4)'); g.addColorStop(1, 'rgba(12,5,7,0)'); c.fillStyle = g; c.fillRect(0, 0, 64, 64); return puffC; }
+  function paint(d, c, sx, sy, z, t) {
+    const { j } = him, f = d.phase, m = d.mode, k = 64 * Math.SQRT1_2 / j.pxm * z * SIZE, moving = d.speed > .25;
+    const pose = m === 'stalk' ? 'run' + Math.floor(f / .115) % 4 : m === 'stand2' || m === 'appear' ? 'look' : m === 'vanish' ? d.last || 'look' : moving ? 'walk' + Math.floor(f / .24) % 4 : f % 2.6 < 1.5 ? 'stand' : 'breath'; d.last = pose;
+    const key = (d.back ? 'b' : 'f') + pose, a = j.at[key], r = a.r, right = d.back ? !d.right : d.right, coming = m === 'vanish' || m === 'appear', still = !moving && !coming && m !== 'stalk';
+    c.save(); c.translate(sx, sy);
+    // a low red heat on the ground, and the long shadow of something nearer the light than he is
+    c.save(); c.scale(1, .52); let g = c.createRadialGradient(0, 0, 0, 0, 0, 62 * z); g.addColorStop(0, `rgba(190,22,10,${.42 * d.fade})`); g.addColorStop(1, 'rgba(60,0,0,0)'); c.globalCompositeOperation = 'lighter'; c.fillStyle = g; c.fillRect(-62 * z, -62 * z, 124 * z, 124 * z); c.globalCompositeOperation = 'source-over';
+    g = c.createRadialGradient(0, 0, 0, 0, 0, 34 * z); g.addColorStop(0, `rgba(0,0,0,${.7 * d.fade})`); g.addColorStop(1, 'rgba(0,0,0,0)'); c.fillStyle = g; c.fillRect(-34 * z, -34 * z, 68 * z, 68 * z); c.restore();
+    for (const p of d.smoke) { c.globalAlpha = Math.max(0, p.life) * Math.max(.35, d.fade) * .75; const q = p.r * 2.6 * z; c.drawImage(puff(), p.x * z - q / 2, p.y * z - q / 2, q, q); }
+    if (!right) c.scale(-1, 1); c.imageSmoothingQuality = 'high';
+    const x = (r[4] - j.w / 2) * k, y = (r[5] - j.h + j.foot * j.pxm) * k, w = r[2] * k, hh = r[3] * k, shiver = still ? 0 : (Math.random() - .5) * 1.4 * z;
+    const put = (cv, dx = 0, dy = 0) => c.drawImage(cv, x + dx, y + dy, w, hh);
+    if (m === 'stalk') { c.globalAlpha = .34 * d.fade; put(cell(key, 'red'), -(5 + Math.random() * 7) * z, (Math.random() - .5) * 2 * z); c.globalAlpha = .16 * d.fade; put(cell(key, 'red'), -(13 + Math.random() * 9) * z); } // what the eye keeps of it
+    const cv = cell(key, ISOPIC.lightAt(d.x, d.y));
+    if (coming || (m === 'stalk' && Math.random() < .06)) { // coming or going it tears, like a bad signal
+      const n = 18, rip = (coming ? 1 - d.fade * .8 : .35) * 26 * z; for (let i = 0; i < n; i++) { if (coming && Math.random() > d.fade + .25) continue; c.globalAlpha = Math.min(1, d.fade * (.6 + Math.random() * .6)); const h0 = cv.height * i / n, h1 = cv.height / n; c.drawImage(cv, 0, h0, cv.width, h1, x + (Math.random() - .5) * rip, y + h0 * k, w, h1 * k + .6); }
+    } else { c.globalAlpha = Math.min(1, d.fade * 1.08); put(cv, shiver); }
+    // the eyes come first and go last
+    const e0 = Math.min(1, d.fade * 1.7) * (.75 + Math.sin(t * 11) * .15 + (Math.random() < .04 ? -.5 : 0));
+    if (e0 > .02) { c.globalCompositeOperation = 'lighter'; for (const [ex, ey] of a.e) { const px = (ex - j.w / 2) * k + shiver, py = (ey - j.h + j.foot * j.pxm) * k, R = (m === 'stalk' ? 13 : 9) * z, q = c.createRadialGradient(px, py, 0, px, py, R); q.addColorStop(0, `rgba(255,190,150,${e0})`); q.addColorStop(.12, `rgba(255,60,24,${.8 * e0})`); q.addColorStop(.4, `rgba(190,14,6,${.25 * e0})`); q.addColorStop(1, 'rgba(120,0,0,0)'); c.globalAlpha = 1; c.fillStyle = q; c.fillRect(px - R, py - R, R * 2, R * 2); if (m === 'stalk') { c.globalAlpha = .5 * e0; c.fillStyle = '#c81406'; c.fillRect(px - 11 * z, py - .5 * z, 11 * z, 1 * z); } } }
+    c.restore();
+  }
+
+  /* ---------- the shape, before the pictures come ---------- */
   // a thing in the world (engine.js draws it in depth order with everything else)
   // modes: 'stand' (watching from the dark), 'appear', 'stalk' (coming for you in jerky bursts),
   // 'vanish' (gone into smoke). It draws itself; engine.js sorts it in among everything else.
   function make() {
     const d = { kind: 'demon', x: 0, y: 0, mode: 'stand', fade: 0, want: 1, pace: 1, phase: Math.random() * 9, smoke: [], dir: 1, pose: 0 };
     d.inLight = () => (R3.map ? R3.map.lights : []).some(l => Math.hypot(l.x - d.x, l.y - d.y) < l.r * .5 && (l.i || 1) > .4);
+    fetchHim(); fetchFace(); Object.defineProperty(d, 'lit', { get: () => !!him }); // photographed, he sees to his own light
+    Object.assign(d, { speed: 0, right: true, back: false, ox: null, oy: null });
     d.update = (t, dt, dist) => {
       d.phase += dt;
+      if (d.ox != null && dt > 0) { // which way he's going, or who he's looking at
+        const mx = d.x - d.ox, my = d.y - d.oy, v = Math.hypot(mx, my) / dt; if (v < 12) d.speed += (v - d.speed) * Math.min(1, dt * 14);
+        const go = d.speed > .25 && v < 12, hx = go ? mx / dt : R3.player.x - d.x, hy = go ? my / dt : R3.player.y - d.y, n = Math.hypot(hx, hy) || 1;
+        if (go || d.mode !== 'walk') { if (Math.abs(hx - hy) > .18 * n) d.right = hx > hy; if (Math.abs(hx + hy) > .18 * n) d.back = hx + hy < 0; }
+      } d.ox = d.x; d.oy = d.y;
       const lit = d.inLight();
       if (d.mode === 'stand') d.want = dist < 5 || lit ? 0 : 1;
       else if (d.mode === 'vanish') d.want = 0; // 'walk' (his beat) and 'stand2' (stopped, looking at you) stay solid: see night.js
@@ -37,6 +82,7 @@ const L2Demon = (() => {
     };
     d.draw = (c, sx, sy, z, t) => {
       if (d.fade < .02 && !d.smoke.length) return;
+      if (him) return paint(d, c, sx, sy, z, t);
       c.save(); c.translate(sx, sy); c.scale(z * 1.45, z * 1.45);
       // smoke at its feet, and a low red heat
       const g = c.createRadialGradient(0, -6, 2, 0, -6, 40); g.addColorStop(0, `rgba(200,20,10,${.45 * d.fade})`); g.addColorStop(1, 'rgba(60,0,0,0)');
@@ -111,6 +157,35 @@ const L2Demon = (() => {
   function remove(d) { const M = R3.map; if (M) { const i = M.things.indexOf(d); if (i >= 0) M.things.splice(i, 1); } }
 
   /* ---------- its face, which is yours ---------- */
+  // The same head that waits in the bathroom mirror in Level 3 (the-meridian/art/man.py), in your skin and what's
+  // left of your hair, an arm's length off in the dark. Got ready while it hunts you; let go once it's been seen.
+  let face3 = null, faceJob = null;
+  function fetchFace() {
+    if (face3 || faceJob || typeof THREE === 'undefined' || typeof PACK === 'undefined' || location.protocol === 'file:') return;
+    const L = looks(), col = (a, b, k) => new THREE.Color(mix(a, b, k));
+    faceJob = PACK.buildMan(new URL('assets/man.bin?v=m1', location.href).href, { skin: col(L.skin || '#f0c19a', '#7d8a76', .42), hair: col(L.hair || '#3a2a1e', '#8a8a8a', .45), bald: L.style === 'bald' }).then(m => {
+      const r = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'low-power' }); r.toneMapping = THREE.ACESFilmicToneMapping; r.outputEncoding = THREE.sRGBEncoding; r.physicallyCorrectLights = false; r.setClearColor(0x000000, 1); r.domElement.className = 'l2-scareface';
+      const scene = new THREE.Scene(), cam = new THREE.PerspectiveCamera(38, 1, .01, 5), head = new THREE.Group(); head.add(m.head); scene.add(head); m.fill.value = .02;
+      const lamp = (c, i, x, y, z) => { const l = new THREE.PointLight(c, i, 0, 2); l.position.set(x, y, z); scene.add(l); return l; };
+      const key = lamp(0xcfe0ff, 0, -.16, .34, .34), low = lamp(0xff2a10, 0, .05, -.36, .22), rimL = lamp(0xff1808, 0, -.34, .02, -.12), rimR = lamp(0xff1808, 0, .34, .06, -.12);
+      const gc = mk(4, 64), gx = gc.getContext('2d'), gg = gx.createLinearGradient(0, 0, 0, 64); gg.addColorStop(0, 'rgba(0,0,0,0)'); gg.addColorStop(.75, '#000'); gx.fillStyle = gg; gx.fillRect(0, 0, 4, 64); // his neck goes down into the dark
+      const dark = new THREE.Mesh(new THREE.PlaneGeometry(.7, .14), new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(gc), transparent: true, depthTest: false, toneMapped: false })); dark.position.set(0, -.168, 0); dark.renderOrder = 9; scene.add(dark);
+      const size = () => { r.setPixelRatio(Math.min(2, devicePixelRatio || 1)); r.setSize(innerWidth, innerHeight); cam.aspect = innerWidth / innerHeight; cam.updateProjectionMatrix(); };
+      const wide = () => Math.max(1, .62 / cam.aspect); // a phone held upright stands further back
+      // k: seconds since it had you
+      const draw = (k, still) => {
+        const on = Math.min(1, Math.max(0, k - .16) * 9), flick = still ? 1 : Math.random() < .12 ? .35 : 1, j = still ? 0 : .012 * on, rush = Math.max(0, k - 1.12) / .3;
+        key.intensity = .26 * on * flick; low.intensity = .11 * on * (still ? 1 : .8 + Math.random() * .4); rimL.intensity = rimR.intensity = .02 + .10 * on;
+        const o = Math.min(1, Math.max(0, k - .30) * 3.4); m.open(1.32 * o * o * (3 - 2 * o));
+        const z = (.70 - .27 * on - .07 * Math.max(0, Math.min(1, (k - .3) / .8))) * wide(); cam.position.set(0, -.03, Math.max(.10, z - rush * rush * .34)); cam.lookAt(0, -.035 - .012 * o, 0);
+        head.rotation.set(-.10 - .16 * o + (Math.random() - .5) * j * 3, (Math.random() - .5) * j * 5, .10 * on + (Math.random() - .5) * j * 5); head.position.set((Math.random() - .5) * j * .6, .012 * o + (Math.random() - .5) * j * .6, 0);
+        r.render(scene, cam);
+      };
+      size(); draw(.9, true); // everything compiled before it's wanted
+      face3 = { el: r.domElement, size, draw, done() { r.domElement.remove(); r.dispose(); if (r.forceContextLoss) r.forceContextLoss(); scene.traverse(o => { if (o.geometry) o.geometry.dispose(); if (o.material) o.material.dispose(); }); face3 = faceJob = null; } };
+    }).catch(() => { faceJob = null; });
+  }
+  // and until it's ready (or where there's no 3D), a painting:
   // painted, not modelled: a close-up portrait of you, dead. Your skin drained grey-green, your hair
   // thinned and greyed, your beard and glasses if you have them, eyes sunk into black sockets,
   // cheeks fallen in, lips shrunk back off the teeth. Painted on a gently curved surface in two
@@ -267,6 +342,12 @@ const L2Demon = (() => {
   async function scare() {
     const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches, L = looks();
     R3.freeze(true); quiet();
+    if (face3) {
+      const F = face3, flash = h('div.l2-scare'), t0 = performance.now(); F.size(); document.body.append(F.el, flash); scream(); if (navigator.vibrate) try { navigator.vibrate([90, 40, 220]); } catch (e) { }
+      await new Promise(done => { const step = () => { const k = (performance.now() - t0) / 1000; try { F.draw(Math.min(k, 1.42), reduce); } catch (e) { return done(); } if (k < 1.42) requestAnimationFrame(step); else done(); }; step(); });
+      flash.classList.add('black'); F.done(); await new Promise(r => setTimeout(r, 700));
+      flash.classList.add('out'); setTimeout(() => flash.remove(), 600); R3.freeze(false); return;
+    }
     const face = paintFace(L), eye = paintEye(), lidCol = mix(mix(L.skin, '#7d8a76', .55), '#141414', .55), sc = mix(mix(L.skin, '#7d8a76', .55), '#1e1e1e', .45);
     const cv = document.createElement('canvas'); cv.className = 'l2-scareface'; document.body.append(cv);
     const dpr = Math.min(2, devicePixelRatio || 1), vw = innerWidth, vh = innerHeight; cv.width = vw * dpr; cv.height = vh * dpr; const g = cv.getContext('2d'); g.scale(dpr, dpr);
@@ -303,5 +384,5 @@ const L2Demon = (() => {
     R3.freeze(false);
   }
 
-  return { make, remove, paintFace, tick, quiet, scream, sting, scare, crash };
+  return { make, remove, paintFace, fetchFace, get face() { return face3; }, get ready() { return !!him; }, tick, quiet, scream, sting, scare, crash };
 })();

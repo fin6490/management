@@ -86,3 +86,10 @@ exports['the gold arrow and the map point at what is next'] = async t => {
   const b = await (await p.$('.town-map')).boundingBox(); await p.touchscreen.tap(b.x + b.width * 13.5 / 56, b.y + b.height * 14 / 42); await p.waitForFunction(() => World._S.m.id === 'r:diner', null, { timeout: 15000 }).catch(() => { });
   t.ok('tap a place on the map and you walk there', (await p.evaluate(() => World._S.m.id)) === 'r:diner', await p.evaluate(() => World._S.m.id));
 };
+exports['craps: one side of the line at a time'] = async t => {
+  const p = await t.open({ mode: 'free' }), r = await p.evaluate(async () => {
+    App.state.bank = 1e5; App.state.venue = Object.keys(VENUES)[0]; await Router.openTable('craps'); const S = Router.table.spots, out = {};
+    S.pass.click({}); out.pass = S.pass.amount > 0; S.dp.click({}); out.blocked = !S.dp.amount; S.pass.clear(); S.pass.o.onChange(S.pass); S.dp.click({}); out.dp = S.dp.amount > 0; S.pass.click({}); out.blocked2 = !S.pass.amount; out.more = (S.dp.click({}), S.dp.amount); Router.teardownTable(); return out;
+  });
+  t.ok('pass goes down', r.pass); t.ok('and shuts don\'t pass', r.blocked); t.ok('taken off, don\'t pass opens', r.dp); t.ok('and shuts pass', r.blocked2); t.ok('you can still add to your own side', r.more > 0, r.more);
+};
