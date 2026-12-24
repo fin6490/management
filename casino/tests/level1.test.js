@@ -48,6 +48,20 @@ exports['closing the app in a tournament cashes you out'] = async t => {
   const r = await p.evaluate(async () => { App.state.tourney = { name: 'Test', share: 100 }; App.save(); const s = JSON.parse(localStorage.getItem(App.slotKey(1))), b = s.bank; App.start(s, 1); return { got: App.state.bank - b, again: !!App.state.tourney }; });
   t.ok('the share is paid once', r.got === 100 && !r.again, r);
 };
+exports['closing the app mid-round neither dodges a loss nor loses a win'] = async t => {
+  const p = await t.open({ state: 's.bank=1e5;' });
+  const r = await p.evaluate(async () => {
+    const out = {}, rnd = Math.random, reload = () => { const s = JSON.parse(JSON.stringify(App.state)), b = s.bank; App.start(s, 1); return [Math.round((App.state.bank - b) * 100) / 100, !App.state.origOpen && !App.state.slotOpen]; };
+    const live = App.state, m = document.createElement('div'); document.body.append(m);
+    const go = async (game, rv, auto) => { App.start(JSON.parse(JSON.stringify(live)), 1); Originals.screen(m, game); await W(80); if (rv != null) Math.random = () => rv; Originals.session.play(100, auto); Math.random = rnd; const o = { ...App.state.origOpen }; const got = reload(); delete App.state.origOpen; Originals.unmount(); m.innerHTML = ''; await W(60); return { o, got }; };
+    out.crash = await go('crash', .5, false); out.lose = await go('dice', .9999, true); out.win = await go('dice', .0001, true); out.plinko = await go('plinko', .1, true); out.mines = await go('mines', null, false);
+    App.start(JSON.parse(JSON.stringify(live)), 1); Originals.screen(m, 'plinko'); await W(80); const b0 = App.state.bank; Originals.session.play(100, false); const o = { ...App.state.origOpen }; Originals.unmount(); out.leave = [App.state.bank - b0, o.pay - o.bet, !App.state.origOpen];
+    App.state.slotOpen = 250; out.slot = reload(); out.twice = reload(); return out; });
+  t.ok('a crash bet you close on is lost', r.crash.got[0] === -100 && r.crash.got[1], r.crash);
+  const dice = [r.lose, r.win]; t.ok('dice end as they were rolled', dice.every(d => d.got[0] === Math.round((d.o.pay - d.o.bet) * 100) / 100) && dice.some(d => d.got[0] === -100) && dice.some(d => d.got[0] > 0), dice);
+  t.ok('a falling ball pays its slot', Math.abs(r.plinko.got[0] - (r.plinko.o.pay - 100)) < .01, r.plinko); t.ok('an untouched Mines board costs nothing', r.mines.got[0] === 0, r.mines);
+  t.ok('leaving the game settles it the same way', Math.abs(r.leave[0] - r.leave[1]) < .01 && r.leave[2], r.leave); t.ok('a slot win is paid once', r.slot[0] === 250 && r.twice[0] === 0, [r.slot, r.twice]);
+};
 // ---- getting about: tap to walk, the gold arrow, the map ----
 const quiet = p => p.evaluate(async () => { for (let i = 0; i < 40; i++) { const m = [...document.querySelectorAll('.modal-bg')].pop(); if (!m) { await W(120); if (!document.querySelector('.modal-bg')) return; continue; } (m.querySelector('.btn.primary') || m.querySelector('button')).click(); await W(60); } });
 const spot = (p, x, y) => p.evaluate(([x, y]) => { const S = World._S, r = S.cv.getBoundingClientRect(), k = r.width / S.cv.width; return [r.left + (S.cam.ox + x * S.cam.TS) * k, r.top + (S.cam.oy + y * S.cam.TS) * k]; }, [x, y]);

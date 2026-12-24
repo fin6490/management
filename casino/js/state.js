@@ -79,7 +79,9 @@ const App = {
     return out;
   },
   start(state, slot) {
-    this.state = this.migrate(state); this.slot = slot; this.held = 0; Rivals.ensure(); if (typeof Holdem !== 'undefined') Holdem.settleLeft(); this.save();
+    this.state = this.migrate(state); this.slot = slot; this.held = 0; Rivals.ensure(); if (typeof Holdem !== 'undefined') Holdem.settleLeft(); if (typeof Originals !== 'undefined') Originals.settleLeft();
+    if (state.slotOpen > 0) { const w = state.slotOpen; this.state.bank = round2(this.state.bank + w); setTimeout(() => UI.toast(`🎰 The spin you left paid ${fmt(w)}`, 'good'), 1200); } delete this.state.slotOpen;
+    this.save();
   },
   migrate(s) {
     const d = this.defaultState(s.mode, s.name);

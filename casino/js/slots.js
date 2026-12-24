@@ -397,12 +397,13 @@ const Slots = (() => {
     let paid = 0, feature = false;
     try {
       const b = mach.spinBase(Math.random);
+      if (b.ev.total > 0) App.state.slotOpen = round2(b.ev.total * B); // closing the app while the reels turn can't lose the win
       el.msg.textContent = '';
       if (b.lucky) { banner('🍀 SAL\'S LUCKY 17!', 'lucky'); await sleep(700); }
       await animate(b.grid);
       const win = b.ev.total * B;
       highlight(b.grid, b.ev);
-      if (win > 0) { App.credit(win); paid += win; await countUp(win, B); }
+      delete App.state.slotOpen; if (win > 0) { App.credit(win); paid += win; await countUp(win, B); }
       if (b.ev.sc >= 3) { feature = true; paid += await freeSpins(mach.cfg.fs.award[Math.min(5, b.ev.sc)], B); }
       if (mach.cfg.hs && b.ev.orbs >= 6) { feature = true; paid += await holdSpin(b.grid, B); }
       if (b.ev.bonus) { feature = true; paid += await bonusGame(B); }

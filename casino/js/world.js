@@ -1411,20 +1411,21 @@ const World = (() => {
     // signs and labels (crisp text at screen resolution)
     c.textAlign = 'center'; c.textBaseline = 'middle';
     const fs = Math.max(9 * S.dpr, 3.6 * u);
+    const lock = (x, y) => { if (typeof Icons === 'undefined' || !Icons.draw(c, '🔒', x, y, fs * 2)) { c.font = `${fs * 1.1}px sans-serif`; c.fillText('🔒', x, y); } };
     for (const b of m.buildings) {
       const roofH = Math.max(2, Math.round(b.h * 0.42));
       c.font = `bold ${fs}px "Trebuchet MS", sans-serif`;
       c.fillStyle = '#fff'; if (!art) c.fillText(b.name, sx(b.x + b.w / 2), sy(b.y + roofH) + 8.5 * u);
       const locked = { spur: 'spur', palace: 'palace', salon: 'salon' }[b.key];
-      if (locked && !Career.venueOpen(locked)) { c.font = `${fs * 1.1}px sans-serif`; c.fillText('🔒', sx(b.x + b.door + .5), sy(b.y + b.h - 1.6)); }
+      if (locked && !Career.venueOpen(locked)) lock(sx(b.x + b.door + .5), sy(b.y + b.h - 1.6));
     }
-    if (m.id === 'town' && art && !Career.venueOpen('riverboat')) { c.font = `${fs * 1.1}px sans-serif`; c.fillText('🔒', sx(47.5), sy(18.4)); }
+    if (m.id === 'town' && art && !Career.venueOpen('riverboat')) lock(sx(47.5), sy(18.4));
     if (m.id === 'town' && !art) {
       c.font = `bold ${fs}px "Trebuchet MS", sans-serif`; c.fillStyle = '#fff';
       const bw = c.measureText("LUCKY LOU'S").width + 8 * u; // a name board, or white on a cream deck can't be read
       c.fillStyle = '#7a0c1c'; c.fillRect(sx(51.5) - bw / 2, sy(17.75) - fs * 1.35, bw, fs * 2.7); c.strokeStyle = '#c9a14a'; c.lineWidth = u; c.strokeRect(sx(51.5) - bw / 2, sy(17.75) - fs * 1.35, bw, fs * 2.7);
       c.fillStyle = '#fff'; c.fillText("LUCKY LOU'S", sx(51.5), sy(17.75) - fs * .6); c.fillText('RIVERBOAT', sx(51.5), sy(17.75) + fs * .6);
-      if (!Career.venueOpen('riverboat')) c.fillText('🔒', sx(47.5), sy(18.4));
+      if (!Career.venueOpen('riverboat')) lock(sx(47.5), sy(18.4));
     }
     for (const tb of m.tables) {
       const g = GAMES[tb.game];
