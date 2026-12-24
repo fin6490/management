@@ -64,3 +64,35 @@ test('load is split between owners', () => {
   const s = L.loadSplit([{ owner: 'a', mins: 30 }, { owner: 'both', mins: 60 }, { owner: '' }, { owner: 'b', done: true }]);
   assert.deepEqual([s.a, s.b, s.unclaimed], [{ jobs: 2, mins: 60 }, { jobs: 1, mins: 30 }, 1]);
 });
+
+test('workouts block time and count towards the exercise goal', () => {
+  const events = L.workoutEvents([{ id: 'workout-a', who: 'a', days: { '2027-01-04': { title: 'Strength', start: '05:30', end: '06:15', done: true }, '2027-01-07': { title: 'Run', start: '19:30', end: '20:10', done: false } } }]);
+  assert.deepEqual(L.dayItems('2027-01-04', events, []).map(i => [i.source, i.start, i.end, i.done, i.who]), [['workout', 330, 375, true, 'a']]);
+  assert.deepEqual(L.freeSlots(L.dayItems('2027-01-07', events, []), ['a'], 1140, 1260), [[1140, 1170], [1210, 1260]]);
+  assert.deepEqual(L.progress('2027-01-06', 'a', { exercise: { times: 3, mins: 45 } }, events).exercise, { target: 3, booked: 2, done: 1 });
+  assert.equal(L.progress('2027-01-06', 'b', { exercise: { times: 3, mins: 45 } }, events).exercise.booked, 0);
+});
+
+test('things land in the right aisle', () => {
+  for (const [item, aisle] of Object.entries({ 'Milk': 'chilled', 'Tomatoes': 'veg', 'Tinned tomatoes': 'cupboard', 'Tomato ketchup': 'cupboard', 'Chicken thighs': 'meat', 'Chicken stock': 'cupboard', 'Burger buns': 'bakery', 'Peanut butter': 'cupboard', 'Butternut squash': 'veg', 'Orange squash': 'cupboard', 'Fish fingers': 'frozen', 'Loo roll': 'home', 'Birthday card': 'other', '500 g beef mince': 'meat', 'Eggs': 'chilled' })) assert.equal(L.guessAisle(item), aisle, item);
+});
+
+test('the shopping list never doubles up, and usuals come back', () => {
+  assert.deepEqual(L.splitItems(' milk, 2 x  eggs\nbread;'), ['Milk', '2 x eggs', 'Bread']);
+  const list = [{ id: 1, title: 'Potatoes', on: true, got: false }, { id: 2, title: 'Milk', on: false, staple: true }, { id: 3, title: 'Apples', on: true, got: true }];
+  const change = L.addToList(list, ['potato', 'milk', 'apple', 'Rice', 'rice'], { by: 'a' });
+  assert.deepEqual(change.map(i => [i.id, i.title, i.on, i.got]), [[2, 'Milk', true, false], [3, 'Apples', true, false], [undefined, 'Rice', true, false]]);
+});
+
+test('the shop falls on the right day', () => {
+  assert.equal(L.nextWeekday(6, '2026-12-24'), '2026-12-26');
+  assert.equal(L.nextWeekday(4, '2026-12-24'), '2026-12-24');
+});
+
+test('meal ideas are checked before they are shown', () => {
+  const got = L.cleanMeals({ note: 5, meals: [{ date: '2026-12-26', title: 'Fajitas', ingredients: ['Wraps', 3, ''] }, { date: '2026-12-26', title: 'Twice' }, { date: '2030-01-01', title: 'Wrong day' }, null, { date: '2026-12-25', title: '  Roast  ' }] }, ['2026-12-25', '2026-12-26']);
+  assert.deepEqual(got, { note: '', meals: [{ date: '2026-12-25', title: 'Roast', why: '', ingredients: [] }, { date: '2026-12-26', title: 'Fajitas', why: '', ingredients: ['Wraps'] }] });
+  assert.deepEqual(L.cleanMeals(null, []), { note: '', meals: [] });
+  const brief = L.mealBrief({ days: [{ date: '2026-12-26', busy: true }], dishes: ['Chilli'], planned: [], notes: 'No nuts', extra: '' });
+  assert.ok(brief.includes('No nuts') && brief.includes('Chilli'));
+});

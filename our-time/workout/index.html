@@ -3,8 +3,11 @@
 <head>
 <meta charset="utf-8">
 <title>Before the kids</title>
-<meta name="claude:search" content="A personal early-morning workout app with a built-in Claude coach. It picks the day's session (dumbbell strength, run, mountain bike, mobility), fits it to the minutes before the household wakes and guides it with timers. The coach reads the log and what you type, then proposes new exercises, sets, reps, weights or days to accept. Tracks weight, waist, flexibility and lifts, makes calendar reminders, and shares the plan with a home screen widget. Dark ember-red page with a sunrise. Also: adaptive fitness planner.">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#241012">
+<meta name="referrer" content="no-referrer">
+<link rel="manifest" href="../manifest.webmanifest">
+<link rel="apple-touch-icon" href="../icons/apple-touch-icon.png">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Barlow:wght@400;500;600&display=swap">
 <style>
 /* One palette in both themes: warm and dim, because it is read in the dark at 5:30. */
@@ -63,6 +66,8 @@ nav [aria-current=page]{color:var(--ink);box-shadow:inset 0 3px var(--sun)}
 dialog{border:0;border-radius:18px;background:var(--up);color:var(--ink);width:min(92vw,460px);padding:20px;max-height:88vh;overflow:auto}dialog::backdrop{background:#120607cc}dialog input,dialog select,dialog textarea{background:var(--bg)}
 .chart{position:relative}.chart svg{display:block;width:100%;height:190px;touch-action:pan-y}.tip{position:absolute;top:0;background:var(--pale);color:var(--on);border-radius:8px;padding:3px 9px;font-size:14px;font-weight:600;pointer-events:none;white-space:nowrap;transform:translateX(-50%)}
 #toast{pointer-events:none;position:fixed;left:50%;bottom:86px;transform:translateX(-50%);background:var(--pale);color:var(--on);font-weight:600;border-radius:12px;padding:10px 16px;z-index:20;width:max-content;max-width:90vw}
+.home{position:absolute;top:env(safe-area-inset-top,0);left:max(8px,calc(50vw - 352px));z-index:2;background:none;color:var(--ink);font-size:16px}
+.home+section{padding-top:58px!important}
 [hidden]{display:none!important}
 </style>
 </head>
@@ -73,7 +78,9 @@ dialog{border:0;border-radius:18px;background:var(--up);color:var(--ink);width:m
 <dialog id="dlg"></dialog>
 <div id="toast" role="status" hidden></div>
 <script src="engine.js"></script>
-<script>
+<script type="module">
+import * as F from '../js/store.js'; // the family space, and this person's private one
+import { dayItems, freeSlots, toHM } from '../js/logic.js';
 {
 const E = Engine, $ = s => document.querySelector(s), D = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
@@ -84,7 +91,7 @@ const mmss = s => { s = Math.max(0, Math.ceil(s)); return Math.floor(s / 60) + '
 const plural = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`;
 let toastT; const toast = m => { const t = $('#toast'); t.textContent = m; t.hidden = false; clearTimeout(toastT); toastT = setTimeout(() => t.hidden = true, 3200); };
 
-/* ---------- storage: this phone first, then your private space in the page's database ---------- */
+/* ---------- storage: this phone first, then your private space online ---------- */
 const KEY = 'before-the-kids-v1', DRAFT = KEY + '-draft';
 const read = k => { try { return JSON.parse(localStorage.getItem(k)); } catch { return null; } };
 const write = (k, v) => { try { v == null ? localStorage.removeItem(k) : localStorage.setItem(k, JSON.stringify(v)); return true; } catch { return false; } };
@@ -92,7 +99,7 @@ const docs = read(KEY) || {}; // id -> {v: data, dirty, gone}
 let col = null, ready = false, sync = 'local', R;
 const live = kind => Object.entries(docs).filter(([, d]) => !d.gone && d.v && d.v.kind === kind).map(([id, d]) => ({ id, ...d.v }));
 const settings = () => ({ ...E.DEFAULTS, ...(docs.settings && !docs.settings.gone ? docs.settings.v : {}) });
-const recalc = () => { R = E.replay(live('session'), settings()); };
+const recalc = () => { R = E.replay(live('session'), settings()); share(); };
 const busy = {};
 async function push(id) {
   if (!col || busy[id] || (id === 'settings' && !ready)) return; // settings wait until the account's copy has been read
@@ -100,70 +107,55 @@ async function push(id) {
   try {
     while (docs[id] && docs[id].dirty) {
       const d = docs[id], was = JSON.stringify(d.v), gone = d.gone;
-      if (gone) await col.doc(id).delete(); else await col.doc(id).set(JSON.parse(was));
+      if (gone) await col.remove(id); else await col.set(id, JSON.parse(was));
       if (docs[id] === d && JSON.stringify(d.v) === was && d.gone === gone) { if (gone) delete docs[id]; else delete d.dirty; }
     }
     sync = 'saved';
   } catch (e) { sync = 'local'; if (e && e.code === 'unavailable') setTimeout(() => push(id), 20000); }
   busy[id] = false; write(KEY, docs); showSync();
 }
-const FILE = 'DRIVE_FILE_ID'; // the shared Drive file, filled in when the artifact is updated
-function put(id, v, keys) { linkSoon(); docs[id] = { v, dirty: 1, ...(keys ? { keys } : {}) }; if (!write(KEY, docs) && !col) toast('This browser won’t let the page save'); recalc(); push(id); }
-function drop(id) { linkSoon(); docs[id] = { v: docs[id].v, gone: 1, dirty: 1 }; write(KEY, docs); recalc(); push(id); }
+function put(id, v, keys) { docs[id] = { v, dirty: 1, ...(keys ? { keys } : {}) }; if (!write(KEY, docs) && !col) toast('This browser won’t let the page save'); recalc(); push(id); }
+function drop(id) { docs[id] = { v: docs[id].v, gone: 1, dirty: 1 }; write(KEY, docs); recalc(); push(id); }
 const setS = o => { { const d = docs.settings, was = d && d.dirty && d.keys || []; put('settings', { ...settings(), ...o, kind: 'settings' }, [...new Set([...was, ...Object.keys(o)])]); } };
-const showSync = () => { const e = $('#sync'); if (e) e.textContent = sync === 'saved' ? 'Saved to your account. Open this page on any device and your log is there.' : 'Saved in this browser only for now. It copies to your account when it can connect.'; };
-// The home screen widget and this page share one small file in the owner's Google Drive, through their own connector.
-let drive = null, linkState = 'off', linkBusy = false, linkAgain = false, linkT, linkFail = 0;
-const LINK = { off: 'Not linked here. Open this page in Claude to link it.', on: 'Linked. What you tick or move in one shows in the other.', wait: 'Linking…', ask: 'Not allowed yet. The widget needs Google Drive to share your plan.', gone: 'Google Drive isn’t connected. Check Settings, then Connectors, in Claude.', fail: 'Couldn’t reach Google Drive just now. It tries again when you come back.' };
-const showLink = () => { const e = $('#link'); if (e) { e.textContent = LINK[linkState]; $('#linkBtn').hidden = !['ask', 'gone', 'fail'].includes(linkState); } };
-function linkSoon(ms = 1500) { if (!drive || linkState === 'ask' || linkState === 'gone') return; clearTimeout(linkT); linkT = setTimeout(link, ms); }
-async function link() {
-  if (!drive || !ready) return;
-  if (linkBusy) { linkAgain = true; return; }
-  linkBusy = true; linkAgain = false; let retry = false;
-  try {
-    const got = (await drive.callTool('Google Drive', 'get_file_metadata', { fileId: FILE, excludeContentSnippets: true }, { cache: false })).payload;
-    const f = typeof got === 'string' ? JSON.parse(got) : got; if (!f || f.id !== FILE) throw new Error('shape');
-    let was = {}; try { was = JSON.parse(f.description || '{}') || {}; } catch {}
-    const o = E.linkIn(R, was.ops, today()), news = Object.keys(o.put).length + o.drop.length + Object.keys(o.over).length;
-    if (o.last > (Number(R.S.linkLast) || 0)) {
-      Object.entries(o.put).forEach(([id, v]) => put(id, v)); o.drop.forEach(drop);
-      const over = { ...R.S.over }; Object.entries(o.over).forEach(([d, type]) => { over[d] = { ...over[d], type }; });
-      setS({ over, linkLast: o.last });
-      if (news && !run && !offer && !asking && !$('#dlg').open && !/INPUT|SELECT|TEXTAREA/.test(document.activeElement.tagName)) { draw(); toast('Updated from your widget'); }
-    }
-    const description = JSON.stringify({ v: 1, app: E.linkOut(R, today()), ops: (Array.isArray(was.ops) ? was.ops : []).filter(x => x && x.id > (Number(R.S.linkLast) || 0)) });
-    if (description !== f.description) await drive.callTool('Google Drive', 'update_file', { fileId: FILE, description, etag: f.etag });
-    linkState = 'on'; linkFail = 0;
-  } catch (e) {
-    const c = e && e.code;
-    linkState = ['approval_required', 'not_in_manifest', 'consent_required', 'blocked_by_policy'].includes(c) ? 'ask' : ['server_not_connected', 'needs_reauth', 'selection_required', 'server_not_found', 'not_granted', 'capability_disabled', 'held_export'].includes(c) ? 'gone' : 'fail';
-    retry = linkState === 'fail' && ++linkFail < 4; // most often the widget wrote at the same moment: read again and redo it
-  }
-  linkBusy = false; clearTimeout(linkT); showLink();
-  if (linkAgain || retry) linkSoon(retry ? 3000 * linkFail : 300);
+const showSync = () => { const e = $('#sync'); if (e) e.textContent = sync === 'saved' ? 'Saved to your private space online, which only you can open. Your family space can’t see it.' : F.familyCode() ? 'Saved on this phone for now. It copies to your private space when it can connect.' : 'Saved on this phone only. Once Our Time is shared, it copies to a private space online.'; const m = $('#mine'); if (m) m.hidden = !F.myCode(); };
+
+/* ---------- what the family sees, and what the family calendar tells this page ---------- */
+function share() { // a name, a time and whether it's done
+  if (!F.hasWorkout() || F.familyCode() && !ready && !Object.keys(docs).length) return; // a new phone waits until it has the log
+  const who = F.me() || 'a', id = 'workout-' + who, days = E.shared(R, today()), now = F.list('workout').find(w => w.id === id);
+  if (!now || JSON.stringify(now.days) !== JSON.stringify(days)) F.save('workout', { id, who, days });
 }
+const bookings = d => dayItems(d, F.list('event'), F.feeds()).filter(i => !i.allDay && (i.who === 'both' || i.who === (F.me() || 'a')));
+const laterSlot = () => { const n = new Date(), from = Math.max(360, Math.ceil((n.getHours() * 60 + n.getMinutes() + 20) / 15) * 15), gap = freeSlots(bookings(today()), ['a', 'b'], from, 1260, 45, 10); const at = gap.find(g => g[1] - g[0] >= 45); return at ? toHM(Math.ceil(at[0] / 15) * 15) : null; };
+const taken = () => [today(), E.addDays(today(), 1)].map(d => { const l = bookings(d); return l.length ? `${d} ${l.map(i => toHM(i.start) + '-' + toHM(Math.min(i.end, 1439))).join(', ')}` : ''; }).filter(Boolean).join('; ');
+
+/* ---------- the private space ---------- */
+let opening = false;
 async function connect() {
-  if (!window.claude || !claude.use) return;
-  claude.use('mcp').then(m => { drive = m; if (m) { linkState = 'wait'; showLink(); link(); } }).catch(() => {});
-  claude.use('sample').then(f => { sample = f; if (!run) reChange(); }).catch(() => {});
-  const [db, user] = await Promise.all([claude.use('db'), claude.use('user')]), id = user && await user.id();
-  if (!db || !id) return;
-  col = db.collection('data/users/' + id);
+  if (col || opening || !F.cloudReady() || !F.familyCode()) return;
+  opening = true;
+  try { col = await F.openPrivate(); sample = (prompt, signal) => F.askClaude('workout', prompt, signal); if (!run) reChange(); showSync(); } catch { /* no signal: tried again later */ }
+  opening = false;
+  if (!col) return;
   Object.keys(docs).filter(k => docs[k].dirty).forEach(push);
-  col.onSnapshot(snap => {
-    if (snap.metadata.fromCache || snap.metadata.hasPendingWrites) return;
-    const there = new Set(); let changed = false;
-    snap.docs.forEach(s => { there.add(s.id); const mine = docs[s.id];
-      if (s.id === 'settings' && !ready && mine && mine.dirty) { const v = JSON.parse(JSON.stringify(s.data())); (mine.keys || Object.keys(mine.v)).forEach(k => { v[k] = mine.v[k]; }); docs.settings = { v, dirty: 1, keys: mine.keys }; changed = true; return; }
-      if (mine && (mine.dirty || busy[s.id])) return; if (!mine || JSON.stringify(mine.v) !== JSON.stringify(s.data())) { docs[s.id] = { v: JSON.parse(JSON.stringify(s.data())) }; changed = true; } });
-    Object.keys(docs).forEach(k => { if (!there.has(k) && !docs[k].dirty && !busy[k]) { delete docs[k]; changed = true; } });
-    const first = !ready; if (first) { ready = true; push('settings'); }
-    sync = 'saved'; showSync();
-    if (changed) { write(KEY, docs); recalc(); }
-    if (first || changed) linkSoon(first ? 0 : 1500);
-    if (changed) { if (!run && !$('#dlg').open && !/INPUT|SELECT|TEXTAREA/.test(document.activeElement.tagName)) draw(); }
-  }, () => { col = null; sync = 'local'; showSync(); });
+  F.sync(); pull();
+}
+async function pull() {
+  if (!col) return connect();
+  let rows; try { rows = await col.all(); } catch { sync = 'local'; return showSync(); }
+  const there = new Set(); let changed = false;
+  rows.forEach(({ id, data }) => {
+    there.add(id); const mine = docs[id];
+    if (id === 'settings' && !ready && mine && mine.dirty) { const v = { ...data }; (mine.keys || Object.keys(mine.v)).forEach(k => { v[k] = mine.v[k]; }); docs.settings = { v, dirty: 1, keys: mine.keys }; changed = true; return; }
+    if (mine && (mine.dirty || busy[id])) return;
+    if (!mine || JSON.stringify(mine.v) !== JSON.stringify(data)) { docs[id] = { v: data }; changed = true; }
+  });
+  Object.keys(docs).forEach(k => { if (!there.has(k) && !docs[k].dirty && !busy[k]) { delete docs[k]; changed = true; } });
+  const first = !ready; if (first) { ready = true; push('settings'); }
+  Object.keys(docs).filter(k => docs[k].dirty).forEach(push);
+  sync = 'saved'; showSync();
+  if (first && !changed) share();
+  if (changed) { write(KEY, docs); recalc(); if (!run && !offer && !asking && !$('#dlg').open && !/INPUT|SELECT|TEXTAREA/.test(document.activeElement.tagName)) draw(); }
 }
 
 /* ---------- today ---------- */
@@ -209,7 +201,7 @@ function vToday() {
   const o = S.over[d] || {}, dr = read(DRAFT), body = live('body');
   let top;
   if (dr) top = `<h1>Pick up where you left off</h1><p class="soft">${E.TYPES[dr.type].name}, started ${short(dr.date)}.</p><button class="go" data-a="resume">Carry on</button><button class="link" data-a="bin">Bin it</button>`;
-  else if (done.length && !choice.type) { const s = done[done.length - 1], n = R.notes[s.id] || []; top = `<h1>Done for today</h1><p class="soft">${E.TYPES[s.type].name}${s.tick ? '' : `, ${plural(s.mins, 'minute')}`}. Go and be a parent.</p>${s.tick ? `<p class="note small">Ticked off on your widget, so no weights or feedback were saved. <button class="link" data-a="untick" data-v="${esc(s.id)}">Undo the tick</button></p>` : ''}${n.length ? `<h3>What changes next time</h3>${notes(n)}` : ''}`; }
+  else if (done.length && !choice.type) { const s = done[done.length - 1], n = R.notes[s.id] || []; top = `<h1>Done for today</h1><p class="soft">${E.TYPES[s.type].name}${`, ${plural(s.mins, 'minute')}`}. Go and be a parent.</p>${n.length ? `<h3>What changes next time</h3>${notes(n)}` : ''}`; }
   else if (before && !choice.type && !o.type) top = `<h1>First session ${nice(S.start, { weekday: 'long', day: 'numeric', month: 'long' })}</h1><p class="soft">${plural(days, 'day')} to go. Four things to do before then:</p>
     <ul><li><button class="link" data-a="tab" data-v="setup">Set the reminders</button><div class="small soft">Night before and morning, in your phone’s own calendar.</div></li>
     <li><button class="link" data-a="body">Log a starting weight and waist</button><div class="small soft">${body.length ? 'Done. ' : ''}Plus how far your fingertips are from the floor.</div></li>
@@ -227,7 +219,7 @@ function vToday() {
   <section><h2>${before ? 'A normal week' : `Week ${E.weekNo(d, S.start)}`}</h2>${weekStrip()}
   <div class="row" style="margin-top:14px"><button data-a="choose">Do something else</button><button data-a="logged">Log something I did</button></div></section>`;
 }
-let offer = null, said = '', asking = null, sample = null;
+let offer = null, said = '', asking = null, sample = null; // sample: how to ask Claude, once the private space is open
 const CHIP = [['weather', 'Bad weather'], ['sleep', 'Slept badly'], ['missed', 'Missed one'], ['later', 'Do it later'], ['ten', 'Only 10 min']];
 // What Claude or a button suggests, in plain words, with nothing changed until it is accepted.
 function vOffer() {
@@ -247,18 +239,18 @@ const PROMPT = [['Look over my training', 'Look over my recent training. What is
 const chat = () => (docs.chat && !docs.chat.gone && docs.chat.v.list) || [];
 function vTalk() {
   const list = chat().slice(-4).filter(m => !(offer && offer.at === m.at));
-  if (!sample) return '<p class="note">Claude isn’t available in this view. Open the page in the Claude app or on claude.ai and it appears here.</p>' + vOffer();
+  if (!sample) return '<p class="note">The coach switches on when this phone is part of your family space in Our Time and has a signal.</p>' + vOffer();
   return `${list.length ? `<details ${offer || asking ? '' : 'open'}><summary>Recent conversation</summary><ul>${list.map(m => `<li><p class="soft small">${m.auto ? 'After your session' : 'You'}, ${short(E.ymd(new Date(m.at)))}${m.auto ? '' : ': ' + esc(m.said)}</p><p>${esc(m.reply)}</p>${m.ok ? '<p class="small soft">You accepted this.</p>' : ''}</li>`).join('')}</ul></details>` : ''}
   ${waiting()}${vOffer()}
   <label>What’s on your mind?<textarea id="said" data-c="said" maxlength="1500" aria-describedby="saidnote" placeholder="I want to manage ten pull-ups by summer, and my left knee doesn’t like lunges">${esc(said)}</textarea></label>
   ${asking ? '' : `<button class="go" data-a="ask">Ask Claude</button><div class="row" style="gap:8px">${PROMPT.map(([l], i) => `<button data-a="prompt" data-v="${i}">${l}</button>`).join('')}</div>`}
-  <p class="small soft" id="saidnote">Sends your plan, recent sessions, the weights you lift, your session notes, what’s under About you and your last few messages to Claude. Never your body weight or waist.</p>`;
+  <p class="small soft" id="saidnote">Sends your plan, recent sessions, the weights you lift, your session notes, what’s under About you and your last few messages to Claude. When you’re busy today and tomorrow goes too, as times with no names. Never your body weight or waist.</p>`;
 }
 function vCoach() {
   const S = R.S, list = (S.coach || []).slice().reverse();
   return `<section class="stack" style="padding-top:30px"><h1>Your coach</h1><p class="soft">Claude reads your log and changes the exercises, sets, reps, weights and running to suit you. You see every change first.</p><div class="stack" id="talk">${vTalk()}</div></section>
   <section class="stack"><h2>About you</h2><label>Goals, injuries, likes, limits<textarea id="s-about" data-c="set" data-i="about" maxlength="700" placeholder="Example: want to lose a stone and do ten pull-ups. Old shoulder injury. Hate burpees.">${esc(S.about || '')}</textarea></label><p class="small soft">Claude uses this every time, and suggests updates when you tell it something new.</p>
-  <label class="row" style="color:var(--ink);font-size:17px;flex-wrap:nowrap"><input id="s-checkin" type="checkbox" data-c="checkin" ${S.checkin ? 'checked' : ''} style="width:24px;min-height:24px;margin:0;flex:none;accent-color:var(--sun)"> Ask Claude to check in after each session</label><p class="small soft">It counts towards your Claude usage, like a short message.</p></section>
+  <label class="row" style="color:var(--ink);font-size:17px;flex-wrap:nowrap"><input id="s-checkin" type="checkbox" data-c="checkin" ${S.checkin ? 'checked' : ''} style="width:24px;min-height:24px;margin:0;flex:none;accent-color:var(--sun)"> Ask Claude to check in after each session</label><p class="small soft">COST_LINE</p></section>
   <section><h2>Changes to your training</h2>${list.length ? `<ul>${list.map(c => `<li class="stack"><p class="soft small">${short(E.ymd(new Date(c.at)))}</p>${(c.said || []).map(x => `<p>${esc(x)}</p>`).join('')}<button class="link" data-a="uncoach" data-v="${Number(c.at)}">Take this out</button></li>`).join('')}</ul>` : '<p class="soft">None yet. Every change you accept is listed here, and you can take any of them out again.</p>'}</section>`;
 }
 let undo = null;
@@ -295,7 +287,7 @@ function vProgress() {
   <button data-a="body">Log today’s numbers</button>
   ${body.length ? `<details><summary>All entries</summary><ul>${body.slice().reverse().map(b => `<li class="row between"><span>${short(b.date)}</span><span class="soft">${[b.kg != null ? b.kg + ' kg' : '', b.waist != null ? b.waist + ' cm waist' : '', b.reach != null ? b.reach + ' cm reach' : ''].filter(Boolean).join(', ')}</span><button class="link" data-a="del" data-v="${esc(b.id)}">Delete</button></li>`).join('')}</ul></details>` : ''}</section>
   ${lifts.length ? `<section><h2>Strength, first time and next time</h2><ul>${lifts.map(id => { const x = E.EX[id], f = R.first[id], s = R.ex[id], u = x.kind === 'time' ? 's' : ''; return `<li class="row between"><span>${x.name}</span><span class="num" style="font-size:20px"><span class="soft">${f.w ? f.w + ' kg × ' : ''}${f.r}${u} →</span> ${s.w ? s.w + ' kg × ' : ''}${s.r}${u}</span></li>`; }).join('')}</ul></section>` : ''}
-  <section><h2>Log</h2>${R.list.length ? R.list.slice().reverse().slice(0, logN).map(s => `<details id="d-${esc(s.id)}"><summary><span>${short(s.date)} · ${E.TYPES[s.type] ? E.TYPES[s.type].name : esc(s.type)}<br><span class="soft small">${s.tick ? 'Ticked off' : `${esc(s.mins)} min`}${s.cardio && s.cardio.km ? `, ${esc(s.cardio.km)} km` : ''}${s.cut ? ', cut short' : ''}</span></span></summary>
+  <section><h2>Log</h2>${R.list.length ? R.list.slice().reverse().slice(0, logN).map(s => `<details id="d-${esc(s.id)}"><summary><span>${short(s.date)} · ${E.TYPES[s.type] ? E.TYPES[s.type].name : esc(s.type)}<br><span class="soft small">${esc(s.mins)} min${s.cardio && s.cardio.km ? `, ${esc(s.cardio.km)} km` : ''}${s.cut ? ', cut short' : ''}</span></span></summary>
     ${(s.items || []).filter(e => E.EX[e.id]).map((e, i) => `<div style="padding:6px 0"><span class="small">${E.EX[e.id].name}</span>${e.sets.map((x, n) => `<div class="row" style="flex-wrap:nowrap;margin-top:5px"><input id="r-${esc(s.id)}-${i}-${n}" aria-label="Set ${n + 1} ${E.EX[e.id].kind === 'time' ? 'seconds' : 'reps'}" inputmode="numeric" data-c="fix" data-s="${esc(s.id)}" data-e="${s.items.indexOf(e)}" data-n="${n}" data-f="r" value="${esc(x.r)}"><span class="small soft">${E.EX[e.id].kind === 'time' ? 'sec' : 'reps'}</span>${E.EX[e.id].kind === 'load' ? `<input id="w-${esc(s.id)}-${i}-${n}" aria-label="Set ${n + 1} weight" inputmode="decimal" data-c="fix" data-s="${esc(s.id)}" data-e="${s.items.indexOf(e)}" data-n="${n}" data-f="w" value="${esc(x.w ?? '')}"><span class="small soft">kg</span>` : ''}</div>`).join('')}</div>`).join('')}
     ${s.note ? `<p class="note small">${esc(s.note)}</p>` : ''}<button class="link" data-a="del" data-v="${esc(s.id)}">Delete this session</button></details>`).join('') + (R.list.length > logN ? '<button data-a="older">Show older</button>' : '') : '<p class="soft">Nothing yet.</p>'}</section>`;
 }
@@ -322,11 +314,10 @@ function vSetup() {
   <ul>${ev.map(e => `<li class="row between" style="flex-wrap:nowrap"><span>${esc(e.title)}<br><span class="small soft">${esc(e.time)}, ${e.eve ? 'the night before each session' : e.by.length === 5 ? 'Monday to Friday' : e.by.map(b => ({ MO: 'Mon', TU: 'Tue', WE: 'Wed', TH: 'Thu', FR: 'Fri', SA: 'Saturday', SU: 'Sunday' })[b]).join(', ')}</span></span><a class="btn go" style="width:auto;min-height:48px;font-size:17px;flex:none" href="${esc(E.googleLink(e))}" target="_blank" rel="noopener">Add</a></li>`).join('')}</ul>
   <p class="note small">Each one opens Google Calendar filled in. Before you save, check two things: that it <b>repeats weekly</b>, and that the notification says <b>at time of event</b>. Google often picks 30 minutes before, which would be ${esc(E.stampLess(S.wake, 30))}.</p>
   <p class="soft small">Set your normal phone alarm for ${esc(S.wake)} too. Do Not Disturb and Bedtime mode can silence calendar alerts. If you change the times here later, delete the old events first.</p>
-  <details><summary>Use a calendar file instead (iPhone, Outlook)</summary><p class="soft small" style="margin-bottom:10px">One file with all ${ev.length} and their alerts set. It may not save from inside the Claude app.</p><button data-a="ics">Save the calendar file</button></details></section>
+  <details><summary>Use a calendar file instead (iPhone, Outlook)</summary><p class="soft small" style="margin-bottom:10px">One file with all ${ev.length} and their alerts set. </p><button data-a="ics">Save the calendar file</button></details></section>
   <section class="stack"><h2>You and your kit</h2>${f('weights', 'Dumbbells you have, kg', 'text', 'inputmode="text" placeholder="5, 7.5, 10, 15" autocomplete="off"')}<p class="soft small">List them and it only ever asks for weights you own. If yours are adjustable, leave this blank and set the jump and the heaviest instead.</p><div class="two">${f('start', 'First Monday', 'date')}${f('buffer', 'Minutes spare before kids', 'number', 'min="0" max="40" inputmode="numeric"')}${f('pullups', 'Pull-ups in a row now', 'number', 'min="0" max="40" inputmode="numeric" placeholder="Not set"')}${f('step', 'Dumbbell jump, kg', 'number', 'min="0.5" max="10" step="0.5" inputmode="decimal"')}${f('max', 'Heaviest dumbbell, kg', 'number', 'min="1" step="0.5" inputmode="decimal" placeholder="Not set"')}</div>
   <label class="row" style="color:var(--ink);font-size:17px"><input id="s-sound" type="checkbox" data-c="sound" ${S.sound ? 'checked' : ''} style="width:24px;min-height:24px;margin:0;accent-color:var(--sun)"> Soft beep when a timer ends</label><label class="row" style="color:var(--ink);font-size:17px"><input id="s-buzz" type="checkbox" data-c="buzz" ${S.buzz ? 'checked' : ''} style="width:24px;min-height:24px;margin:0;accent-color:var(--sun)"> Buzz when a timer ends</label></section>
-  <section class="stack"><h2>Home screen widget</h2><p class="soft" id="link"></p><p class="soft small">They share your plan, start times and which days are done, through one private file in your Google Drive. Never your weight, waist, lifts or notes.</p><button data-a="relink" id="linkBtn" hidden>Try again</button></section>
-  <section><h2>Your log</h2><p class="soft" id="sync"></p></section>`;
+  <section><h2>Your log</h2><p class="soft" id="sync"></p><div id="mine" class="stack" style="margin-top:14px" hidden><button data-a="phone">Link for my own new phone</button><p class="small soft">Opens everything, your workout log included. Keep a copy somewhere safe, such as a note to yourself: without it, a lost phone means a lost log. Don’t send it to anyone else.</p></div></section>`;
 }
 
 /* ---------- drawing and tabs ---------- */
@@ -340,10 +331,10 @@ function tidy() {
 function draw() {
   tidy();
   const open = [...document.querySelectorAll('#main details[open]')].map(d => d.querySelector('summary').textContent);
-  $('#main').innerHTML = VIEWS[tab][1]();
+  $('#main').innerHTML = '<a class="btn home" href="../">‹ Our Time</a>' + VIEWS[tab][1]();
   document.querySelectorAll('#main details').forEach(d => { if (open.includes(d.querySelector('summary').textContent)) d.open = true; });
   $('#tabs').innerHTML = Object.entries(VIEWS).map(([k, v]) => `<button data-a="tab" data-v="${k}" ${k === tab ? 'aria-current="page"' : ''}>${v[0]}</button>`).join('');
-  ro.disconnect(); if ($('#chart')) { ro.observe($('#chart')); chart(); } showSync(); showLink();
+  ro.disconnect(); if ($('#chart')) { ro.observe($('#chart')); chart(); } showSync();
 }
 const go = t => { tab = VIEWS[t] ? t : 'today'; draw(); scrollTo(0, 0); };
 
@@ -418,7 +409,6 @@ function finish(cut) {
   wrap(cut);
   const some = Object.keys(run.items).length || run.main > 60 || !cut;
   if (!some) { write(DRAFT, null); toast('Nothing logged. Tomorrow, then.'); return close(); }
-  R.list.filter(s => s.tick && s.date === run.date && s.type === run.type).forEach(s => drop(s.id)); // the real thing replaces a tick
   put(run.id, doc()); save(); beep(660); paint();
 }
 function paintDone() {
@@ -448,14 +438,14 @@ async function askClaude(text, auto) {
   const ctl = asking = new AbortController(); offer = null; reChange();
   const wasOn = tab;
   try {
-    const got = E.clean(await sample.json(E.brief(R, today(), new Date(), text, chat()), { cache: false, signal: ctl.signal }), R, today());
+    const got = E.clean(await sample(E.brief(R, today(), new Date(), text, chat(), taken()), ctl.signal), R, today());
     if (!got.reply) got.reply = E.changes(got) ? 'Here’s what I’d change.' : 'Nothing needs to change.';
     got.at = Date.now(); offer = got; if (!auto) said = '';
     put('chat', { kind: 'chat', list: [...chat(), { at: got.at, said: auto ? '(check-in after a session)' : text, reply: got.reply, ...(auto ? { auto: 1 } : {}) }].slice(-12) });
   } catch (e) {
     const c = e && e.code;
-    if (['not_granted', 'sampling_disabled', 'not_declared', 'capability_disabled', 'capability_removed'].includes(c)) { sample = null; if (!auto) toast('Claude isn’t switched on for this page.'); }
-    else if (c !== 'cancelled' && !auto) offer = { reply: c === 'rate_limited' ? 'You’ve hit your Claude limit for now. Your plan still adapts by itself.' : 'I couldn’t get an answer. Try again in a moment.' };
+    if (c === 'not_configured') { sample = null; if (!auto) toast('Claude isn’t switched on for this page.'); }
+    else if (c !== 'cancelled' && !auto) offer = { reply: c === 'cap' ? 'That’s all of today’s questions to Claude. Your plan still adapts by itself.' : c === 'unavailable' ? 'No connection. Your plan still adapts by itself, and the buttons above work offline.' : 'I couldn’t get an answer. Try again in a moment.' };
   }
   asking = null; if (!run) reChange();
   if (offer && !auto && wasOn === tab) { const n = document.querySelector('#talk .note, #change .note'); if (n) n.scrollIntoView({ block: 'center' }); }
@@ -463,9 +453,9 @@ async function askClaude(text, auto) {
 const A = {
   tab: v => { if (v !== tab) history.pushState(null, '', '#' + v); go(v); }, energy: v => { choice.energy = v; draw(); }, budget: v => { choice.budget = Number(v); draw(); }, type: v => { choice.type = v; $('#dlg').close(); draw(); scrollTo(0, 0); }, metric: v => { metric = v; draw(); },
   choose: () => dlg(`<div class="stack"><h2>Do something else</h2>${Object.entries(E.TYPES).filter(([k]) => k !== 'rest').map(([k, T]) => `<button data-a="type" data-v="${k}" style="width:100%;justify-content:flex-start;text-align:left">${T.name}</button>`).join('')}<button class="link" data-a="shut">Cancel</button></div>`),
-  logged: logForm, relink: () => { linkFail = 0; linkState = 'wait'; showLink(); link(); }, untick: v => { drop(v); draw(); }, body: bodyForm, older: () => { logN += 40; draw(); }, shut: () => $('#dlg').close(),
+  logged: logForm, phone: async () => { const url = `${location.origin}${location.pathname.replace(/workout\/[^/]*$/, '')}#join=${F.familyCode()}&mine=${F.myCode()}&me=${F.me() || 'a'}`; try { navigator.share ? await navigator.share({ title: 'Our Time, my phone', url }) : (await navigator.clipboard.writeText(url), toast('Link copied')); } catch {} }, body: bodyForm, older: () => { logN += 40; draw(); }, shut: () => $('#dlg').close(),
   start: () => begin(planFor()),
-  quick: v => { offer = { ...E.quick(v, R, today()), kind: v }; reChange(); $('#change .note').scrollIntoView({ block: 'nearest' }); },
+  quick: v => { offer = { ...E.quick(v, R, today(), laterSlot()), kind: v }; reChange(); $('#change .note').scrollIntoView({ block: 'nearest' }); },
   ask: () => { if (!said.trim()) return toast('Type something first'); askClaude(said.trim()); },
   prompt: v => { const t = PROMPT[v][1]; if (t) return askClaude(t); said = 'It hurts here: '; reChange(); const e = $('#said'); e.focus(); e.setSelectionRange(said.length, said.length); },
   uncoach: v => { setS({ coach: (R.S.coach || []).filter(c => c.at !== Number(v)) }); undo = null; offer = null; draw(); toast('Taken out. Your training is worked out again.'); },
@@ -498,7 +488,7 @@ const A = {
   ics: () => saveIcs(E.ics(R.S, today(), new Date()), 'before-the-kids.ics')
 };
 async function saveIcs(data, filename) {
-    try { if (window.claude && claude.use) { const d = await claude.use('downloads'); if (!d) return toast('Can’t save files here. Use the Google Calendar buttons.'); await d.save({ filename, data }); } else { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([data], { type: 'text/calendar' })); a.download = filename; a.click(); } toast('Open the file to add them'); }
+    try { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([data], { type: 'text/calendar' })); a.download = filename; a.click(); toast('Open the file to add them'); }
     catch (e) { if (!e || e.code !== 'declined') toast('The file wouldn’t save here. Use the Google Calendar buttons.'); } }
 const redo = () => { save(); put(run.id, doc()); paintDone(); };
 document.addEventListener('click', e => { const b = e.target.closest('[data-a]'); if (b && !b.disabled) A[b.dataset.a](b.dataset.v, b); });
@@ -514,12 +504,13 @@ document.addEventListener('change', e => {
   if (d.c === 'end') { run[d.f] = d.f === 'note' ? t.value : num; save(); put(run.id, doc()); if (d.f !== 'note') $('#nx').innerHTML = (n => n.length ? `<h2>What changes next time</h2>${notes(n)}` : '')(R.notes[run.id] || []); }
   if (d.c === 'fix') { const { id, ...s } = R.list.find(x => x.id === d.s), c = JSON.parse(JSON.stringify(s)); if (num != null && !(num >= 0)) return draw(); c.items[d.e].sets[d.n][d.f] = num; put(d.s, c); toast('Fixed. Your next session has been worked out again.'); }
 });
-document.addEventListener('visibilitychange', () => { if (document.hidden) return; linkFail = 0; linkSoon(0); if (run) { wake(); onTick(); } else if (!$('#dlg').open && !offer && !asking && tab === 'today') draw(); });
+document.addEventListener('visibilitychange', () => { if (document.hidden) return; pull(); F.sync(); if (run) { wake(); onTick(); } else if (!$('#dlg').open && !offer && !asking && tab === 'today') draw(); });
 // Android's back button: from a workout it goes back to Today and keeps your place; from a tab, to the last tab.
 addEventListener('popstate', () => { if (run && location.hash === '#workout') return; if (run) { if (run.done) return A.finish(); save(); close(); return toast('Paused. Your place is saved.'); } go(location.hash.slice(1)); });
-setInterval(() => { if (!run && !offer && !asking && tab === 'today' && !$('#dlg').open && !document.hidden && !/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName)) draw(); }, 60000);
+setInterval(() => { if (!document.hidden && !run) pull(); if (!run && !offer && !asking && tab === 'today' && !$('#dlg').open && !document.hidden && !/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName)) draw(); }, 60000);
 
-recalc(); go(location.hash.slice(1) || 'today'); connect().catch(() => {});
+addEventListener('online', () => pull());
+F.setWorkout(true); recalc(); go(location.hash.slice(1) || 'today'); connect().catch(() => {});
 }
 </script>
 </body>

@@ -539,9 +539,9 @@
     return next;
   }
   // What Claude is told: the plan, the rules, recent training and the last few messages. Weight and waist stay out of it.
-  function brief(R, today, now, said, chat) {
+  function brief(R, today, now, said, chat, taken) {
     const S = R.S, days = Array.from({ length: 10 }, (_, i) => { const d = addDays(today, i); return `${d} ${BY[dow(d)]}: ${d < S.start && !(S.over || {})[d] ? 'not started yet' : typeOn(S, d)}`; });
-    const recent = R.list.slice(-14).map(s => ({ date: s.date, type: s.type, minutes: s.tick ? undefined : s.mins, tickedOffOnly: s.tick || undefined, sleep: s.energy, after: s.feel || undefined, cutShort: s.cut || undefined, cardio: s.cardio ? { planned: s.cardio.plan, did: s.cardio.min, km: s.cardio.km || undefined, felt: s.cardio.feel || undefined } : undefined, lifts: (s.items || []).filter(i => EX[i.id]).map(i => `${i.id} ${(i.sets || []).map(x => (x.w ? x.w + 'kg×' : '') + x.r).join(', ')} aim ${i.target}${i.feel ? ' felt ' + i.feel : ''}`), note: s.note || undefined }));
+    const recent = R.list.slice(-14).map(s => ({ date: s.date, type: s.type, minutes: s.mins, sleep: s.energy, after: s.feel || undefined, cutShort: s.cut || undefined, cardio: s.cardio ? { planned: s.cardio.plan, did: s.cardio.min, km: s.cardio.km || undefined, felt: s.cardio.feel || undefined } : undefined, lifts: (s.items || []).filter(i => EX[i.id]).map(i => `${i.id} ${(i.sets || []).map(x => (x.w ? x.w + 'kg×' : '') + x.r).join(', ')} aim ${i.target}${i.feel ? ' felt ' + i.feel : ''}`), note: s.note || undefined }));
     const slots = Object.fromEntries(Object.keys(SLOT).map(k => { const id = R.cur[k], e = EX[id], st = R.ex[id] || {}; return [k, { now: id, name: e.name, kind: e.kind, sets: R.sets[k] || 3, range: `${e.lo}-${e.hi}`, next: `${st.w ? st.w + 'kg × ' : ''}${st.r || e.lo}`, hurt: st.hurt || undefined, swaps: allowed(R, k).filter(x => x !== id) }]; }));
     return `You are the coach inside someone's personal workout app. You adapt and develop their training from what they tell you and what they log. Kit: dumbbells${rack(S).length ? ` (${rack(S).join(', ')} kg only)` : S.max ? ` (up to ${S.max} kg)` : ''}, bench, pull-up bar, running shoes, mountain bike. They train before work at ${S.wake}; their two kids are up at ${S.kids}, so weekday sessions must fit 35 minutes or less including warm-up and stretch, and be quiet. Programme starts ${S.start}.
 Goals unless they say otherwise: more flexible, fitter, lose weight, tone up.
@@ -549,7 +549,7 @@ What they have told you about themselves: ${JSON.stringify(S.about || 'nothing y
 Now: ${today} ${pad(now.getHours())}:${pad(now.getMinutes())}. Week ${weekNo(today, S.start)}${isEasy(R, today) ? ', a planned easier week' : ''}. Bedtime reminder ${S.evening}.
 Session types: ${Object.entries(TYPES).map(([k, t]) => `${k} = ${t.name} (${t.sub})`).join('; ')}.
 Usual week: ${S.week.map((t, i) => BY[i] + ' ' + t).join(', ')}.
-Next days: ${days.join(', ')}.${today < S.start ? ' The programme has not started, so today is optional practice.' : ''}
+Next days: ${days.join(', ')}.${today < S.start ? ' The programme has not started, so today is optional practice.' : ''}${taken ? `\nAlready booked today and tomorrow in their calendar, times only: ${taken}. Don't put a session on top of these.` : ''}
 What is in each strength session (slots, done in pairs): ${JSON.stringify(Object.fromEntries(['A', 'B', 'C'].map(t => [t, TYPES[t].blocks.flat()])))}
 Every slot: ${JSON.stringify(slots)}
 Runs are at ${R.cardio.run} min, rides at ${R.cardio.ride} min.
@@ -611,35 +611,22 @@ Reply with only JSON. Leave out every field that isn't changing:
   const googleLink = e => 'https://calendar.google.com/calendar/render?action=TEMPLATE&text=' + encodeURIComponent(e.title) + '&dates=' + stamp(e.date, e.time) + '/' + stamp(e.date, e.time, e.len) + (e.by ? '&recur=' + encodeURIComponent('RRULE:FREQ=WEEKLY;BYDAY=' + e.by.join(',')) : '');
   const oneOff = (S, date, time) => ({ uid: 'once' + date, title: TYPES[typeOn(S, date)].name, date, time, len: 40 });
 
-  // ---- the home screen widget ----
-  // App and widget share one small record. The app writes the plan as one letter a day; the widget adds taps to `ops`.
-  // An op is used once: the app remembers the last id it took in.
-  const CODE = { A: 'A', B: 'B', C: 'C', run: 'r', circuit: 'q', ride: 'b', mobility: 'm', rest: 'x' }, TYPE = Object.fromEntries(Object.entries(CODE).map(([k, v]) => [v, k]));
-  const isDay = d => typeof d === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(d) && ymd(parse(d)) === d;
-  function linkOut(R, today) {
-    const mon = addDays(monday(today), -21), days = Array.from({ length: 49 }, (_, i) => addDays(mon, i)), S = R.S, on = {}, times = {};
-    R.list.forEach(s => { if (CODE[s.type]) (on[s.date] = on[s.date] || []).push(s); });
-    Object.entries(S.over || {}).forEach(([d, o]) => { if (d >= today && o && o.time) times[d] = o.time; });
-    return { mon, plan: days.map(d => CODE[typeOn(S, d)] || 'x').join(''), done: days.map(d => (on[d] ? CODE[on[d][on[d].length - 1].type] : '.')).join(''), tick: days.map(d => (on[d] && on[d].every(s => s.tick) ? '1' : '.')).join(''), start: S.start, wake: S.wake, weekend: S.weekend, times, about: ['A', 'B', 'C'].map(t => TYPES[t].sub).join('|'), last: Number(S.linkLast) || 0 };
-  }
-  // Turns the widget's new taps into sessions to add or remove and days to change. Anything odd is ignored.
-  function linkIn(R, ops, today) {
-    const from = Number(R.S.linkLast) || 0, out = { put: {}, drop: [], over: {}, last: from };
-    (Array.isArray(ops) ? ops : []).filter(o => o && Number.isSafeInteger(o.id) && o.id > from).sort((a, b) => a.id - b.id).slice(0, 200).forEach(o => {
-      out.last = o.id;
-      if (o.k === 'done' && isDay(o.d) && o.d <= addDays(today, 1) && TYPE[o.t] && o.t !== 'x') {
-        if (R.list.some(s => s.date === o.d && s.type === TYPE[o.t]) || Object.values(out.put).some(s => s.date === o.d && s.type === TYPE[o.t])) return;
-        out.put['s-' + o.id] = { kind: 'session', type: TYPE[o.t], date: o.d, at: o.id, mins: 0, energy: 'ok', easyWeek: isEasy(R, o.d), week: weekNo(o.d, R.S.start), tick: true, items: [], feel: null, note: '', cardio: null };
-      } else if (o.k === 'undo' && isDay(o.d)) {
-        for (const id in out.put) if (out.put[id].date === o.d) delete out.put[id];
-        R.list.forEach(s => { if (s.tick && s.date === o.d) out.drop.push(s.id); }); // never a session with real details
-      } else if (o.k === 'plan' && o.set && typeof o.set === 'object') {
-        Object.entries(o.set).forEach(([d, t]) => { if (isDay(d) && d >= today && dayDiff(today, d) < 14 && TYPE[t]) out.over[d] = TYPE[t]; });
-      }
-    });
+  // ---- the family calendar ----
+  // What the family calendar gets for the two weeks either side of today: a name, a time and whether it's done.
+  function shared(R, today) {
+    const S = R.S, done = {}, out = {}, from = addDays(monday(today), -7), at = m => pad(Math.floor(m / 60) % 24) + ':' + pad(m % 60);
+    R.list.forEach(s => { if (TYPES[s.type]) done[s.date] = s; });
+    for (let i = 0; i < 35; i++) {
+      const d = addDays(from, i), o = (S.over || {})[d] || {}, was = done[d], type = was ? was.type : typeOn(S, d);
+      if (type === 'rest' || !was && (d < today || d < S.start && !o.type)) continue;
+      const weekend = dow(d) > 4, start = mins(o.time || (weekend ? S.weekend : S.wake));
+      const room = weekend || o.time ? 45 : Math.max(10, mins(S.kids) - mins(S.wake) - S.buffer);
+      const len = type === 'ride' || type === 'run' ? R.cardio[type] + 15 : type === 'mobility' ? 20 : 45;
+      out[d] = { title: TYPES[type].name, start: at(start), end: at(Math.min(start + (type === 'ride' ? len : Math.min(len, room)), 1439)), done: !!was };
+    }
     return out;
   }
 
-  const api = { words, deep, snap, resetTraining, linkOut, linkIn, EX, TYPES, SLOT, DEFAULTS, ymd, parse, addDays, dayDiff, dow, monday, mins, stampLess, weekNo, isEasyWeek, isEasy, clamp, stepFor, rack, heavier, lighter, aim, setTime, amount, advance, replay, plan, phases, secs, timeLeft, suggestBudget, review, weekView, catchUp, typeOn, reflow, quick, clean, allowed, changes, apply, brief, oneOff, events, ics, googleLink };
+  const api = { words, deep, snap, resetTraining, shared, EX, TYPES, SLOT, DEFAULTS, ymd, parse, addDays, dayDiff, dow, monday, mins, stampLess, weekNo, isEasyWeek, isEasy, clamp, stepFor, rack, heavier, lighter, aim, setTime, amount, advance, replay, plan, phases, secs, timeLeft, suggestBudget, review, weekView, catchUp, typeOn, reflow, quick, clean, allowed, changes, apply, brief, oneOff, events, ics, googleLink };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.Engine = api;
 })(typeof self !== 'undefined' ? self : this);

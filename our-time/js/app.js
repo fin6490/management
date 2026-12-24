@@ -11,7 +11,7 @@ function h(tag, attrs = {}, ...kids) {
     else if (k in el && k !== 'list') el[k] = v;
     else el.setAttribute(k, v);
   }
-  el.append(...kids.flat().filter(k => k != null && k !== false));
+  el.append(...kids.flat(Infinity).filter(k => k != null && k !== false));
   return el;
 }
 
@@ -25,12 +25,15 @@ const today = () => L.dateKey(new Date());
 const nowMin = () => new Date().getHours() * 60 + new Date().getMinutes();
 const fmtDay = (k, opts = { weekday: 'long', day: 'numeric', month: 'long' }) => L.parseDate(k).toLocaleDateString('en-GB', opts);
 const dur = m => m < 60 ? `${Math.round(m)} min` : `${Math.floor(m / 60)}h${m % 60 ? ' ' + Math.round(m % 60) + 'm' : ''}`;
-const items = day => L.dayItems(day, S.list('event'), S.feeds());
+const events = () => [...S.list('event'), ...L.workoutEvents(S.list('workout'))];
+const items = day => L.dayItems(day, events(), S.feeds());
 const dayBounds = () => [L.toMin(config().day.start), L.toMin(config().day.end)];
 
-const ui = { tab: 'today', day: today(), view: 'both', week: L.weekStart(today()), jobs: 'all', plan: null, planNext: false };
+const ui = { tab: 'today', day: today(), view: 'both', week: L.weekStart(today()), jobs: 'all', plan: null, planNext: false, food: 'list', meals: null, asking: null };
+const openWorkout = () => { location.href = 'workout/'; };
 
 function toast(msg) {
+  document.querySelector('.toast')?.remove();
   const t = h('div', { className: 'toast', role: 'status' }, msg);
   document.body.append(t);
   setTimeout(() => t.remove(), 3500);
@@ -125,9 +128,10 @@ function bookJob(job) {
   const persons = owner === 'both' ? ['a', 'b'] : [owner];
   const [ds, de] = dayBounds();
   const mins = Number(job.mins) || 30;
+  const first = job.due > today() ? job.due : today();
   for (let i = 0; i < 14; i++) {
-    const d = L.addDays(today(), i);
-    const found = L.bestStart(L.freeSlots(items(d), persons, i ? ds : Math.max(ds, nowMin() + 15), de, mins, 15), 'other', mins);
+    const d = L.addDays(first, i);
+    const found = L.bestStart(L.freeSlots(items(d), persons, d === today() ? Math.max(ds, nowMin() + 15) : ds, de, mins, 15), 'other', mins);
     if (found) return editEvent({ title: job.title, type: 'other', who: owner, date: d, start: L.toHM(found.start), end: L.toHM(found.start + mins) });
   }
   toast('No free time found in the next two weeks');
@@ -152,6 +156,21 @@ function jobRow(j) {
 const byDue = (x, y) => (x.due || '9999').localeCompare(y.due || '9999') || x.title.localeCompare(y.title);
 
 // ---------- views ----------
+// One box for whatever has just popped into your head.
+function capture() {
+  return h('form', {
+    className: 'capture', onsubmit: e => {
+      e.preventDefault();
+      const box = e.target.elements.title, text = box.value.trim();
+      if (!text) return box.focus();
+      box.value = ''; box.blur();
+      if (e.submitter?.value === 'job') { S.save('job', { title: text[0].toUpperCase() + text.slice(1), owner: '', due: '', repeat: 'none', mins: 30, notes: '' }); toast('Added to jobs'); }
+      else addShopping(L.splitItems(text));
+    },
+  }, h('input', { name: 'title', placeholder: 'Just remembered…', 'aria-label': 'Something to add', autocomplete: 'off', maxLength: 300, enterKeyHint: 'done' }),
+    h('div', {}, h('button', { value: 'shop' }, '🛒 Shopping'), h('button', { value: 'job' }, '✅ Job')));
+}
+
 function todayView() {
   const day = ui.day;
   const persons = ui.view === 'both' ? ['a', 'b'] : [ui.view];
@@ -165,16 +184,21 @@ function todayView() {
   ].sort((a, b) => a.start - b.start || a.end - b.end);
 
   const goals = goalsFor(me());
-  const prog = L.progress(day, me(), goals, S.list('event'));
+  const prog = L.progress(day, me(), goals, events());
   const due = S.list('job').filter(j => !j.done && j.due && j.due <= day && (ui.view === 'both' || !j.owner || L.involves(j.owner, ui.view))).sort(byDue);
 
+  const dinner = S.list('meal').find(m => m.date === day);
+  const mine = i => i.source === 'workout' && S.hasWorkout() && i.who === me();
+
   return [
+    capture(),
     stepper(day === today() ? `Today · ${fmtDay(day)}` : fmtDay(day),
       () => { ui.day = L.addDays(day, -1); render(); }, () => { ui.day = L.addDays(day, 1); render(); }, () => { ui.day = today(); render(); }),
     chips([['both', 'Both'], ['a', config().names.a], ['b', config().names.b]], ui.view, v => { ui.view = v; render(); }),
     h('div', { className: 'goals' }, Object.entries(prog).filter(([, p]) => p.target > 0).map(([type, p]) =>
       h('button', { className: 'goal', onclick: () => go('plan') },
         h('span', {}, L.TYPES[type].icon), h('b', {}, `${p.done}/${p.target}`), h('small', {}, `${L.TYPES[type].label} · ${p.booked} booked`)))),
+    dinner && h('button', { className: 'dinner', onclick: () => editMeal(day) }, `🍽️ ${day === today() ? 'Tonight' : 'Dinner'}: ${dinner.title}`, dinner.cook && h('small', {}, `${nameOf(dinner.cook)} cooking`)),
     all.filter(i => i.allDay).map(i => h('div', { className: 'allday' }, `${i.title} · ${nameOf(i.who)}`)),
     h('ul', { className: 'timeline' }, timeline.map(i => i.kind === 'free'
       ? h('li', { className: 'free' }, h('button', {
@@ -182,19 +206,23 @@ function todayView() {
         }, h('span', {}, `Free ${L.toHM(i.start)}–${L.toHM(i.end)}`), h('small', {}, `${dur(i.end - i.start)} · add something`)))
       : h('li', { className: `block ${i.source === 'calendar' ? 'work' : 't-' + i.type}${i.done ? ' done' : ''}` },
           h('time', {}, L.toHM(i.start), h('br'), L.toHM(i.end % 1440)),
-          i.source === 'calendar'
-            ? h('div', { className: 'body' }, h('strong', {}, i.title), h('small', {}, 'From linked calendar'))
+          i.source === 'calendar' ? h('div', { className: 'body' }, h('strong', {}, i.title), h('small', {}, 'From linked calendar'))
+            : i.source === 'workout' ? h(mine(i) ? 'button' : 'div', { className: 'body', onclick: mine(i) && openWorkout }, h('strong', {}, `${L.TYPES.exercise.icon} ${i.title}`), h('small', {}, i.done ? 'Workout, done' : mine(i) ? 'Tap to open your workout' : 'Workout'))
             : h('button', { className: 'body', onclick: () => editEvent({ id: i.id, date: day }) }, h('strong', {}, `${L.TYPES[i.type].icon} ${i.title}`), h('small', {}, L.TYPES[i.type].label)),
           who(i.who),
+          i.source === 'workout' && i.done && h('span', { className: 'tick', 'aria-hidden': 'true' }, '✓'),
           i.source === 'app' && day <= today() && h('button', { className: 'tick', 'aria-label': 'Mark as done', onclick: () => tick(i.id, day) }, i.done ? '✓' : '')))),
     due.length > 0 && [h('h2', {}, 'Jobs to do'), h('ul', { className: 'jobs' }, due.map(jobRow))],
   ];
 }
 
+const weekTabs = () => chips([['week', 'Our week'], ['plan', 'Find time']], ui.tab, go);
+
 function weekView() {
   const [ds, de] = dayBounds();
   const move = n => { ui.week = L.addDays(ui.week, n); render(); };
   return [
+    weekTabs(),
     stepper(`Week of ${fmtDay(ui.week, { day: 'numeric', month: 'long' })}`, () => move(-7), () => move(7), () => { ui.week = L.weekStart(today()); render(); }),
     [0, 1, 2, 3, 4, 5, 6].map(n => {
       const d = L.addDays(ui.week, n);
@@ -213,14 +241,14 @@ function makePlan() {
   const start = ui.planNext ? L.addDays(L.weekStart(today()), 7) : today();
   ui.plan = L.planWeek({
     today: start, now: start === today() ? nowMin() : 0, person: me(), goals: goalsFor(me()),
-    events: S.list('event'), feeds: S.feeds(), dayStart, dayEnd,
+    events: events(), feeds: S.feeds(), dayStart, dayEnd,
   }).map(p => ({ ...p, pick: true }));
   render();
 }
 
 function planView() {
   const goals = goalsFor(me());
-  const prog = L.progress(ui.planNext ? L.addDays(today(), 7) : today(), me(), goals, S.list('event'));
+  const prog = L.progress(ui.planNext ? L.addDays(today(), 7) : today(), me(), goals, events());
   const setGoal = (type, patch) => {
     ui.plan = null;
     S.save('settings', { id: 'settings', ...config(), goals: { ...config().goals, [me()]: { ...goals, [type]: { ...goals[type], ...patch } } } });
@@ -228,6 +256,7 @@ function planView() {
   const num = (value, opts, onchange) => h('select', { onchange: e => onchange(Number(e.target.value)) },
     opts.map(([v, l]) => h('option', { value: v, selected: v === value }, l)));
   return [
+    weekTabs(),
     h('h1', {}, 'Find time'),
     h('p', { className: 'muted' }, `What ${nameOf(me())} wants from a week. The app works around work and everything already booked.`),
     h('div', { className: 'card' }, Object.entries(goals).map(([type, g]) =>
@@ -256,6 +285,163 @@ function planView() {
       ]),
   ];
 }
+
+// ---------- food ----------
+function addShopping(titles, extra = {}) {
+  const change = L.addToList(S.list('shop'), titles, { by: me(), ...extra });
+  change.forEach(i => S.save('shop', i));
+  const n = change.length;
+  toast(!n ? (titles.length > 1 ? 'Already on the list' : `${titles[0]} is already on the list`) : n === 1 ? `${change[0].title} added to the shopping list` : `${n} added to the shopping list`);
+}
+
+function editShop(item) {
+  sheet('Shopping item', [
+    field('Item', input('title', item.title, { required: true, maxLength: 80 })),
+    h('div', { className: 'row' },
+      field('How much', input('qty', item.qty, { placeholder: 'e.g. 2, 500 g', maxLength: 30 })),
+      field('Aisle', select('aisle', item.aisle, L.AISLES.map(([k, label]) => [k, label])))),
+    h('label', { className: 'check' }, h('input', { type: 'checkbox', name: 'staple', checked: !!item.staple }), ' A usual: keep it handy to add again'),
+  ], v => { S.save('shop', { ...item, title: v.title.trim(), qty: v.qty.trim(), aisle: v.aisle, staple: v.staple === 'on' }); },
+  close => h('button', { type: 'button', className: 'danger', onclick: () => { S.remove(item.id); close(); } }, 'Delete'));
+}
+const takeOff = i => i.staple ? S.save('shop', { ...i, on: false, got: false, from: '' }) : S.remove(i.id);
+
+function shopRow(i) {
+  return h('li', { className: i.got ? 'job done' : 'job' },
+    h('button', { className: 'tick', 'aria-label': i.got ? `Not got: ${i.title}` : `Got: ${i.title}`, onclick: () => S.save('shop', { ...i, got: !i.got }) }, i.got ? '✓' : ''),
+    h('button', { className: 'body', onclick: () => editShop(i) }, h('strong', {}, i.qty ? `${i.title} · ${i.qty}` : i.title), i.from && h('small', {}, `for ${i.from}`)));
+}
+
+function listView() {
+  const all = S.list('shop'), on = L.wanted(all).sort((a, b) => a.title.localeCompare(b.title));
+  const need = on.filter(i => !i.got), got = on.filter(i => i.got), usuals = all.filter(i => i.staple && i.on === false).sort((a, b) => a.title.localeCompare(b.title));
+  return [
+    h('form', {
+      className: 'quick', onsubmit: e => {
+        e.preventDefault();
+        const box = e.target.elements.title, titles = L.splitItems(box.value);
+        if (titles.length) addShopping(titles);
+        box.value = '';
+        render(); // straight back to the box, ready for the next one
+        $('#view .quick input').focus();
+      },
+    }, h('input', { name: 'title', placeholder: 'Milk, eggs, bread…', 'aria-label': 'Add to the shopping list', autocomplete: 'off', maxLength: 500, enterKeyHint: 'done' }), h('button', { className: 'primary' }, 'Add')),
+    usuals.length > 0 && h('details', { open: !need.length }, h('summary', {}, `Add a usual (${usuals.length})`),
+      h('div', { className: 'chips' }, usuals.map(i => h('button', { className: 'chip', onclick: () => S.save('shop', { ...i, on: true, got: false, by: me() }) }, `+ ${i.title}`)),
+        usuals.length > 1 && h('button', { className: 'chip', onclick: () => usuals.forEach(i => S.save('shop', { ...i, on: true, got: false, by: me() })) }, 'Add all'))),
+    need.length ? L.AISLES.map(([k, label]) => {
+      const here = need.filter(i => (i.aisle || 'other') === k);
+      return here.length > 0 && [h('h2', {}, label), h('ul', { className: 'jobs' }, here.map(shopRow))];
+    }) : h('p', { className: 'muted' }, got.length ? 'That\'s everything.' : 'Nothing on the list yet. Add things here, or from the box on Today, whenever they come to mind.'),
+    got.length > 0 && [h('h2', {}, 'In the trolley'), h('ul', { className: 'jobs' }, got.map(shopRow)),
+      h('button', { className: 'wide', onclick: () => { got.forEach(takeOff); toast('Cleared'); } }, 'Shop done: clear these')],
+  ];
+}
+
+const dishNamed = title => S.list('dish').find(d => L.slug(d.title) === L.slug(title));
+function saveMeal(date, title, ingredients, cook, shop) {
+  const old = S.list('meal').find(m => m.date === date);
+  S.save('meal', { id: `meal-${date}`, date, title, cook: cook ?? old?.cook ?? '' });
+  if (ingredients.length || dishNamed(title)) S.save('dish', { id: `dish-${L.slug(title)}`, title, ingredients });
+  if (shop && ingredients.length) addShopping(ingredients, { from: title });
+}
+function editMeal(date) {
+  const m = S.list('meal').find(x => x.date === date) || { title: '', cook: '' };
+  const box = h('textarea', { name: 'ingredients', rows: 4, value: (dishNamed(m.title)?.ingredients || []).join('\n'), placeholder: 'One on each line' });
+  const names = h('datalist', { id: 'dishes' }, S.list('dish').map(d => h('option', { value: d.title })));
+  const title = input('title', m.title, { required: true, maxLength: 60, placeholder: 'e.g. Fajitas', autocomplete: 'off', oninput: e => { const d = dishNamed(e.target.value); if (d) box.value = d.ingredients.join('\n'); } });
+  title.setAttribute('list', 'dishes');
+  sheet(`Dinner, ${fmtDay(date, { weekday: 'long', day: 'numeric', month: 'short' })}`, [
+    field('What are we having?', title), names,
+    field('Who\'s cooking', select('cook', m.cook, [['', 'Not decided'], ...people([['both', 'Both of us']])])),
+    field('What it needs. It\'s remembered for next time.', box),
+    h('label', { className: 'check' }, h('input', { type: 'checkbox', name: 'shop', checked: !m.id }), ' Add what it needs to the shopping list'),
+  ], v => { saveMeal(date, v.title.trim(), L.splitItems(v.ingredients), v.cook, v.shop === 'on'); },
+  close => m.id && h('button', { type: 'button', className: 'danger', onclick: () => { S.remove(m.id); close(); } }, 'Clear'));
+}
+
+const COACH_ERRORS = { cap: 'That\'s all of today\'s questions to Claude. Try again tomorrow.', rate_limited: 'Claude is busy. Try again in a minute.', not_configured: 'Claude isn\'t switched on yet.', unavailable: 'Could not connect. Check your signal and try again.' };
+async function suggestMeals(extra) {
+  const days = [0, 1, 2, 3, 4, 5, 6].map(n => L.addDays(today(), n)), meals = S.list('meal');
+  const empty = days.filter(d => !meals.some(m => m.date === d));
+  if (!empty.length) return toast('The next seven days are already planned');
+  const ctl = ui.asking = new AbortController();
+  ui.meals = null; render();
+  try {
+    const got = L.cleanMeals(await S.askClaude('meals', L.mealBrief({
+      days: empty.map(d => ({ date: d, day: fmtDay(d, { weekday: 'long' }), busy: L.busyDinner(items(d)) || undefined })),
+      dishes: S.list('dish').map(d => d.title), notes: config().food?.notes, extra,
+      planned: meals.filter(m => days.includes(m.date)).map(m => `${m.date} ${m.title}`),
+    }), ctl.signal), empty);
+    if (!got.meals.length) throw Object.assign(new Error(), { code: 'bad_reply' });
+    ui.meals = { ...got, meals: got.meals.map(m => ({ ...m, pick: true })) };
+  } catch (e) { if (e.code !== 'cancelled') toast(COACH_ERRORS[e.code] || 'No ideas came back that time. Try again.'); }
+  ui.asking = null; render();
+}
+
+function mealsView() {
+  const meals = S.list('meal'), food = config().food || {};
+  const setFood = patch => S.save('settings', { id: 'settings', ...config(), food: { ...food, ...patch } });
+  return [
+    h('ul', { className: 'jobs' }, [0, 1, 2, 3, 4, 5, 6].map(n => {
+      const d = L.addDays(today(), n), m = meals.find(x => x.date === d), busyThen = L.busyDinner(items(d));
+      return h('li', { className: 'job' }, h('button', { className: 'body meal', onclick: () => editMeal(d) },
+        h('time', {}, n ? fmtDay(d, { weekday: 'short', day: 'numeric' }) : 'Today'),
+        h('span', {}, h('strong', { className: m ? '' : 'muted' }, m ? m.title : 'Plan dinner'), busyThen && h('small', {}, 'Something on around dinner time'))),
+      m?.cook && who(m.cook));
+    })),
+    S.cloudReady() && S.familyCode() && h('div', { className: 'card' }, h('strong', {}, 'Stuck for ideas?'),
+      ui.asking ? h('p', { className: 'muted', role: 'status' }, 'Thinking of dinners… ', h('button', { onclick: () => ui.asking?.abort() }, 'Stop'))
+        : h('form', { onsubmit: e => { e.preventDefault(); suggestMeals(e.target.elements.extra.value.trim()); } },
+          input('extra', '', { placeholder: 'Anything to use up, or in the mood for?', 'aria-label': 'Anything to use up', maxLength: 300, autocomplete: 'off' }),
+          h('button', { className: 'primary wide' }, 'Suggest dinners for the empty days'),
+          h('small', {}, 'Sends your saved dinners, the food notes below and which evenings are busy to Claude. Nothing is added until you say so.')),
+      ui.meals && [
+        ui.meals.note && h('p', {}, ui.meals.note),
+        h('ul', { className: 'suggestions' }, ui.meals.meals.map(m => h('li', {}, h('label', {},
+          h('input', { type: 'checkbox', checked: m.pick, onchange: e => { m.pick = e.target.checked; } }),
+          h('span', {}, h('strong', {}, m.title), h('small', {}, `${fmtDay(m.date, { weekday: 'long' })}${m.why ? ` · ${m.why}` : ''}`), h('small', {}, m.ingredients.join(', '))))))),
+        food.notes && h('small', { className: 'late' }, 'Claude can get allergies wrong. Check the ingredients yourself.'),
+        h('button', {
+          className: 'primary wide', onclick: () => {
+            const chosen = ui.meals.meals.filter(m => m.pick);
+            ui.meals = null;
+            const need = [];
+            chosen.forEach(m => { saveMeal(m.date, m.title, m.ingredients, undefined, false); need.push(...m.ingredients.map(i => [i, m.title])); });
+            const change = [];
+            need.forEach(([i, title]) => change.push(...L.addToList([...S.list('shop'), ...change], [i], { by: me(), from: title })));
+            change.forEach(i => S.save('shop', i));
+            render();
+            toast(`${chosen.length} planned, ${change.length} added to the shopping list`);
+          },
+        }, 'Use the ticked ones and add the shopping'),
+        h('button', { className: 'wide', onclick: () => { ui.meals = null; render(); } }, 'No thanks'),
+      ]),
+    h('form', {
+      className: 'card', onsubmit: e => {
+        e.preventDefault();
+        const v = Object.fromEntries(new FormData(e.target)), day = v.day === '' ? null : Number(v.day);
+        setFood({ day, notes: v.notes.trim() });
+        if (day != null && day !== food.day) {
+          const shop = L.nextWeekday(day, today()), jobs = S.list('job'), job = id => jobs.find(j => j.id === id) || { id, owner: '', repeat: 'weekly', notes: '' };
+          const plan = L.addDays(shop, -1) < today() ? L.addDays(shop, 6) : L.addDays(shop, -1);
+          S.save('job', { title: 'Food shop', mins: 60, ...job('job-shop'), due: shop, done: false });
+          S.save('job', { title: 'Plan the week\'s dinners', mins: 20, ...job('job-meals'), due: plan, done: false });
+          toast('Saved. The shop and the planning are both in Jobs, waiting for an owner.');
+        } else toast('Saved');
+      },
+    }, h('strong', {}, 'The weekly shop'),
+      field('Which day do you shop?', select('day', String(food.day ?? ''), [['', 'No set day'], ...[1, 2, 3, 4, 5, 6, 0].map(n => [String(n), ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'][n]])])),
+      field('Allergies, dislikes, anything to know', h('textarea', { name: 'notes', rows: 2, maxLength: 500, value: food.notes || '' })),
+      h('button', { className: 'wide' }, 'Save')),
+  ];
+}
+
+const foodView = () => [
+  h('h1', {}, 'Food'),
+  chips([['list', `Shopping list${L.wanted(S.list('shop')).filter(i => !i.got).length ? ` (${L.wanted(S.list('shop')).filter(i => !i.got).length})` : ''}`], ['meals', 'Dinners']], ui.food, v => { ui.food = v; render(); }),
+  ui.food === 'list' ? listView() : mealsView(),
+];
 
 function jobsView() {
   const jobs = S.list('job');
@@ -301,18 +487,29 @@ function sharingCard() {
     h('p', { className: 'muted' }, 'Everything is saved on this phone only. Sharing and calendar links start working once the shared database is connected.'));
   const code = S.familyCode();
   if (!code) return h('div', { className: 'card' }, h('strong', {}, 'Share with each other'),
-    h('button', { className: 'primary wide', onclick: busy(async () => { await S.createFamily(); render(); }) }, 'Start our family space'),
-    h('form', { className: 'quick', onsubmit: busy(async e => { await S.joinFamily(e.target.elements.code.value); toast('Joined'); pickMe(); }) },
-      h('input', { name: 'code', placeholder: 'Or paste a family link', 'aria-label': 'Family link' }), h('button', {}, 'Join')));
+    S.startCode() ? h('button', { className: 'primary wide', onclick: busy(startFamily) }, 'Start our family space')
+      : h('p', { className: 'muted' }, 'To start, open the start link you were given. To join, paste the family link you were sent.'),
+    h('form', { className: 'quick', onsubmit: busy(e => join(e.target.elements.code.value)) },
+      h('input', { name: 'code', placeholder: 'Paste a link', 'aria-label': 'Family link' }), h('button', {}, 'Join')));
   const link = `${location.origin}${location.pathname}#join=${code}`;
   return h('div', { className: 'card' }, h('strong', {}, 'Sharing is on'),
-    h('p', { className: 'muted' }, 'Send this link to your partner only. Anyone who has it can see and change everything. On iPhone: add Our Time to the Home Screen first, open it from there, then paste the link on the first screen.'),
+    h('p', { className: 'muted' }, 'Send this link to your partner only. Anyone who has it can see and change everything here except the workout log, which stays private to each of you.'),
+    h('p', { className: 'muted' }, 'On iPhone: open the link in Safari, tap Share, then Add to Home Screen. Open Our Time from there and paste the link on the first screen.'),
     h('button', {
       className: 'primary wide', onclick: async () => {
         try { navigator.share ? await navigator.share({ title: 'Our Time', url: link }) : (await navigator.clipboard.writeText(link), toast('Link copied')); }
         catch { /* share sheet closed */ }
       },
     }, 'Send invite link'));
+}
+
+function workoutCard() {
+  const on = S.hasWorkout();
+  return h('div', { className: 'card' }, h('strong', {}, 'Workout on this phone'),
+    h('p', { className: 'muted' }, on ? `${nameOf(other())} sees the session, its time and whether it's done. Never your weights, measurements, notes or anything you ask the coach.`
+      : 'Adds a Workout tab with your own training plan and coach. Your log is private to you.'),
+    on ? h('button', { onclick: () => { if (confirm('Hide Workout on this phone? Your log is kept.')) { S.setWorkout(false); S.remove(`workout-${me()}`); render(); } } }, 'Turn off')
+      : h('button', { className: 'wide', onclick: () => { S.setWorkout(true); render(); } }, 'Turn on'));
 }
 
 function calendarCard() {
@@ -347,6 +544,7 @@ function settingsView() {
     h('h1', {}, 'Us'),
     sharingCard(),
     calendarCard(),
+    workoutCard(),
     h('form', {
       className: 'card', onsubmit: e => {
         e.preventDefault();
@@ -366,44 +564,65 @@ function settingsView() {
 }
 
 // ---------- shell ----------
-const TABS = { today: ['☀️', 'Today', todayView], week: ['🗓️', 'Week', weekView], plan: ['✨', 'Find time', planView], jobs: ['✅', 'Jobs', jobsView], us: ['👫', 'Us', settingsView] };
+const TABS = { today: ['☀️', 'Today', todayView], week: ['🗓️', 'Week', weekView], plan: ['✨', 'Find time', planView], jobs: ['✅', 'Jobs', jobsView], us: ['👫', 'Us', settingsView], food: ['🛒', 'Food', foodView], workout: ['🏋️', 'Workout'] };
+const NAV = ['today', 'week', 'food', 'jobs', 'workout'];
 
-function go(tab) { ui.tab = tab; render(); window.scrollTo(0, 0); }
+function go(tab) { if (tab === 'workout') return openWorkout(); ui.tab = tab; render(); window.scrollTo(0, 0); }
 
 function render() {
   if (!S.settings()) return welcome();
-  $('#view').replaceChildren(...[TABS[ui.tab][2]()].flat(3).filter(Boolean));
-  $('#nav').replaceChildren(...Object.entries(TABS).map(([k, [icon, label]]) =>
-    h('button', { className: k === ui.tab ? 'on' : '', 'aria-current': k === ui.tab ? 'page' : null, onclick: () => go(k) }, h('span', {}, icon), label)));
+  $('#view').replaceChildren(...[TABS[ui.tab][2]()].flat(Infinity).filter(Boolean));
+  const here = ui.tab === 'plan' ? 'week' : ui.tab;
+  $('#top').replaceChildren(h('strong', {}, 'Our Time'), h('button', { className: ui.tab === 'us' ? 'on' : '', 'aria-label': 'Us: sharing, calendars and settings', onclick: () => go(ui.tab === 'us' ? 'today' : 'us') }, '👫 Us'));
+  $('#nav').replaceChildren(...NAV.filter(k => k !== 'workout' || S.hasWorkout()).map(k => [k, TABS[k]]).map(([k, [icon, label]]) =>
+    h('button', { className: k === here ? 'on' : '', 'aria-current': k === here ? 'page' : null, onclick: () => go(k) }, h('span', {}, icon), label)));
   $('#add').hidden = !['today', 'week', 'jobs'].includes(ui.tab);
 }
 
 function pickMe() {
   sheet('Who are you?', [field('This phone belongs to', select('me', 'b', people()))], v => { S.setMe(v.me); render(); });
 }
+async function startFamily() { await S.createFamily(S.startCode()); render(); toast('Your family space is ready'); }
+async function join(text) {
+  const link = S.readLink(text);
+  await S.joinFamily(link);
+  toast('Joined');
+  if (!S.me()) pickMe();
+}
 
 function welcome() {
   $('#nav').replaceChildren();
+  $('#top').replaceChildren();
   $('#add').hidden = true;
+  const invited = opened.key;
+  const start = h('form', {
+    className: 'card', onsubmit: busy(async e => {
+      const v = Object.fromEntries(new FormData(e.target));
+      S.setMe('a');
+      S.setWorkout(true);
+      S.save('settings', { id: 'settings', names: { a: v.a.trim(), b: v.b.trim() }, goals: {}, day: { start: '07:00', end: '22:00' } });
+      if (S.startCode()) await startFamily();
+    }),
+  }, field('Your name', input('a', '', { required: true, autocomplete: 'given-name' })), field('Your partner\'s name', input('b', '', { required: true })),
+    h('button', { className: 'primary wide' }, 'Get started'));
+  const joining = S.cloudReady() && h('form', { className: 'card', onsubmit: busy(e => join(e.target.elements.code.value)) },
+    field('Been sent a family link?', input('code', invited ? location.origin + location.pathname + opened.hash : '', { placeholder: 'Paste it here', required: true, autocomplete: 'off' })),
+    h('button', { className: invited ? 'primary wide' : 'wide' }, 'Join'));
   $('#view').replaceChildren(
     h('h1', {}, 'Our Time'),
     h('p', {}, 'Make room for exercise, each other and the family, and share the list in your heads.'),
-    h('form', {
-      className: 'card', onsubmit: e => {
-        e.preventDefault();
-        const v = Object.fromEntries(new FormData(e.target));
-        S.setMe('a');
-        S.save('settings', { id: 'settings', names: { a: v.a.trim(), b: v.b.trim() }, goals: {}, day: { start: '07:00', end: '22:00' } });
-      },
-    }, field('Your name', input('a', '', { required: true, autocomplete: 'given-name' })), field('Your partner\'s name', input('b', '', { required: true })),
-      h('button', { className: 'primary wide' }, 'Get started')),
-    S.cloudReady() && h('form', { className: 'card', onsubmit: busy(async e => { await S.joinFamily(e.target.elements.code.value); pickMe(); }) },
-      field('Been sent a family link?', input('code', inviteCode || '', { placeholder: 'Paste it here', required: true })),
-      h('button', { className: 'wide' }, 'Join')) || '');
+    ...(invited ? [iphone && !installed && iphoneNote(), joining] : [start, joining]).filter(Boolean));
 }
+// An app on an iPhone's Home Screen can't see what was done in Safari, so joining there first would be wasted.
+const iphone = /iPhone|iPad/.test(navigator.userAgent), installed = navigator.standalone || matchMedia('(display-mode: standalone)').matches;
+const iphoneNote = () => h('div', { className: 'card' }, h('strong', {}, 'On an iPhone, do this first'),
+  h('ol', {}, h('li', {}, 'Copy the link you were sent. ', h('button', { onclick: async () => { try { await navigator.clipboard.writeText(location.origin + location.pathname + opened.hash); toast('Link copied'); } catch { toast('Press and hold the link in your messages to copy it'); } } }, 'Copy it')),
+    h('li', {}, 'In Safari, tap Share, then Add to Home Screen.'), h('li', {}, 'Open Our Time from your Home Screen and paste the link.')));
 
-const inviteCode = (location.hash.match(/join=([0-9a-f]{64})/i) || [])[1];
-if (inviteCode) history.replaceState(null, '', location.pathname);
+const opened = { ...S.readLink(location.hash), hash: location.hash };
+if (opened.start && !S.familyCode()) S.setStart(opened.start);
+if (/(join|start|mine)=/.test(location.hash)) history.replaceState(null, '', location.pathname);
+if (TABS[location.hash.slice(1)]?.[2]) ui.tab = location.hash.slice(1);
 
 $('#add').addEventListener('click', () => ui.tab === 'jobs' ? editJob() : editEvent({ date: ui.tab === 'week' ? ui.week : ui.day }));
 
@@ -419,8 +638,8 @@ async function refresh() {
   await S.sync();
   S.calendar({ action: 'sync' }).catch(() => {});
 }
-if (inviteCode && S.cloudReady() && inviteCode !== S.familyCode() && confirm('Join this family space? What is on this phone now will be replaced.')) {
-  S.joinFamily(inviteCode).then(pickMe).catch(e => toast(e.message));
+if (S.settings() && opened.key && S.cloudReady() && (opened.key !== S.familyCode() || opened.mine) && confirm(opened.key === S.familyCode() ? 'Bring your workout log to this phone?' : 'Join this family space? What is on this phone now will be replaced.')) {
+  S.joinFamily(opened).then(() => { if (!S.me()) pickMe(); render(); }).catch(e => toast(e.message));
 }
 refresh();
 setInterval(() => { if (!document.hidden) S.sync(); }, 30000);

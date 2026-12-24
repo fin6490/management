@@ -32,7 +32,7 @@ export function dayItems(day, events, feeds) {
   for (const ev of events) {
     if (!occursOn(ev, day)) continue;
     out.push({
-      source: 'app', id: ev.id, title: ev.title, type: ev.type, who: ev.who,
+      source: ev.source || 'app', id: ev.id, title: ev.title, type: ev.type, who: ev.who,
       start: toMin(ev.start), end: toMin(ev.end), done: !!ev.done?.[day], allDay: false,
     });
   }
@@ -54,6 +54,11 @@ export function dayItems(day, events, feeds) {
   }
   return out.sort((a, b) => b.allDay - a.allDay || a.start - b.start || a.end - b.end);
 }
+
+// Workout sessions, shared as nothing but a name, a time and whether they are done, turned into bookings.
+export const workoutEvents = plans => plans.flatMap(p => Object.entries(p.days || {}).map(([date, d]) => ({
+  id: p.id, source: 'workout', type: 'exercise', who: p.who, date, title: d.title, start: d.start, end: d.end, repeat: 'none', done: { [date]: !!d.done },
+})));
 
 // Gaps in [from, to] when everyone in `people` is free, keeping `buffer` minutes clear around bookings.
 export function freeSlots(items, people, from, to, minLength = 30, buffer = 0) {
@@ -174,4 +179,65 @@ export function loadSplit(jobs) {
     for (const p of owners) { out[p].jobs += 1; out[p].mins += (Number(j.mins) || 0) / owners.length; }
   }
   return out;
+}
+
+// ---------- food ----------
+export const AISLES = [
+  ['veg', 'Fruit and veg', /\b(apple|banana|grape|berr|orange|lemon|lime|pear|plum|melon|mango|satsuma|avocado|potato|onion|garlic|ginger|carrot|pepper|tomato|cucumber|lettuce|salad|spinach|broccoli|cauliflower|courgette|mushroom|celery|leek|cabbage|kale|sweetcorn|bean sprout|green bean|parsnip|squash|aubergine|herb|coriander|basil|parsley|veg|fruit)/],
+  ['frozen', 'Frozen', /\b(frozen|ice cream|ice lol|fish finger|oven chip|pizza|waffle)/],
+  ['cupboard', 'Cupboard', /\b(tinned|tin of|chopped tomato|passata|pasta|spaghetti|noodle|rice|flour|sugar|cereal|oat|porridge|weetabix|baked bean|kidney bean|chickpea|lentil|soup|stock|sauce|ketchup|mayo|oil|vinegar|spice|curry|paste|gravy|honey|jam|peanut|nutella|marmite|biscuit|crisp|chocolate|sweets|tea|coffee|cous|taco|fajita kit|coconut milk|tuna|nuts|raisin|snack)|\b(orange|lemon|blackcurrant) squash/],
+  ['meat', 'Meat and fish', /\b(chicken|beef|mince|pork|lamb|turkey|bacon|sausage|ham|salami|steak|fish|salmon|cod|haddock|prawn|burger|gammon)/],
+  ['chilled', 'Dairy and chilled', /\b(milk|cheese|cheddar|mozzarella|parmesan|butter\b|spread|yog|cream|egg|hummus|juice|tofu|quorn)/],
+  ['bakery', 'Bread and bakery', /\b(bread|loaf|roll|bun|wrap|pitta|bagel|crumpet|croissant|tortilla|naan|cake|muffin)/],
+  ['home', 'Household', /\b(loo roll|toilet|kitchen roll|bin bag|washing|dishwasher|bleach|cleaner|spray|sponge|foil|cling|nappies|nappy|wipes|shampoo|conditioner|soap|shower|toothpaste|toothbrush|deodorant|plaster|calpol|batter(y|ies)|cat food|dog food)/],
+  ['other', 'Everything else', /$^/],
+];
+// The most particular word wins: "tinned tomatoes" is a tin, "tomatoes" is veg, "tomato ketchup" is a sauce.
+const ORDER = ['home', 'frozen', 'cupboard', 'bakery', 'meat', 'chilled', 'veg'];
+export const guessAisle = title => ORDER.find(k => AISLES.find(a => a[0] === k)[2].test(title.toLowerCase())) || 'other';
+
+export const splitItems = text => text.split(/[\n,;]+/).map(t => t.trim().replace(/\s+/g, ' ')).filter(Boolean)
+  .map(t => t.slice(0, 80)).map(t => t[0].toUpperCase() + t.slice(1));
+const plain = t => t.toLowerCase().replace(/[^a-z0-9 ]/g, '').trim().replace(/oes$/, 'o').replace(/s$/, '');
+export const sameItem = (a, b) => plain(a) === plain(b);
+export const wanted = items => items.filter(i => i.on !== false);
+
+// What has to change on the list to add these. Something already on it isn't added twice, and a usual that is off comes back.
+export function addToList(items, titles, extra = {}) {
+  const out = [];
+  for (const title of titles) {
+    const old = items.find(i => sameItem(i.title, title));
+    if (old && old.on !== false && !old.got || out.some(o => sameItem(o.title, title))) continue;
+    out.push(old ? { ...old, ...extra, on: true, got: false } : { title, aisle: guessAisle(title), on: true, got: false, staple: false, ...extra });
+  }
+  return out;
+}
+export const slug = t => t.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 60) || 'dish';
+
+// The next date that falls on this weekday (0 = Sunday), today included.
+export const nextWeekday = (day, today) => addDays(today, (day - parseDate(today).getDay() + 7) % 7);
+
+// Is anyone out over dinner? Used to suggest something quick.
+export const busyDinner = items => items.some(i => !i.allDay && i.start < 1140 && i.end > 1020);
+
+export function mealBrief({ days, dishes, planned, notes, extra }) {
+  return `Suggest dinners for a family with children in the UK.
+Allergies, dislikes and anything else to know (follow it strictly): ${JSON.stringify(notes || 'nothing noted')}
+Dinners they already make: ${JSON.stringify(dishes.slice(0, 60))}
+Already planned: ${JSON.stringify(planned)}
+Suggest one dinner for each of these dates: ${JSON.stringify(days)}. "busy" means someone is out or working around dinner time, so make it quick or something that can be made ahead.
+What they asked for this time: ${JSON.stringify(extra || 'nothing in particular')}
+
+About half should be things they already make, if they have listed enough. Keep it cheap, ordinary and child friendly, use ingredients across more than one dinner to avoid waste, and don't repeat a main ingredient two nights running.
+Reply with only JSON: {"note": "one short sentence, only if something matters, such as an allergy you worked around", "meals": [{"date": "YYYY-MM-DD", "title": "two to five words", "why": "a few words, such as quick or uses up the chicken", "ingredients": ["what to buy, short, with an amount, no salt, pepper or water"]}]}`;
+}
+export function cleanMeals(raw, dates) {
+  const text = (v, n) => typeof v === 'string' ? v.replace(/\s+/g, ' ').trim().slice(0, n) : '';
+  const seen = new Set();
+  return {
+    note: text(raw?.note, 240),
+    meals: (Array.isArray(raw?.meals) ? raw.meals : []).filter(m => m && dates.includes(m.date) && text(m.title, 60) && !seen.has(m.date) && seen.add(m.date))
+      .map(m => ({ date: m.date, title: text(m.title, 60), why: text(m.why, 80), ingredients: (Array.isArray(m.ingredients) ? m.ingredients : []).map(i => text(i, 60)).filter(Boolean).slice(0, 20) }))
+      .sort((a, b) => a.date.localeCompare(b.date)),
+  };
 }

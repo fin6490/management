@@ -1,4 +1,4 @@
-// node workout/test.js
+// node our-time/workout/test.js
 const assert = require('assert'), E = require('./engine.js');
 const S = E.DEFAULTS;
 const sess = (date, over) => Object.assign({ id: 's' + date, at: +E.parse(date), date, type: 'A', items: [] }, over);
@@ -121,23 +121,12 @@ t('whatever hurts, the swap is never a barbell lift, and there is always one', (
     const h = E.plan({ type, budget: 35, energy: 'ok', date: '2027-01-12', R: r }).hurt; assert.equal(h.length, 1, slot); assert(!E.EX[h[0].to].bar, slot);
   }
 });
-t('app and widget share the plan, ticks and moves', () => {
-  const day = '2027-01-06', r = R([sess('2027-01-04'), sess('2027-01-05', { id: 's-9', type: 'run', tick: true })], { linkLast: 10, over: { '2027-01-07': { type: 'circuit', time: '19:30' } } }), o = E.linkOut(r, day), i = E.dayDiff(o.mon, day);
-  assert.equal(o.plan.slice(i - 2, i + 5), 'ArBqCbx'); assert.equal(o.done.slice(i - 2, i + 1), 'Ar.'); assert.equal(o.tick.slice(i - 2, i + 1), '.1.'); assert.equal(o.times['2027-01-07'], '19:30'); assert.equal(o.plan.length, 49);
-  assert(!/weight|note|kg/.test(JSON.stringify(o)));
-  const got = E.linkIn(r, [{ id: 12, k: 'plan', set: { '2027-01-07': 'B', '2027-01-06': 'm', '2027-01-01': 'A', 'x': 'A', '2027-01-08': '<b>' } }, { id: 11, k: 'done', d: day, t: 'B' }, { id: 9, k: 'done', d: '2027-01-03', t: 'A' }, null, { id: 'x' }], day);
-  assert.deepEqual(got.over, { '2027-01-07': 'B', '2027-01-06': 'mobility' }); assert.deepEqual(Object.keys(got.put), ['s-11']); assert.equal(got.last, 12);
-  assert.deepEqual(E.linkIn(R([got.put['s-11']], { linkLast: 12 }), [{ id: 11, k: 'done', d: day, t: 'B' }], day).put, {}, 'an op is used once');
-});
-t('undoing a tick never removes a real session', () => {
-  const r = R([sess('2027-01-05', { id: 'real' }), sess('2027-01-05', { id: 'tick', type: 'run', tick: true })]);
-  assert.deepEqual(E.linkIn(r, [{ id: 5, k: 'undo', d: '2027-01-05' }], '2027-01-05').drop, ['tick']);
-  assert.deepEqual(E.linkIn(r, [{ id: 5, k: 'done', d: '2027-01-06', t: 'B' }, { id: 6, k: 'undo', d: '2027-01-06' }], '2027-01-06').put, {});
-  assert.deepEqual(E.linkIn(r, [{ id: 5, k: 'done', d: '2027-01-05', t: 'A' }], '2027-01-05').put, {}, 'already logged in the app');
-});
-t('a tick keeps your place but never changes a lift', () => {
-  const a = R([sess('2027-01-04', { items: [item('goblet', 'squat', 8, [8, 8], 12, 'right')] })]), p = E.linkIn(a, [{ id: Date.parse('2027-01-05T06:00:00Z'), k: 'done', d: '2027-01-05', t: 'r' }], '2027-01-05').put, b = R([sess('2027-01-04', { items: [item('goblet', 'squat', 8, [8, 8], 12, 'right')] }), ...Object.values(p)]);
-  assert.deepEqual(b.ex, a.ex); assert.deepEqual(b.cardio, a.cardio); assert.equal(b.list.length, 2);
+t('the family calendar gets a name, a time and whether it is done, and nothing else', () => {
+  const r = R([sess('2027-01-04', { note: 'private', items: [item('goblet', 'squat', 8, [8, 8], 16, 'right')] })], { over: { '2027-01-07': { type: 'circuit', time: '19:30' } } }), o = E.shared(r, '2027-01-06');
+  assert.deepEqual(o['2027-01-04'], { title: E.TYPES.A.name, start: '05:30', end: '06:15', done: true }); assert(!o['2027-01-05'], 'a missed day is not shown'); assert.equal(o['2027-01-07'].start, '19:30');
+  assert.equal(o['2027-01-09'].start, '08:00'); assert(!o['2027-01-10'], 'rest day'); assert(!/private|goblet|kg|reps/.test(JSON.stringify(o)));
+  Object.values(o).forEach(d => { assert.deepEqual(Object.keys(d), ['title', 'start', 'end', 'done']); assert(d.end > d.start); });
+  assert.deepEqual(E.shared(R([]), '2026-12-20'), Object.fromEntries(Object.entries(E.shared(R([]), '2026-12-20')).filter(([d]) => d >= E.DEFAULTS.start)));
 });
 t('Claude can develop the training, and removing a change puts it all back', () => {
   const log = Array.from({ length: 6 }, (_, i) => sess(E.addDays('2027-01-04', i * 2), { type: 'A', items: [item('goblet', 'squat', 8, [8, 8], 12, 'right')] })), day = '2027-01-18', r = R(log), plain = JSON.stringify([r.ex, r.cur]);

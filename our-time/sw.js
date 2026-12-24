@@ -1,6 +1,7 @@
 // Offline support: cached files are shown straight away and refreshed in the background.
-const VERSION = 'our-time-v1';
+const VERSION = 'our-time-v2';
 const FILES = ['./', 'index.html', 'manifest.webmanifest', 'css/app.css', 'js/app.js', 'js/logic.js', 'js/store.js', 'js/config.js',
+  'workout/', 'workout/index.html', 'workout/engine.js',
   'icons/icon-192.png', 'icons/icon-512.png', 'icons/apple-touch-icon.png'];
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(VERSION).then(c => c.addAll(FILES)).then(() => self.skipWaiting()));

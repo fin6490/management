@@ -10,7 +10,9 @@
 }
 * { box-sizing: border-box; }
 body { margin: 0; background: var(--bg); color: var(--ink); font: 16px/1.4 system-ui, -apple-system, "Segoe UI", sans-serif; }
-main { max-width: 640px; margin: 0 auto; padding: calc(12px + env(safe-area-inset-top)) 14px calc(150px + env(safe-area-inset-bottom)); }
+#top { max-width: 640px; margin: 0 auto; padding: calc(8px + env(safe-area-inset-top)) 14px 0; display: flex; justify-content: space-between; align-items: center; color: var(--accent); }
+#top button { border-radius: 999px; padding: 6px 14px; color: var(--ink); } #top button.on { background: var(--ink); color: var(--bg); }
+main { max-width: 640px; margin: 0 auto; padding: 8px 14px calc(150px + env(safe-area-inset-bottom)); }
 h1 { font-size: 1.6rem; margin: 8px 0; } h2 { font-size: 1.1rem; margin: 20px 0 8px; }
 ul { list-style: none; margin: 0; padding: 0; }
 button, input, select, textarea { font: inherit; color: inherit; }
@@ -79,4 +81,10 @@ nav button span { font-size: 1.25rem; }
 nav button.on { color: var(--accent); font-weight: 700; }
 .fab { position: fixed; right: 16px; bottom: calc(78px + env(safe-area-inset-bottom)); width: 56px; height: 56px; border-radius: 50%; border: 0; background: var(--accent); color: var(--on-accent); font-size: 2rem; line-height: 1; box-shadow: 0 4px 14px #0005; }
 .fab[hidden] { display: none; }
-.toast { position: fixed; left: 50%; bottom: 150px; transform: translateX(-50%); background: var(--ink); color: var(--bg); padding: 10px 16px; border-radius: 10px; z-index: 9; max-width: 90vw; }
+.toast { position: fixed; left: 50%; bottom: calc(84px + env(safe-area-inset-bottom)); transform: translateX(-50%); width: max-content; pointer-events: none; background: var(--ink); color: var(--bg); padding: 10px 16px; border-radius: 10px; z-index: 9; max-width: 90vw; }
+.capture { margin: 4px 0 12px; } .capture div { display: flex; gap: 8px; margin-top: 8px; } .capture button { flex: 1; }
+.dinner { width: 100%; text-align: left; margin: 0 0 8px; display: flex; justify-content: space-between; align-items: center; gap: 10px; }
+.meal { display: flex; gap: 12px; align-items: center; } .meal time { width: 56px; flex: none; color: var(--muted); font-size: .85rem; }
+span.tick { display: grid; place-items: center; }
+details > summary { cursor: pointer; padding: 8px 0; }
+ol { padding-left: 1.3em; } ol li { margin: 8px 0; }
