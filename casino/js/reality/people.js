@@ -57,14 +57,14 @@ const L2People = (() => {
     // ---- St Brigid's
     tom: { name: 'Father Tom Okoye', role: 'the priest at St Brigid\'s', look: { coat: '#111', skin: '#5a3a28', hair: '#222', shirt: '#f4f4f4', glasses: true },
       persona: 'Fifties, Nigerian-born, warm, wry, more interested in listening than preaching. Holds the doors open at night for anyone. Took the funeral for the player\'s family a year ago.', opener: 'Come in out of the rain. You don\'t have to say anything.' },
-    ruth: { name: 'Ruth Abrams', role: 'a volunteer setting out chairs for the recovery meeting', look: { coat: '#6a5a8a', skin: '#f0d0b0', hair: '#bbb', style: 'curly', glasses: true },
+    ruth: { name: 'Ruth Abrams', role: 'a volunteer setting out chairs for the recovery meeting', look: { coat: '#6a5a8a', skin: '#f0d0b0', hair: '#bbb', fem: true, style: 'curly', glasses: true },
       persona: 'Sixties, twenty-two years sober, runs the Thursday meeting at St Brigid\'s, warm, direct, funny, never preachy. Talks about the craving honestly and asks good questions.', opener: 'You\'re early for Thursday. Or very late. Either way there\'s tea.' },
     // ---- the Meridian
     bree: { name: 'Bree', role: 'a cocktail waitress on the Meridian floor', look: { coat: '#111', skin: '#e8c0a0', hair: '#2a1a10', style: 'pony', shirt: '#f4f4f4', tie: '#c9a14a', skirt: true, hold: 'tray' },
       persona: 'Twenties, quick, bright smile that switches on and off, putting herself through law school on tips, sharp about the casino\'s tricks.', opener: 'Can I get you something from the bar? It\'s comped while you play.', acts: ['comp'] },
     hollis: { name: 'Hollis', role: 'a security guard on the Meridian floor', look: { coat: '#111', skin: '#3a2a1e', hair: '#111', style: 'buzz', shirt: '#f4f4f4', tie: '#111', build: 'broad' },
       persona: 'Forties, ex-army, polite, watchful, says little. Doesn\'t like Cal Rourke but would never say so out loud.', opener: 'Sir. Ma\'am. Evening.' },
-    glenda: { name: 'Glenda', role: 'a pensioner playing the slots at the Meridian', look: { coat: '#8a3a6a', skin: '#f0d0b0', hair: '#dcd', style: 'curly', glasses: true, sit: true },
+    glenda: { name: 'Glenda', role: 'a pensioner playing the slots at the Meridian', look: { coat: '#8a3a6a', skin: '#f0d0b0', hair: '#dcd', fem: true, style: 'curly', glasses: true, sit: true },
       persona: 'Seventies, plays the same machine every night, talks to it, has a system that doesn\'t work, very good company.', opener: 'Don\'t sit at that one, love, it\'s cold. This one\'s about to go.' },
     tiff: { name: 'Tiffany', role: 'the Meridian Rewards host', look: { coat: '#7a1030', skin: '#f0c9a8', hair: '#c9a070', style: 'long', shirt: '#f4f4f4' },
       persona: 'Twenties, relentlessly upbeat, trained to say "valued guest", privately thinks the promotions are a con and is funny about it once you get past the smile.', opener: 'Welcome to Meridian Rewards! How can I make your night?' },
