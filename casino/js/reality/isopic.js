@@ -127,5 +127,5 @@ const ISOPIC = (() => {
       for (const q of ls) if (q.l.lamp && q.i > .1) { const [hx, hy] = toScreen(q.l.x - .5 + .52, q.l.y, 4.05), r = 34 * zoom, g = ctx.createRadialGradient(hx, hy, 0, hx, hy, r); g.addColorStop(0, rgbS(q.l.color, .5 * q.i)); g.addColorStop(.25, rgbS(q.l.color, .16 * q.i)); g.addColorStop(1, rgbS(q.l.color, 0)); ctx.fillStyle = g; ctx.fillRect(hx - r, hy - r, r * 2, r * 2); } }
     ctx.restore();
   }
-  return { enter, leave() { cur = null; }, get on() { return cur && cur.M === R3.map ? cur : null; }, ground, inView, item, strip, person, loose, live, light, figure(o, view = 'f', pose = 'stand') { common(); return folk && { cv: figure(o, view, pose, null), j: folk.j }; }, common };
+  return { load: n => Promise.all([json(n + '.json'), pic(n + '.webp')]), lightAt: (x, y) => cur ? lightAt(x, y) : [.66, .68, .76], enter, leave() { cur = null; }, get on() { return cur && cur.M === R3.map ? cur : null; }, ground, inView, item, strip, person, loose, live, light, figure(o, view = 'f', pose = 'stand') { common(); return folk && { cv: figure(o, view, pose, null), j: folk.j }; }, common };
 })();
