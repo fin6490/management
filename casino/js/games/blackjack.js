@@ -100,7 +100,7 @@ GAMES.bj = (() => {
   function betPhase() {
     t.busy = false;
     Object.values(sp).forEach(s => s.setLocked(false));
-    t.msg(App.perk('count') && shoe.trueCount >= 2 ? 'The count is hot. Place your bets.' : 'Place your bets. Click a spot to add the selected chip; right-click or long-press to remove.');
+    t.msg(App.perk('count') && shoe.trueCount >= 2 ? 'The count is hot. Place your bets.' : matchMedia('(pointer: coarse)').matches ? 'Tap a circle to bet the chip you\'ve picked. Hold it down to take a chip back.' : 'Place your bets. Click a spot to add the selected chip; right-click or long-press to remove.');
     t.setActions([
       { label: 'Clear', key: 'c', cls: 'ghost', on: () => t.clearBets() },
       { label: 'Rebet', key: 'r', cls: 'ghost', on: () => t.rebet() },

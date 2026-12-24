@@ -178,7 +178,7 @@ table.paytable td.num { text-align: right; color: var(--gold); white-space: nowr
 @media (prefers-reduced-motion: reduce) { .toast.award { animation: none; } }
 /* a note never sits on the buttons of a conversation */
 body:has(.modal.dlg) #toasts { bottom: auto !important; top: calc(64px + env(safe-area-inset-top)); }
-.chat { position: relative; } .chat-x { position: absolute; top: -.35rem; right: -.35rem; z-index: 2; min-width: 40px; min-height: 40px; }
+.chat { position: relative; } .chat-x ~ .dialog { padding-right: 34px; } .chat-x { position: absolute; top: -.35rem; right: -.35rem; z-index: 2; min-width: 40px; min-height: 40px; }
 
 /* ---------- table ---------- */
 .table-screen { display: flex; flex-direction: column; gap: .5rem; }
@@ -468,6 +468,7 @@ body[data-screen="world"] main.screen { flex: 1; width: 100%; margin: 0; min-hei
 @keyframes areaIn { 0% { opacity: 0; transform: translateY(-6px); } 12%, 75% { opacity: 1; transform: none; } 100% { opacity: 0; } }
 .w-prompt { position: absolute; left: 50%; bottom: 18px; transform: translate(-50%, 10px); background: rgba(15, 12, 9, .9); border: 2px solid var(--gold); border-radius: 12px; padding: .55rem 1rem;
   font-weight: 700; opacity: 0; pointer-events: none; transition: opacity .15s, transform .15s; white-space: nowrap; max-width: calc(100% - 32px); overflow: hidden; text-overflow: ellipsis; cursor: pointer; }
+.w-hint { position: absolute; left: 50%; bottom: 84px; transform: translateX(-50%); width: max-content; max-width: calc(100% - 32px); text-align: center; text-wrap: balance; font-size: .85rem; font-weight: 600; color: #ffe9a8; background: rgba(15, 12, 9, .85); border: 1px solid var(--gold2); border-radius: 12px; padding: .45rem .8rem; pointer-events: none; }
 .w-prompt.show { opacity: 1; transform: translate(-50%, 0); pointer-events: auto; }
 .w-prompt kbd { opacity: .8; }
 .w-fade { position: absolute; inset: 0; background: #000; opacity: 0; pointer-events: none; transition: opacity .18s; }
@@ -484,6 +485,7 @@ body[data-screen="world"] main.screen { flex: 1; width: 100%; margin: 0; min-hei
 .ab-b { left: 0; bottom: 0; }
 @media (pointer: coarse), (max-width: 760px) {
   .pad, .ab { display: block; }
+  .w-hint { bottom: 240px; }
   .w-prompt { bottom: 180px; }
 }
 .needs { display: grid; gap: .35rem; margin: .5rem 0 .8rem; }
@@ -792,6 +794,11 @@ ul.timeline b { font-variant-numeric: tabular-nums; color: var(--gold); margin-r
   .tt-right .tt-extra { order: 5; width: 100%; font-size: .75rem; }
   .tt-right .pl { margin-right: auto; }
   .tt-right .btn.sm { padding: .3rem .5rem; font-size: .78rem; }
+}
+@media (max-width: 480px) { /* one line under the title, whichever dealer it is */
+  .table-screen .table-top { row-gap: .45rem; } .table-screen .tt-title { flex: 1 1 34%; } .table-screen .tt-right { display: contents; } .table-screen .tt-right > * { order: 2; } .table-screen .tt-right > .btn:last-child { order: 1; } .table-screen .tt-right > .pl { margin-right: auto; } .table-screen .tt-right .tt-extra { order: 3; } .table-screen .tt-extra:empty { display: none; }
+  .tt-right .pl-l { display: none; } .tt-right .pl { padding: .15rem .2rem; } .tt-right .btn.sm { padding: .3rem .42rem; font-size: .74rem; }
+  .spot.side .spot-stack { transform: translateX(-50%) scale(.82); transform-origin: bottom center; bottom: 14px; } /* the name of the bet shows over the chip */
 }
 .roulette.vert .spot.rl-num { justify-content: center; padding-top: 0; }
 .seat.talkable { cursor: pointer; position: relative; } .seat.talkable:hover { border-color: var(--gold); }

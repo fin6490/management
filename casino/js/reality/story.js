@@ -73,15 +73,18 @@ const L2 = (() => {
   /* ---------- presentation: subtitles, choices, panels ---------- */
   function overlay(cls) { const o = h('div.l2-over' + (cls ? '.' + cls : '')); document.body.append(o); R3.freeze(true); return o; }
   function close(o) { o.classList.add('out'); setTimeout(() => o.remove(), 300); R3.freeze(false); }
+  // whoever is speaking, as a small round portrait
+  const face = (name, look) => { const f = h('span.l2-face'); if (look && typeof Portrait !== 'undefined') f.append(Portrait.el({ name, iso: look })); else f.hidden = true; return f; };
   // subtitles at the bottom, a line at a time; tap, Space or Enter to go on
   function say(lines) {
     return new Promise(async res => {
       const o = overlay('sub'), box = h('div.l2-sub'), who = h('b'), txt = h('p'), more = h('small', '▸');
-      box.append(who, txt, more); o.append(box);
+      let pic = face(), shown = null; box.append(pic, who, txt, more); o.append(box);
       let i = 0, typing = null, full = '';
       const show = () => {
         const L = lines[i], p = PEOPLE[L.who];
         who.textContent = L.who === 'you' ? first().toUpperCase() : L.who === 'narr' ? '' : p ? p.name.toUpperCase() : (L.name || '').toUpperCase();
+        if (L.who !== shown) { shown = L.who; const f = face(p && p.name, p && FACE[L.who]); pic.replaceWith(f); pic = f; }
         box.className = 'l2-sub' + (L.who === 'narr' ? ' narr' : L.who === 'you' ? ' you' : '');
         full = typeof L.text === 'function' ? L.text() : L.text;
         full = L.who === 'narr' ? full.replace(/\*/g, '') : full.replace(/\*([^*]+)\*/g, '($1)'); // narration is set in italics; actions read as (asides)
@@ -94,10 +97,10 @@ const L2 = (() => {
       show();
     });
   }
-  function choose(prompt, options) {
+  function choose(prompt, options, who) {
     return new Promise(res => {
       const o = overlay('pick');
-      o.append(h('div.l2-pick', h('p', prompt), h('div.l2-opts', options.map(([v, label]) => h('button.l2-btn', { onclick: () => { close(o); res(v); } }, label)))));
+      o.append(h('div.l2-pick', who ? face(who.name, who.look) : null, h('p', prompt), h('div.l2-opts', options.map(([v, label]) => h('button.l2-btn', { onclick: () => { close(o); res(v); } }, label)))));
     });
   }
   function panel(title, body, { wide, closeLabel = 'Close' } = {}) {
@@ -136,7 +139,7 @@ const L2 = (() => {
     return e === 'horror' ? 'Find a way out.' : e === 'mystery' ? 'The man behind the bar.' : 'Go and see them.';
   }
   function hud() {
-    const o = document.querySelector('.l2-obj'); if (o) o.textContent = objective(); const c = document.querySelector('.l2-cash'); if (c) c.textContent = fmt(S().cash);
+    const o = document.querySelector('.l2-obj'), goal = objective(); if (o && o.textContent !== goal) { o.textContent = goal; o.classList.add('new'); clearTimeout(o.fold); o.fold = setTimeout(() => o.classList.remove('new'), 9000); } const c = document.querySelector('.l2-cash'); if (c) c.textContent = fmt(S().cash);
     const tc = document.querySelector('.l2-torch'); if (tc) tc.textContent = L2Money.hudText(); L2Money.check();
     const n = { ...L2Bottle.needs(), spirit: L2Life.value() }; const nd = document.querySelector('.l2-needs'); if (nd) nd.title = `Hunger · Thirst · Energy · Spirit (${L2Life.label(n.spirit)})`; for (const k in n) { const b = document.querySelector('.l2-' + k); if (b) { b.style.width = Math.round(n[k]) + '%'; b.parentNode.classList.toggle('low', n[k] < 20); } }
   }
@@ -150,7 +153,7 @@ const L2 = (() => {
     if (App.counter('l2_poker_harbour_win') > 0 && !st.flags.wonHarbour) { st.flags.wonHarbour = 1; setTimeout(() => toast('♠ You took down the Thursday game. In the Salon, Mr. Chen has heard.'), 1500); }
     const host = h('div.r3');
     main.append(h('div.l2', host,
-      h('div.l2-hud', h('div.l2-left', h('div.l2-obj'), h('div.l2-needs', { title: 'Hunger · Thirst · Energy · Spirit' }, [['hunger', '🍔'], ['thirst', '💧'], ['energy', '⚡'], ['spirit', '🙂']].map(([k, i]) => h('div.l2-nb', h('span', i), h('div.l2-bar', h('i.l2-' + k))))), h('div.l2-eye')), h('div.l2-right', h('span.l2-crave'), h('span.l2-torch'), h('span.l2-cash'), h('button.l2-ic', { onclick: journal, title: 'Notebook', 'aria-label': 'Notebook' }, '📓'), h('button.l2-ic', { onclick: menu, title: 'Menu', 'aria-label': 'Menu' }, '☰'))),
+      h('div.l2-hud', h('div.l2-left', h('div.l2-obj', { onclick: journal, title: 'What to do next' }), h('div.l2-needs', { title: 'Hunger · Thirst · Energy · Spirit' }, [['hunger', '🍔'], ['thirst', '💧'], ['energy', '⚡'], ['spirit', '🙂']].map(([k, i]) => h('div.l2-nb', h('span', i), h('div.l2-bar', h('i.l2-' + k))))), h('div.l2-eye')), h('div.l2-right', h('span.l2-crave'), h('span.l2-torch'), h('span.l2-cash'), h('button.l2-ic', { onclick: journal, title: 'Notebook', 'aria-label': 'Notebook' }, '📓'), h('button.l2-ic', { onclick: menu, title: 'Menu', 'aria-label': 'Menu' }, '☰'))),
       h('div.l2-sick'), h('div.l2-grain'), h('div.l2-vignette')));
     if (!R3.mount(host)) return;
     R3.lamp = L2Money.lamp;
@@ -584,6 +587,11 @@ const L2 = (() => {
     tommy: { skin: '#e8b58f', hair: '#5a3a22', coat: '#26262c', pants: '#1a1a1e', shirt: '#dcdcdc', tie: '#203a6b', build: 'broad' },
     mori: { skin: '#e8c4a8', hair: '#111', coat: '#2b2f36', pants: '#1c1f24', longHair: true },
     margaux: { skin: '#f0c19a', hair: '#c9a070', coat: '#7a1a2a', pants: '#1a1a1a', longHair: true, skirt: true },
+  };
+  // the two you never sit down with: only ever seen across a room, but they have a face when they speak
+  const FACE = { ...STORY_LOOK,
+    vale: { skin: '#e6bd9c', hair: '#c9c9c4', style: 'slick', coat: '#15151a', shirt: '#f4f4f4', tie: '#6e1a26' },
+    rourke: { skin: '#d9a684', hair: '#2a221e', style: 'short', beard: 'stubble', coat: '#1c1e24', shirt: '#cfd2d6', tie: '#15151a' },
   };
   function chat(who) {
     const p = PEOPLE[who], sp = Crowd.base('l2:' + who, p.name, '', '#334', p.role.toLowerCase(), personas[who], () => OPENERS[who] || 'Yes?', () => '');

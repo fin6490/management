@@ -36,3 +36,13 @@ exports['the Barman: hide, distract, lamps, three catches'] = async t => {
     clear(); await L2.go('service'); for (let n = 0; n < 3; n++) { L2Night.drop(); L2Night.spawn(P.x + 1, P.y + .5, { chase: true, set: true, life: 1e9 }); const s = L2Bottle.state.strikes || 0; for (let i = 0; i < 60 && (L2Bottle.state.strikes || 0) === s; i++) await W(100); for (let i = 0; i < 60 && (document.querySelector('.l2-over') || R3.busy); i++) { const o = document.querySelector('.l2-over'); if (o && n === 2 && o.querySelector('button')) break; o && o.click(); await W(200); } } await W(1200); out.end = App.state.l2.ending; return out; });
   t.ok('you can hide', r.hid); t.ok('a bottle draws him off', r.lure[0] === 'look' && r.lure[1] === 1, r.lure); t.ok('a lamp bursts over him', r.lamp); t.ok('the third catch is the end', r.end === 'death', r.end);
 };
+exports['the opening lines can be read'] = async t => {
+  const p = await t.open({ phone: true, state: "s.ending='justice';s.chapter=4;" }); await p.evaluate(() => { delete App.state.l2; Router.go('reality'); }); await p.waitForFunction(() => /There was a town/.test((document.querySelector('.l2-wake-t') || {}).textContent || ''), null, { timeout: 30000 });
+  const seen = await p.evaluate(async () => { let top = 0; for (let i = 0; i < 20; i++) { top = Math.max(top, +getComputedStyle(document.querySelector('.l2-wake-t')).opacity); await W(80); } return top; }); t.ok('they fade in', seen > .9, seen);
+};
+exports['people have a face when you meet them'] = async t => {
+  const p = await t.open({ phone: true, state: "s.ending='justice';s.chapter=4;" }); await p.evaluate(() => { for (const k of ['woke', 'okafor', 'drove', 'carStart']) L2.set(k); L2.state.area = 'clinic'; Router.go('reality'); }); await p.waitForTimeout(1200);
+  await p.evaluate(() => { L2People.open('sean'); }); await p.waitForTimeout(500); t.ok('when you walk up to someone', await p.evaluate(() => { const i = document.querySelector('.l2-pick .l2-face .pt'); return !!i && i.getBoundingClientRect().width > 60; }));
+  await p.evaluate(() => { [...document.querySelectorAll('.l2-pick .l2-btn')].pop().click(); }); await p.waitForTimeout(500); await p.evaluate(() => { L2.ui.say([{ who: 'okafor', text: 'Sit down a moment.' }, { who: 'narr', text: '*Rain.*' }]); }); await p.waitForTimeout(700);
+  t.ok('when they speak', await p.evaluate(() => !!document.querySelector('.l2-sub .l2-face:not([hidden]) .pt'))); await p.evaluate(() => { const o = document.querySelector('.l2-over.sub'); o.click(); if (!document.querySelector('.l2-sub.narr')) o.click(); }); await p.waitForTimeout(300); t.ok('and none for the storyteller', await p.evaluate(() => document.querySelector('.l2-sub .l2-face').hidden));
+};

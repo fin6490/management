@@ -176,7 +176,7 @@ const World = (() => {
       f: [['hcounter', 2, 4, 9, 1, { place: 'diner', label: 'Counter: order food (Mel)' }], ['shelf', 2, 2, 9, 1], ['case', 11, 4, 2, 1, { talk: 'The pie case. Cherry, apple, pecan. The cherry is Doc\'s favourite: Mel says he used to send Sal to fetch it.', label: 'Pie case' }],
         ['jukebox', 14, 2, 1, 1, { fn: 'jukebox', label: 'Jukebox' }], ['photo', 7, 1, 2, 1, { talk: 'A faded photo by the register: Sal and Mel in 1984, Sal holding a golden dart. "Golden Arrow champ," it says in marker. "Paid his tab in full that week."', label: 'Old photo' }],
         ['booth', 2, 7, 2, 2], ['booth', 6, 7, 2, 2], ['booth', 11, 7, 2, 2], ['plant', 14, 8, 1, 1], ['window', 1, 1, 2, 1], ['clock', 4, 1, 1, 1], ['neon', 10, 1, 2, 1, null, { text: 'EAT', col: '#ff4d6d' }], ['window', 12, 1, 2, 1], ['stool', 3, 5, 1, 1], ['stool', 5, 5, 1, 1, null, { col: '#c62828' }], ['stool', 9, 5, 1, 1]],
-      folk: [[4, 8, 0], [13, 6, 1]] },
+      folk: [[4, 8, 0], [13, 6, 1]], reach: { 'Old photo': [10, 4] } },
     store: { name: 'Quik-Stop', W: 14, H: 10, floor: 'tile', theme: { wall: '#2e86c1', trim: '#154360', tileA: '#e8eef2', tileB: '#c9d6df' }, staff: ['raj', 3, 3],
       f: [['hcounter', 1, 4, 5, 1, { place: 'store', label: 'Register: snacks and drinks (Raj)' }], ['fridge', 8, 2, 5, 1, { place: 'store', label: 'Drinks cooler' }], ['rack', 1, 7, 2, 1, { fn: 'paper', label: 'Newspaper rack: today\'s paper' }],
         ['machine', 11, 6, 1, 1, { fn: 'scratch', label: 'Scratch-card machine ($5)' }], ['shelf', 5, 7, 5, 1, { talk: 'Aisle 3: chips, jerky, aspirin, playing cards. Somebody has stacked the decks of cards in perfect suit order. Raj swears it wasn\'t him.', label: 'Shelves' }], ['poster', 2, 1, 2, 1, null, { text: 'LOTTO', col: '#ffe066' }], ['clock', 5, 1, 1, 1], ['poster', 11, 1, 2, 1, null, { text: '2 FOR $3', col: '#b3e5fc' }]],
@@ -242,6 +242,7 @@ const World = (() => {
       if (!['rug', 'photo', 'photowall', ...WALL_ART].includes(kind)) m.blockRect(x, y, w, hh);
       if (act) for (let j = 0; j < hh; j++) for (let i = 0; i < w; i++) m.act(x + i, y + j, act);
     }
+    for (const label in R.reach || {}) m.act(...R.reach[label], Object.values(m.acts).find(q => q.label === label)); // on the wall behind a counter: looked at from the counter
     if (R.staff && STAFF[R.staff[0]]) {
       const s = STAFF[R.staff[0]], k = R.staff[0];
       m.npcs.push({ x: R.staff[1], y: R.staff[2], dir: 'down', name: s.name, look: { shirt: s.color, pants: '#2d2d2d', skin: ['#f0c19a', '#c68863', '#8d5524', '#e0ac69'][k.length % 4], hair: ['#3a2a1e', '#111', '#a0522d', '#ccc'][k.length % 4] }, crowd: () => Crowd.staff(k) });
@@ -694,7 +695,7 @@ const World = (() => {
   // Every map as built and lit in Blender (the-meridian/art), laid exactly over the tiles above: one picture of the
   // whole place, and a sheet of everything in it that stands up, so you can walk behind a tree or a card table.
   // Until a picture has arrived (or if it can't), the painted tiles are what you see.
-  const AV = 'a1', AURL = 'assets/map/', pic = u => new Promise((ok, no) => { const i = new Image(); i.onload = () => (i.decode ? i.decode().catch(() => {}) : Promise.resolve()).then(() => ok(i)); i.onerror = no; i.src = AURL + u + '?v=' + AV; });
+  const AV = 'a1', AURL = 'assets/map/', pic = (u, v = AV) => new Promise((ok, no) => { const i = new Image(); i.onload = () => (i.decode ? i.decode().catch(() => {}) : Promise.resolve()).then(() => ok(i)); i.onerror = no; i.src = AURL + u + '?v=' + v; });
   const ART = {};
   function loadArt(m) {
     if (ART[m.id]) return ART[m.id]; const n = m.id.replace(':', '_'), town = m.id === 'town', a = ART[m.id] = { ready: false };
@@ -713,7 +714,7 @@ const World = (() => {
   }
   // people: one modelled figure in layers of plaster, coloured in to each person's look and kept
   const PPL = { cache: new Map() };
-  Promise.all([artNotes(`${AURL}people.json?v=${AV}`), pic('people.webp')]).then(([j, img]) => { PPL.j = j; PPL.img = img; }).catch(() => {});
+  Promise.all([artNotes(`${AURL}people.json?v=a2`), pic('people.webp', 'a2')]).then(([j, img]) => { PPL.j = j; PPL.img = img; }).catch(() => {});
   const mk = (w, hh) => { const cv = document.createElement('canvas'); cv.width = w; cv.height = hh; return cv; };
   function figure(L, pose, dark) {
     const id = pose + (dark ? '*' : '') + JSON.stringify([L.shirt, L.pants, L.skin, L.hair, L.style, L.beard, L.glasses, L.shades, L.tie, L.bow, L.chain, L.vest, L.hat]); let cv = PPL.cache.get(id); if (cv) return cv;
@@ -734,6 +735,19 @@ const World = (() => {
     const j = PPL.j, k = TS / j.px, w = j.w * k, hh = j.h * k, left = dir === 'left', pose = (dir === 'up' ? 'up' : dir === 'down' ? 'down' : 'side') + [0, 1, 0, 2][(frame || 0) % 4], x = sx + TS / 2, y = sy + TS * .78;
     c.fillStyle = 'rgba(0,0,0,.30)'; c.beginPath(); c.ellipse(x + TS * .05, y - TS * .015, TS * .27, TS * .13, 0, 0, 7); c.fill();
     c.save(); c.imageSmoothingEnabled = true; c.imageSmoothingQuality = 'high'; c.translate(x, y - hh + j.foot * TS); if (left) c.scale(-1, 1); c.drawImage(figure(L, pose), -w / 2, 0, w, hh); if (dark) { c.globalAlpha = dark; c.drawImage(figure(L, pose, true), -w / 2, 0, w, hh); } c.restore();
+  }
+
+  // the doormat: brown bristle with a border and a word on it (in the picture it's a plain brown square, and you looked stood in a crate)
+  const COARSE = matchMedia('(pointer: coarse)').matches, PAD = matchMedia('(pointer: coarse), (max-width: 760px)'), MAT = { k: 0 };
+  function doormat(TS) {
+    const k = Math.round(TS); if (MAT.k === k) return MAT.cv;
+    const w = Math.ceil(k * .9), hh = Math.ceil(k * .64), cv = mk(w, hh), c = cv.getContext('2d'), r = k * .05; let sd = 7; const rnd = () => (sd = sd * 16807 % 2147483647) / 2147483647;
+    c.beginPath(); c.roundRect(0, 0, w, hh, r); c.clip(); const g = c.createLinearGradient(0, 0, 0, hh); g.addColorStop(0, '#7d5a34'); g.addColorStop(1, '#94703f'); c.fillStyle = g; c.fillRect(0, 0, w, hh);
+    for (let i = 0; i < w * hh / 7; i++) { c.fillStyle = rnd() < .5 ? 'rgba(48,30,14,.30)' : 'rgba(214,178,120,.26)'; c.fillRect(rnd() * w, rnd() * hh, Math.max(1, k * .012), Math.max(1.2, k * .03)); }
+    c.strokeStyle = 'rgba(38,24,14,.85)'; c.lineWidth = k * .035; c.beginPath(); c.roundRect(k * .055, k * .055, w - k * .11, hh - k * .11, r * .6); c.stroke();
+    c.fillStyle = 'rgba(38,24,14,.88)'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.font = `800 ${k * .145}px Georgia, serif`; c.fillText('WELCOME', w / 2, hh * .72, w * .76); // under your feet when you walk in, so it's low on the mat
+    c.strokeStyle = 'rgba(0,0,0,.35)'; c.lineWidth = Math.max(1, k * .012); c.beginPath(); c.roundRect(.5, .5, w - 1, hh - 1, r); c.stroke();
+    MAT.k = k; return (MAT.cv = cv);
   }
 
   /* ======================= sprites ======================= */
@@ -795,6 +809,7 @@ const World = (() => {
       h('div.w-prompt', { onclick: () => interact() }),
       h('div.pad', ['up', 'left', 'right', 'down'].map(d => h('button.pad-' + d, { 'aria-label': d, 'data-dir': d }, { up: '▲', down: '▼', left: '◀', right: '▶' }[d]))),
       h('div.ab', h('button.ab-b', { 'aria-label': 'Run' }, 'B'), h('button.ab-a', { 'aria-label': 'Interact' }, 'A')),
+      App.state.mode === 'career' && !App.state.stats.rounds ? h('div.w-hint', COARSE ? 'Tap where you want to go. The gold arrow shows the way.' : 'Click where you want to go, or use the arrow keys. The gold arrow shows the way.') : '',
       h('div.w-fade'));
     main.append(root);
     const cv = root.querySelector('canvas');
@@ -871,7 +886,9 @@ const World = (() => {
     [A, Bb, ...S.root.querySelectorAll('.pad button')].forEach(b => { b.addEventListener('contextmenu', e => e.preventDefault()); b.addEventListener('touchend', e => e.preventDefault(), { passive: false }); });
     Bb.addEventListener('pointerdown', e => { e.preventDefault(); S.run = true; Bb.classList.add('on'); });
     ['pointerup', 'pointerleave', 'pointercancel'].forEach(ev => Bb.addEventListener(ev, () => { S.run = false; Bb.classList.remove('on'); }));
-    S.root.querySelector('canvas').addEventListener('contextmenu', e => e.preventDefault());
+    const cv = S.cv; let dn = null; cv.addEventListener('contextmenu', e => e.preventDefault()); cv.style.touchAction = 'none';
+    cv.addEventListener('pointerdown', e => { dn = e.button ? null : { x: e.clientX, y: e.clientY, t: performance.now() }; });
+    cv.addEventListener('pointerup', e => { if (dn && Math.hypot(e.clientX - dn.x, e.clientY - dn.y) < 16 && performance.now() - dn.t < 600) tapped(e); dn = null; });
   }
 
   // story characters and rivals move around with the story and the day, so refresh them on entry
@@ -904,13 +921,99 @@ const World = (() => {
   function tryMove(now) {
     const p = S.p;
     const held = S.keys.has(S.lastDir) ? S.lastDir : [...S.keys][0];
+    if (held) S.path = null; else if (S.path) { followPath(now); return; }
     if (!held) return;
     if (p.dir !== held) { p.dir = held; S.turnAt = now; return; }
     if (S.turnAt && now - S.turnAt < 70) return;
     const [dx, dy] = DIRS[held], nx = p.x + dx, ny = p.y + dy;
     if (!passable(S.m, nx, ny)) return;
+    stepTo(nx, ny, now);
+  }
+  function stepTo(nx, ny, now) {
+    const p = S.p;
     p.moving = { fx: p.x, fy: p.y, tx: nx, ty: ny, t0: now, dur: (S.run ? 95 : 165) * (typeof Office !== 'undefined' && Office.fleet() ? .7 : 1) }; // after a tasting: light on your feet
     p.x = nx; p.y = ny;
+  }
+
+  /* ---------- tap to walk: anywhere you can see, up to anyone or anything, in at any door ---------- */
+  function route(goal, onto) { // the shortest way to a tile that passes goal(x, y); a door is only walked through if it's where you're going
+    const m = S.m, p = S.p, from = new Map([[p.x + ',' + p.y, null]]), q = [[p.x, p.y]];
+    for (let i = 0; i < q.length; i++) {
+      const [x, y] = q[i];
+      if (goal(x, y)) { const out = []; for (let at = [x, y]; at; at = from.get(at.join())) out.unshift(at); return out.slice(1); }
+      for (const d in DIRS) { const nx = x + DIRS[d][0], ny = y + DIRS[d][1], k = nx + ',' + ny; if (from.has(k) || !passable(m, nx, ny) || (m.doors[k] && k !== onto)) continue; from.set(k, [x, y]); q.push([nx, ny]); }
+    }
+    return null;
+  }
+  const doorOf = (m, key) => Object.keys(m.doors).find(k => m.doors[k].venue === key || m.doors[k].room === key);
+  // what's under a finger: { door } to walk in at, { at: [[x, y]...] } to walk up to and use, or { x, y } to walk to
+  function under(x, y) {
+    const m = S.m, tx = Math.floor(x), ty = Math.floor(y), on = b => tx >= b.x && tx < b.x + b.w && ty >= b.y && ty < b.y + b.h, tb = m.tables.find(on);
+    if (tb) return { at: Object.keys(m.acts).filter(k => { const [ax, ay] = k.split(',').map(Number); return m.acts[k].table && ax >= tb.x && ax < tb.x + tb.w && ay >= tb.y && ay < tb.y + tb.h; }).map(k => k.split(',').map(Number)) };
+    const who = m.npcs.filter(n => n.x === tx && (n.y === ty || n.y === ty + 1)).sort((a, b) => b.y - a.y)[0]; // they stand taller than their tile
+    if (who && who.dealer) { const t = m.tables.find(t => who.x >= t.x && who.x < t.x + t.w && who.y === t.y - 1); if (t) return under(t.x + .5, t.y + .5); }
+    if (who) return { at: [[who.x, who.y]], who };
+    const spot = (m.caseSpots || []).find(c => c.x === tx && (c.y === ty || (c.door && ty < c.y && ty >= c.y - 1))); if (spot) return { at: [[spot.x, spot.y]] };
+    const act = m.acts[tx + ',' + ty]; if (act) return { at: Object.keys(m.acts).filter(k => m.acts[k] === act || (act.label && m.acts[k].label === act.label)).map(k => k.split(',').map(Number)) };
+    if (m.doors[tx + ',' + ty]) return { door: tx + ',' + ty };
+    const b = m.buildings.find(on); if (b) return { door: doorOf(m, b.key) };
+    if (m.id === 'town' && on({ x: 47, y: 14, w: 9, h: 10 })) return { door: doorOf(m, 'riverboat') };
+    if (m.id !== 'town' && ty >= m.h - 1) { const d = Object.keys(m.doors).find(k => Math.abs(+k.split(',')[0] - tx) < 2); if (d) return { door: d }; }
+    return { x: tx, y: ty };
+  }
+  function walkTo(t, tries = 0) {
+    if (!S || S.busy) return false; const p = S.p; let path, end = {};
+    if (t.door) path = route((x, y) => x + ',' + y === t.door, t.door);
+    else if (t.at) {
+      if (t.who) t.at = [[t.who.x, t.who.y]]; // they may have wandered on
+      const face = (x, y) => { for (const d in DIRS) if (t.at.some(([ax, ay]) => ax === x + DIRS[d][0] && ay === y + DIRS[d][1])) return d; };
+      path = route((x, y) => !!face(x, y)); if (path) { const [x, y] = path.length ? path[path.length - 1] : [p.x, p.y]; end = { face: face(x, y), act: true }; }
+    } else { // bare ground: there, or as near as you can stand
+      path = route((x, y) => x === t.x && y === t.y);
+      if (!path) { let best = null, bd = Math.hypot(p.x - t.x, p.y - t.y); route((x, y) => { const d = Math.hypot(x - t.x, y - t.y); if (d < bd - .01) { bd = d; best = [x, y]; } return false; }); if (best) path = route((x, y) => x === best[0] && y === best[1]); }
+    }
+    S.path = path ? Object.assign(path, { end: { ...end, t, tries } }) : null; return !!path;
+  }
+  function followPath(now) {
+    const p = S.p, n = S.path[0], e = S.path.end;
+    if (!n) { S.path = null; if (e.face) p.dir = e.face; if (e.act) interact(); return; }
+    if (!passable(S.m, n[0], n[1])) { S.path = null; if (e.tries < 6) walkTo(e.t, e.tries + 1); return; } // somebody stepped into the way: round them
+    p.dir = n[0] > p.x ? 'right' : n[0] < p.x ? 'left' : n[1] > p.y ? 'down' : 'up'; S.path.shift(); stepTo(n[0], n[1], now);
+  }
+  function tapped(e) {
+    if (S.busy || !S.cam || document.querySelector('.modal-bg')) return;
+    const r = S.cv.getBoundingClientRect(), k = S.cv.width / r.width, x = ((e.clientX - r.left) * k - S.cam.ox) / S.cam.TS, y = ((e.clientY - r.top) * k - S.cam.oy) / S.cam.TS;
+    if (walkTo(under(x, y))) S.mark = { x, y, t: performance.now() }; const hint = S.root.querySelector('.w-hint'); if (hint) hint.remove();
+  }
+
+  // where the story wants you next, if you could walk in now: [building, why]
+  function lead() {
+    const st = App.state; if (st.mode !== 'career' || st.flags.gameOver) return null;
+    const ok = l => l && openNow(l[0]) ? l : null, sal = st.loans.find(l => l.id === 'sal'), owed = sal && sal.weekly ? Career.owedNow(sal) : 0;
+    if (!st.stats.rounds) return ok(['spur', 'your first hand']);
+    if (owed > 0 && st.bank >= owed && (st.chapter === 0 || sal.due - st.day <= 1)) return ok(['pawn', `pay Vinnie ${fmt(owed)}`]);
+    const next = ['riverboat', 'palace', 'salon'].find(v => !Career.venueOpen(v)), u = next && VENUES[next].unlock;
+    if (u && st.chapter >= u.chapter) {
+      const reqs = Career.venueReqs(next); if (reqs.every(r => r[1])) return ok([next, 'they\'ll let you in now']);
+      if (u.item && !App.has(u.item) && ITEMS[u.item] && st.bank >= ITEMS[u.item].price) return ok(['shop', `buy the ${ITEMS[u.item].name}`]);
+    }
+    if (st.chapter === 1 && !st.flags.metDoc && Career.venueOpen('riverboat')) return ok(['riverboat', 'find Doc']);
+    return null;
+  }
+  const SHORT = { spur: 'The Rusty Spur', pawn: 'Vinnie\'s', shop: 'Outfitters', riverboat: 'The Riverboat', palace: 'The Palace', salon: 'Monte Royale' };
+  // a gold arrow over the door you want, or at the edge of the screen pointing the way
+  function drawLead(c, cv, sx, sy, now) {
+    const l = S.m.id === 'town' && lead(); if (!l) return; const d = doorOf(S.m, l[0]); if (!d) return;
+    const k = S.dpr, [dx, dy] = d.split(',').map(Number), X = sx(dx + .5), Y = sy(dy) - (l[0] === 'riverboat' ? 0 : 6 * k), bob = Math.sin(now / 260) * 4 * k, x0 = 40 * k, x1 = cv.width - 40 * k, y0 = 96 * k, y1 = cv.height - (PAD.matches ? 200 : 60) * k;
+    const on = X > x0 * .5 && X < cv.width - x0 * .5 && Y > y0 && Y < cv.height - 40 * k; c.save(); c.shadowColor = 'rgba(0,0,0,.65)'; c.shadowBlur = 6 * k; c.fillStyle = '#ffd25a'; c.strokeStyle = '#4a2f08'; c.lineWidth = 1.5 * k; c.lineJoin = 'round';
+    const arrow = (x, y, a, r) => { c.save(); c.translate(x, y); c.rotate(a); c.beginPath(); c.moveTo(r, 0); c.lineTo(-r * .55, -r * .8); c.lineTo(-r * .2, 0); c.lineTo(-r * .55, r * .8); c.closePath(); c.fill(); c.shadowBlur = 0; c.stroke(); c.restore(); };
+    if (on) arrow(X, Y - 14 * k + bob, Math.PI / 2, 13 * k);
+    else {
+      const px = clamp(X, x0, x1), py = clamp(Y, y0, y1), a = Math.atan2(Y - py, X - px), push = Math.sin(now / 260) * 3 * k; arrow(px + Math.cos(a) * push, py + Math.sin(a) * push, a, 14 * k);
+      const text = SHORT[l[0]] || l[0]; c.font = `700 ${12.5 * k}px system-ui, sans-serif`; c.textAlign = 'center'; c.textBaseline = 'middle'; const tw = c.measureText(text).width + 16 * k, lx = clamp(px, tw / 2 + 8 * k, cv.width - tw / 2 - 8 * k), ly = py + (a < -.6 && a > -2.6 ? 28 : -28) * k;
+      c.shadowBlur = 0; c.fillStyle = 'rgba(15,12,9,.85)'; c.beginPath(); c.roundRect(lx - tw / 2, ly - 11 * k, tw, 22 * k, 11 * k); c.fill(); c.fillStyle = '#ffe9a8'; c.fillText(text, lx, ly + .5 * k);
+    }
+    c.restore();
   }
 
   async function arrive() {
@@ -940,7 +1043,7 @@ const World = (() => {
   const hhmm = m => { const t = ((m % 1440) + 1440) % 1440, hh = Math.floor(t / 60), mm = t % 60; return `${(hh + 11) % 12 + 1}${mm ? ':' + String(mm).padStart(2, '0') : ''} ${hh < 12 ? 'AM' : 'PM'}`; };
   function hoursText(key) { const h = HOURS[key]; return h ? `${hhmm(h[0])} to ${hhmm(h[1])}` : 'all hours'; }
   async function useDoor(door) {
-    S.busy = true; S.keys.clear();
+    S.busy = true; S.keys.clear(); S.path = null;
     try {
       if (door.venue) {
         const id = door.venue;
@@ -986,7 +1089,8 @@ const World = (() => {
     const fade = S.root.querySelector('.w-fade');
     fade.classList.add('on'); await new Promise(r => setTimeout(r, 180));
     const m = getMap(mapId);
-    populate(m);
+    populate(m); S.path = S.mark = null;
+    const hint = S.root.querySelector('.w-hint'); if (hint) hint.remove(); // you've found your feet
     S.m = m; S.p.x = x != null ? x : m.start[0]; S.p.y = y != null ? y : m.start[1]; S.p.dir = dir || 'up'; S.p.moving = null;
     resize();
     savePos(); App.save(); updateGoal(); showArea(true);
@@ -1139,7 +1243,7 @@ const World = (() => {
     return a ? a.name : '';
   }
   function showArea(force) {
-    const n = areaName();
+    const n = S.m.venue ? '' : areaName(); // a casino has its name in lights on the back wall
     if (n === S.area && !force) return;
     S.area = n;
     const el = S.root.querySelector('.w-area'); el.textContent = n;
@@ -1196,12 +1300,14 @@ const World = (() => {
     const vw = cv.width / TS, vh = cv.height / TS;
     let cx = p.fx + 0.5 - vw / 2, cy = p.fy + 0.5 - vh / 2;
     cx = m.w <= vw ? (m.w - vw) / 2 : clamp(cx, 0, m.w - vw);
-    cy = m.h <= vh ? (m.h - vh) / 2 : clamp(cy, 0, m.h - vh);
-    const ox = -cx * TS, oy = -cy * TS;
+    const pad = m.id !== 'town' && COARSE ? cv.width / cv.clientWidth / TS : 0; // tiles to a CSS pixel
+    cy = m.h <= vh ? (m.h - vh) / 2 : clamp(cy, -54 * pad, m.h - vh + 150 * pad);
+    const ox = -cx * TS, oy = -cy * TS; S.cam = { ox, oy, TS };
     if (m.id !== 'town') { if (art) { const g = c.createRadialGradient(cv.width / 2, cv.height / 2, 0, cv.width / 2, cv.height / 2, Math.max(cv.width, cv.height) * .7); g.addColorStop(0, '#1c1512'); g.addColorStop(1, '#070505'); c.fillStyle = g; c.fillRect(0, 0, cv.width, cv.height); } else backdrop(c, cv, m, u, ox, oy, TS); } // the room's own wallpaper round it, not a black void
     if (art) { // only the part you can see
       const x0 = Math.max(0, cx), y0 = Math.max(0, cy), x1 = Math.min(m.w, cx + vw), y1 = Math.min(m.h, cy + vh), q = art.px, put = (img, a) => { c.globalAlpha = a; c.drawImage(img, x0 * q, y0 * q, (x1 - x0) * q, (y1 - y0) * q, ox + x0 * TS, oy + y0 * TS, (x1 - x0) * TS, (y1 - y0) * TS); };
       if (nk < 1) put(art.base, 1); if (nk > 0) put(art.night, nk); c.globalAlpha = 1;
+      if (m.id !== 'town') for (const k in m.doors) if (m.doors[k].exit) { const [dx, dy] = k.split(',').map(Number); if (dy === m.h - 1) { c.globalAlpha = .92; c.drawImage(doormat(TS), ox + (dx + .043) * TS, oy + (m.h - 1.69) * TS); c.globalAlpha = 1; } }
     } else c.drawImage(m.canvas, Math.round(ox), Math.round(oy), m.w * TS, m.h * TS);
     const sx = x => ox + x * TS, sy = y => oy + y * TS;
     // animated bits
@@ -1281,11 +1387,12 @@ const World = (() => {
           const [x, y] = k.split(',').map(Number), g = c.createRadialGradient(sx(x + .5), sy(y + .5), 0, sx(x + .5), sy(y + .5), 1.6 * TS);
           g.addColorStop(0, `rgba(255, 200, 110, ${dark * 1.1})`); g.addColorStop(1, 'rgba(255,200,110,0)'); c.fillStyle = g; c.fillRect(sx(x - 1.5), sy(y - 1.5), 4 * TS, 4 * TS);
         }
-        // lit windows: warm at night, most of them, and a few that stay dark
-        if (!nk) for (const b of m.buildings) for (const [wx, wy] of b.wins || []) { if (hash(wx, wy, 5) < .25) continue; c.fillStyle = `rgba(255, 214, 130, ${Math.min(.85, dark * 1.9)})`; c.fillRect(ox + wx * u, oy + wy * u, 10 * u, 9 * u); const g = c.createRadialGradient(ox + (wx + 5) * u, oy + (wy + 5) * u, 0, ox + (wx + 5) * u, oy + (wy + 5) * u, 14 * u); g.addColorStop(0, `rgba(255,200,110,${dark * .5})`); g.addColorStop(1, 'rgba(255,200,110,0)'); c.fillStyle = g; c.fillRect(ox + (wx - 9) * u, oy + (wy - 9) * u, 28 * u, 28 * u); }
+        // lit windows on the drawn town (the modelled one has its own; while its night picture loads, it's just dusk)
+        if (!art) for (const b of m.buildings) for (const [wx, wy] of b.wins || []) { if (hash(wx, wy, 5) < .25) continue; c.fillStyle = `rgba(255, 214, 130, ${Math.min(.85, dark * 1.9)})`; c.fillRect(ox + wx * u, oy + wy * u, 10 * u, 9 * u); const g = c.createRadialGradient(ox + (wx + 5) * u, oy + (wy + 5) * u, 0, ox + (wx + 5) * u, oy + (wy + 5) * u, 14 * u); g.addColorStop(0, `rgba(255,200,110,${dark * .5})`); g.addColorStop(1, 'rgba(255,200,110,0)'); c.fillStyle = g; c.fillRect(ox + (wx - 9) * u, oy + (wy - 9) * u, 28 * u, 28 * u); }
         if (!nk) for (const pr of m.props) if (pr.type === 'lamp') { const g = c.createRadialGradient(sx(pr.x + .5), sy(pr.y + .2), 0, sx(pr.x + .5), sy(pr.y + .2), 2.5 * TS); g.addColorStop(0, `rgba(255, 220, 120, ${dark * .9})`); g.addColorStop(1, 'rgba(255,220,120,0)'); c.fillStyle = g; c.fillRect(sx(pr.x - 2), sy(pr.y - 2), 5 * TS, 5 * TS); }
       }
     }
+    if (S.mark) { const q = (now - S.mark.t) / 700; if (q >= 1) S.mark = null; else { c.strokeStyle = `rgba(255, 226, 140, ${1 - q})`; c.lineWidth = 2.5 * S.dpr; c.beginPath(); c.ellipse(sx(S.mark.x), sy(S.mark.y), (.15 + q * .35) * TS, (.1 + q * .22) * TS, 0, 0, 7); c.stroke(); } }
     // signs and labels (crisp text at screen resolution)
     c.textAlign = 'center'; c.textBaseline = 'middle';
     const fs = Math.max(9 * S.dpr, 3.6 * u);
@@ -1325,6 +1432,7 @@ const World = (() => {
       c.fillStyle = acc; c.fillText(L.text, sx(L.x), sy(L.y));
       c.shadowBlur = 0;
     }
+    drawLead(c, cv, sx, sy, now);
   }
 
   // the whole town at a glance, with a you-are-here marker
@@ -1334,15 +1442,21 @@ const World = (() => {
     const c = cv.getContext('2d'), z = k * 2;
     const art = ART.town && ART.town.ready && ART.town; c.imageSmoothingEnabled = !!art; c.imageSmoothingQuality = 'high'; c.drawImage(art ? art.base : m.canvas, 0, 0, cv.width, cv.height);
     c.textAlign = 'center'; c.textBaseline = 'middle';
-    const tag = (text, x, y) => { c.font = `bold ${Math.max(10, 7.5 * z)}px "Trebuchet MS", sans-serif`; const tw = c.measureText(text).width + 8; c.fillStyle = 'rgba(0,0,0,.7)'; c.fillRect(x - tw / 2, y - 9 * Math.max(1, z / 2), tw, 18 * Math.max(1, z / 2)); c.fillStyle = '#ffe9a8'; c.fillText(text, x, y); };
-    for (const b of m.buildings) tag(b.name.replace("Lucky Strike Outfitters", 'Outfitters').replace("Vinnie's Pawn & Loan", "Vinnie's").replace('Downtown Apartments', 'Apartments'), (b.x + b.w / 2) * T * z, (b.y + b.h / 2) * T * z);
-    tag('Riverboat', 51.5 * T * z, 19 * T * z); tag('Lucky Park', 8 * T * z, 39.5 * T * z);
+    const l = lead(), fpx = Math.max(19, 7.5 * z), tag = (text, x, y, hot) => { c.font = `700 ${fpx}px system-ui, sans-serif`; const tw = c.measureText(text).width + 10, x2 = clamp(x, tw / 2 + 2, cv.width - tw / 2 - 2); c.fillStyle = hot ? '#ffd25a' : 'rgba(10,8,6,.8)'; c.beginPath(); c.roundRect(x2 - tw / 2, y - fpx * .68, tw, fpx * 1.36, fpx * .35); c.fill(); c.fillStyle = hot ? '#2a1a06' : '#ffe9a8'; c.fillText(text, x2, y + 1); };
+    const small = wpx < 460, NAMES = { spur: small ? 'Spur' : 'The Rusty Spur', diner: small ? 'Diner' : "Mel's Diner", store: 'Quik-Stop', palace: small ? 'Palace' : 'The Gilded Palace', salon: small ? 'Salon' : 'Monte Royale', motel: small ? 'Motel' : 'Starlite Motel', pawn: "Vinnie's", shop: 'Outfitters', grand: small ? 'Hotel' : 'Grand Hotel', apts: small ? 'Flats' : 'Apartments', steak: 'Prime Cut' };
+    m.buildings.forEach((b, i) => tag((l && l[0] === b.key ? '★ ' : '') + (NAMES[b.key] || b.name), (b.x + b.w / 2) * T * z, (b.y + b.h / 2 + (small ? (b.key === 'store' || b.key === 'pawn' || b.key === 'salon' ? 1.6 : -1) : 0)) * T * z, l && l[0] === b.key));
+    tag((l && l[0] === 'riverboat' ? '★ ' : '') + 'Riverboat', 51.5 * T * z, 19 * T * z, l && l[0] === 'riverboat'); tag(small ? 'Park' : 'Lucky Park', 8 * T * z, 39.5 * T * z);
     // where you are: here in town, or the door of the building you're inside
     let px = null, py = null;
     if (S && S.m.id === 'town') { px = S.p.x; py = S.p.y; }
     else if (App.state.world.returnTo) [px, py] = App.state.world.returnTo;
     if (px != null) { c.fillStyle = '#ff5252'; c.strokeStyle = '#fff'; c.lineWidth = 3; c.beginPath(); c.arc((px + .5) * T * z, (py + .5) * T * z, 7 * Math.max(1, z / 1.5), 0, 7); c.fill(); c.stroke(); }
-    UI.modal({ title: '🗺️ Town map', wide: true, body: h('div.town-map-wrap', cv, h('p.muted.small', '🔴 You are here. Walk through any door to go inside: every building has people to meet and things to find.')) });
+    const here = S && S.m.id === 'town', go2 = here && !S.busy; let box;
+    if (go2) { cv.style.cursor = 'pointer'; cv.addEventListener('click', e => { // tap a place and set off
+      const r = cv.getBoundingClientRect(), x = (e.clientX - r.left) / r.width * m.w, y = (e.clientY - r.top) / r.height * m.h, b = m.buildings.find(b => x >= b.x - 1 && x < b.x + b.w + 1 && y >= b.y - 1 && y < b.y + b.h + 1), key = b ? b.key : x > 46 && y > 13 && y < 25 ? 'riverboat' : null;
+      const bg = cv.closest('.modal-bg'), x0 = bg && bg.querySelector('.modal-x, .modal-h button'); if (x0) x0.click(); setTimeout(() => S && walkTo(key ? { door: doorOf(S.m, key) } : { x: Math.floor(x), y: Math.floor(y) }), 250);
+    }); }
+    UI.modal({ title: '🗺️ Town map', wide: true, body: h('div.town-map-wrap', cv, l ? h('p.small', h('b', `★ Next: ${SHORT[l[0]] || l[0]}`), `, ${l[1]}.`) : '', h('p.muted.small', go2 ? '🔴 You are here. Tap a place to walk there.' : '🔴 You are here. Go outside to set off for somewhere else.')) });
   }
   function clock() { return App.state.clock || 540; }
   function isNight() { const t = clock() % 1440; return t >= 1200 || t < 360; }
@@ -1374,5 +1488,5 @@ const World = (() => {
   function repopulate() { if (S && S.m) populate(S.m); }
   const enter = (id, x, y, dir) => S ? go(id, x, y, dir) : null;
   const freeze = on => { if (S) { S.busy = !!on; S.keys.clear(); } };
-  return { mount, unmount, townMap, wakeSomewhere, fragWhere, repopulate, enter, freeze, drawPerson, openNow, hoursText, refreshGoal: () => updateGoal(), roomName: k => (ROOMS[k] || {}).name || 'indoors', savePos, clock, isNight, clockText, where: () => S && { map: S.m.id, x: S.p.x, y: S.p.y, dir: S.p.dir }, _map: () => S && S.m };
+  return { mount, unmount, townMap, lead, walkTo, under, get _S() { return S; }, wakeSomewhere, fragWhere, repopulate, enter, freeze, drawPerson, openNow, hoursText, refreshGoal: () => updateGoal(), roomName: k => (ROOMS[k] || {}).name || 'indoors', savePos, clock, isNight, clockText, where: () => S && { map: S.m.id, x: S.p.x, y: S.p.y, dir: S.p.dir }, _map: () => S && S.m };
 })();

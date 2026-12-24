@@ -25,3 +25,7 @@ exports['the private copy builds and runs'] = async t => {
     const p = await t.open({ url: 'file://' + path.join(out, 'play', 'index.html') }); t.ok('starts a game', await p.evaluate(() => Router.screen === 'world'));
   } finally { fs.rmSync(out, { recursive: true, force: true }); }
 };
+exports['no two animations share a name (the later one would quietly win)'] = async t => {
+  const dir = path.join(__dirname, '..', 'css'), seen = {}, twice = []; for (const f of fs.readdirSync(dir)) for (const [, n] of fs.readFileSync(path.join(dir, f), 'utf8').matchAll(/@keyframes\s+([\w-]+)/g)) { if (seen[n]) twice.push(`${n}: ${seen[n]} and ${f}`); seen[n] = f; }
+  t.ok('all different', !twice.length, twice);
+};
