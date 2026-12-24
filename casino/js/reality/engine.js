@@ -152,7 +152,7 @@ const R3 = (() => {
         if (th.kind === 'person' && !low() && typeof ISOPIC !== 'undefined' && ISOPIC.person(ctx, sx, sy, zoom, th.o, th.face, t + th.phase, th.o.walking ? t * 9 : 0, false, th.x, th.y, lamp && lamp())) { if (th.o.name && th.o.showName) { ctx.font = `${10 * zoom}px Georgia`; ctx.textAlign = 'center'; ctx.fillStyle = 'rgba(232,213,160,.8)'; ctx.fillText(th.o.name, sx, sy - 84 * zoom); } }
         else if (th.kind === 'person') { ISOART.person(ctx, sx, sy, zoom, th.o, th.face, t + th.phase, th.o.walking ? t * 9 : 0, V); }
         else if (th.kind === 'wall') ISOART.wall(ctx, th, toScreen, zoom, TW, TH, V, t);
-        else if (th.draw) { if (pic && th.kind !== 'fx') ISOPIC.live(ctx, sx, sy, zoom, th.x, th.y, (c, x, y) => th.draw(c, x, y, zoom, t)); else th.draw(ctx, sx, sy, zoom, t); }
+        else if (th.draw) { if (pic && th.kind !== 'fx' && !th.lit) ISOPIC.live(ctx, sx, sy, zoom, th.x, th.y, (c, x, y) => th.draw(c, x, y, zoom, t)); else th.draw(ctx, sx, sy, zoom, t); }
         else if (pic && !['steam', 'glint', 'sign'].includes(th.kind)) ISOPIC.live(ctx, sx, sy, zoom, th.x, th.y, (c, x, y) => ISOART.prop(c, th.kind, x, y, zoom, th.o, t, TW, TH, V, th));
         else ISOART.prop(ctx, th.kind, sx, sy, zoom, th.o, t, TW, TH, V, th);
       }

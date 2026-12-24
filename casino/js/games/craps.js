@@ -8,6 +8,7 @@ GAMES.craps = (() => {
   const takeMult = n => R.odds === 345 ? ({ 4: 3, 10: 3, 5: 4, 9: 4, 6: 5, 8: 5 })[n] : R.odds;
   const PP = () => PAY.craps.props;
   const sideMax = () => Math.max(25, ctx.limits.max / 4);
+  const ONE_SIDE = 'One side or the other: the house won\'t book Pass and Don\'t Pass together';
   const persist = {}; // shooter state survives leaving and coming back during a session
 
   function mount(table, c) {
@@ -16,9 +17,9 @@ GAMES.craps = (() => {
     t.shoe.style.display = 'none';
     const P = PAY.craps;
     sp = {
-      pass: t.spot({ key: 'pass', label: 'PASS LINE', sub: '12 pushes', cls: 'cr-pass', max: ctx.limits.max, onChange: () => sync(), onLockedClick: () => UI.toast('Pass line is a contract bet once a point is set', 'warn') }),
+      pass: t.spot({ key: 'pass', label: 'PASS LINE', sub: '12 pushes', cls: 'cr-pass', max: ctx.limits.max, onChange: () => sync(), onLockedClick: () => UI.toast(st.point ? 'Pass line is a contract bet once a point is set' : ONE_SIDE, 'warn') }),
       passOdds: t.spot({ noComp: true, key: 'passOdds', label: 'Odds', sub: 'behind the line', cls: 'cr-odds', onChange: () => sync(), onLockedClick: () => UI.toast(st.point ? 'Put a bet on the pass line first' : 'Odds open once the shooter sets a point', 'warn'), max: () => st.point && sp.pass.amount ? sp.pass.amount * takeMult(st.point) : 0 }),
-      dp: t.spot({ key: 'dp', label: "DON'T PASS", sub: '2 · 3 · 12 win', cls: 'cr-dp', max: ctx.limits.max }),
+      dp: t.spot({ key: 'dp', label: "DON'T PASS", sub: '2 · 3 · 12 win', cls: 'cr-dp', max: ctx.limits.max, onChange: () => sync(), onLockedClick: () => UI.toast(st.point ? 'Don\'t Pass opens again on the next come-out roll' : ONE_SIDE, 'warn') }),
       dpOdds: t.spot({ noComp: true, key: 'dpOdds', label: 'Lay', cls: 'cr-odds', max: () => st.point && sp.dp.amount ? round2(sp.dp.amount * takeMult(st.point) / (1 / TRUE_ODDS[st.point])) : 0 }),
       come: t.spot({ key: 'come', label: 'COME', cls: 'cr-come', max: ctx.limits.max }),
       field: t.spot({ key: 'field', label: 'FIELD', sub: `2·3·4·9·10·11·12 — 2 pays ${R.field2}x, 12 pays ${R.field12}x`, cls: 'cr-field', max: ctx.limits.max }),
@@ -70,7 +71,7 @@ GAMES.craps = (() => {
   function sync() {
     const on = !!st.point;
     for (const k in t.spots) if (!t.spots[k].o.passive) t.spots[k].setLocked(false);
-    sp.pass.setLocked(on); sp.dp.setLocked(on);
+    sp.pass.setLocked(on || (sp.dp.amount > 0 && !sp.pass.amount)); sp.dp.setLocked(on || (sp.pass.amount > 0 && !sp.dp.amount)); // both at once was free money: 12 pays one and only pushes the other
     sp.passOdds.setLocked(!(on && sp.pass.amount)); sp.dpOdds.setLocked(!(on && sp.dp.amount));
     sp.come.setLocked(!on);
     for (const n of NUMS) come[n].odds.setLocked(!come[n].flat.amount);
