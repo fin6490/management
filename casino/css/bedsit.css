@@ -18,6 +18,7 @@ body.bedsit main.screen { padding: 0; margin: 0; max-width: none; }
 .l3-drink.low { border-color: #c0392b; animation: l3-pulse 1.2s ease-in-out infinite; }
 .l3-drink.low .l3-bar i { background: linear-gradient(90deg, #7a1a12, #e0503a); }
 .l3-right { display: flex; flex-direction: column; align-items: flex-end; gap: 3px; background: rgba(10, 8, 6, .62); border: 1px solid rgba(255, 255, 255, .12); border-radius: 10px; padding: 6px 10px; }
+@media (max-width: 560px) { .l3-right { align-items: flex-start; } }
 .l3-cash { font: 700 18px/1 system-ui, sans-serif; color: #7dffb0; }
 .l3-goal { width: 140px; height: 5px; border-radius: 3px; background: rgba(255, 255, 255, .12); overflow: hidden; }
 .l3-goal i { display: block; height: 100%; background: #7dffb0; }

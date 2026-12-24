@@ -16,7 +16,7 @@ const R3 = (() => {
   const lowPower = /Mobi|Android|iPhone|iPad/i.test(navigator.userAgent);
   let host = null, cv = null, ctx = null, dark = null, dctx = null, el = null, raf = 0, last = 0;
   let M = null, area = null, busy = false, FX = null, updaters = [], uses = [], focus = null, zoom = 1, dpr = 1, W = 0, H = 0;
-  let cam = { x: 0, y: 0 }, camTarget = null, fade = 0;
+  let cam = { x: 0, y: 0 }, camTarget = null, fade = 0, settle = false;
   const P = { x: 0, y: 0, yaw: 0, pitch: 0, vx: 0, vy: 0, dir: 1, step: 0, moving: false, path: null, goal: null };
   Object.defineProperty(P, 'z', { get: () => P.y, set: v => { P.y = v; } }); // the story still speaks in x and z
   let lamp = null; // the light you carry: a function giving { r, i, color } (a torch), or null for the faint glow round you
@@ -303,7 +303,13 @@ const R3 = (() => {
     const spanX = (M.w + M.h) * TW / 2 * zoom, spanY = (M.w + M.h) * TH / 2 * zoom + 120 * zoom;
     if (!camTarget && spanX < W * 1.05) tx = iso(M.w / 2, M.h / 2)[0] * .75 + px * .25;
     if (!camTarget && spanY < H * .9) ty = iso(M.w / 2, M.h / 2, 1.4)[1] * .75 + py * .25;
-    cam.x += (tx - cam.x) * Math.min(1, dt * 5); cam.y += (ty - cam.y) * Math.min(1, dt * 5);
+    // too big to see whole, on a screen this narrow: lean into the room, so standing by a wall doesn't fill half the view with nothing
+    if (!camTarget && area !== 'city') {
+      const [mx, my] = iso(M.w / 2, M.h / 2, 1), lean = (d, room) => Math.max(-room, Math.min(room, d * .55));
+      if (spanX >= W * 1.05) tx = px + lean(mx - px, W * .27 / zoom);
+      if (spanY >= H * .9) ty = py + lean(my - py, H * .2 / zoom);
+    }
+    const ease = settle ? 1 : Math.min(1, dt * 5); settle = false; cam.x += (tx - cam.x) * ease; cam.y += (ty - cam.y) * ease; // a new place opens already framed
     let shx = 0, shy = 0; if (FX && FX.shake) { const a = Math.min(4, FX.shake * 220); shx = (Math.sin(t * 31) + Math.sin(t * 17.3) * .6) * a * .6; shy = (Math.sin(t * 27.1) + Math.sin(t * 13.7) * .5) * a * .4; } // a fine tremor, not an earthquake
     ctx.setTransform(dpr, 0, 0, dpr, shx * dpr, shy * dpr);
     if (FX && FX.sway) { ctx.translate(W / 2, H / 2); ctx.rotate(Math.sin(t * .63) * FX.sway * 1.6); ctx.translate(-W / 2, -H / 2); }
@@ -361,7 +367,7 @@ const R3 = (() => {
     M.info = info; if (typeof ISOPIC !== 'undefined') { if (!low()) ISOPIC.enter(name, M); else ISOPIC.leave(); }
     const sp = typeof at === 'string' ? (info.entries && info.entries[at]) || info.spawn : at || info.spawn || [1, 1, 0];
     P.x = sp[0]; P.y = sp[1]; P.yaw = sp[2] || 0; P.vx = P.vy = 0;
-    const [cx, cy] = iso(P.x, P.y, 1); cam.x = cx; cam.y = cy;
+    const [cx, cy] = iso(P.x, P.y, 1); cam.x = cx; cam.y = cy; settle = true;
     if (typeof L2Night !== 'undefined') L2Night.enter(name); // who else is in here
     if (host) { host.classList.remove('fading'); if (el) { el.prompt.textContent = ''; el.prompt.classList.remove('on'); el.useBtn.classList.remove('on'); } }
   }

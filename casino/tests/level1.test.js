@@ -48,3 +48,41 @@ exports['closing the app in a tournament cashes you out'] = async t => {
   const r = await p.evaluate(async () => { App.state.tourney = { name: 'Test', share: 100 }; App.save(); const s = JSON.parse(localStorage.getItem(App.slotKey(1))), b = s.bank; App.start(s, 1); return { got: App.state.bank - b, again: !!App.state.tourney }; });
   t.ok('the share is paid once', r.got === 100 && !r.again, r);
 };
+// ---- getting about: tap to walk, the gold arrow, the map ----
+const quiet = p => p.evaluate(async () => { for (let i = 0; i < 40; i++) { const m = [...document.querySelectorAll('.modal-bg')].pop(); if (!m) { await W(120); if (!document.querySelector('.modal-bg')) return; continue; } (m.querySelector('.btn.primary') || m.querySelector('button')).click(); await W(60); } });
+const spot = (p, x, y) => p.evaluate(([x, y]) => { const S = World._S, r = S.cv.getBoundingClientRect(), k = r.width / S.cv.width; return [r.left + (S.cam.ox + x * S.cam.TS) * k, r.top + (S.cam.oy + y * S.cam.TS) * k]; }, [x, y]);
+exports['a tap walks you there, up to people and in at doors'] = async t => {
+  const p = await t.open({ phone: true, state: 's.stats.rounds=3;' }); await quiet(p); await p.waitForTimeout(300);
+  await p.evaluate(() => World.enter('town', 5, 31, 'down')); await p.waitForTimeout(500);
+  let [x, y] = await spot(p, 8.5, 31.5); await p.touchscreen.tap(x, y); await p.waitForTimeout(1500);
+  t.ok('bare ground: you end up on it', (await p.evaluate(() => [World._S.p.x, World._S.p.y].join())) === '8,31', await p.evaluate(() => [World._S.p.x, World._S.p.y].join()));
+  [x, y] = await spot(p, 9.5, 29.5); await p.touchscreen.tap(x, y); await p.waitForFunction(() => document.querySelector('.modal-bg'), null, { timeout: 5000 }).catch(() => { });
+  t.ok('the phone booth: you walk up and use it', await p.evaluate(() => !!document.querySelector('.modal-bg'))); await p.evaluate(() => document.querySelectorAll('.modal-bg').forEach(m => m.remove())); await p.waitForTimeout(2700);
+  [x, y] = await spot(p, 5, 26); await p.touchscreen.tap(x, y); await p.waitForFunction(() => World._S.m.id === 'r:motel', null, { timeout: 9000 }).catch(() => { });
+  t.ok('a building: you go in at its door', (await p.evaluate(() => World._S.m.id)) === 'r:motel', await p.evaluate(() => World._S.m.id)); await quiet(p); await p.waitForTimeout(400);
+  const door = await p.evaluate(() => { const S = World._S; return Object.keys(S.m.doors)[0].split(',').map(Number); }); [x, y] = await spot(p, door[0] + .5, door[1] + .4); await p.touchscreen.tap(x, y); await p.waitForFunction(() => World._S.m.id === 'town', null, { timeout: 6000 }).catch(() => { });
+  t.ok('and out again by the mat', (await p.evaluate(() => World._S.m.id)) === 'town');
+  await p.waitForTimeout(500); t.ok('sets off on a long walk', await p.evaluate(() => World.walkTo({ x: 20, y: 31 }) && !!World._S.path)); await p.keyboard.down('ArrowLeft'); await p.waitForTimeout(500); await p.keyboard.up('ArrowLeft');
+  t.ok('an arrow key takes over from it', await p.evaluate(() => !World._S.path));
+  const lost = await p.evaluate(async () => { const S = World._S, out = []; for (let i = 0; i < 60 && (S.busy || S.p.moving); i++) await W(60); for (const k in S.m.doors) if (!World.walkTo({ door: k })) out.push(S.m.doors[k].label); S.path = null; return out; }); t.ok('every place in town can be walked to', !lost.length, lost);
+};
+exports['every table, bar and way out in every casino and room can be tapped'] = async t => {
+  const p = await t.open({ mode: 'free' }); await quiet(p);
+  const bad = await p.evaluate(async () => { const out = []; for (const id of ['v:spur', 'v:riverboat', 'v:palace', 'v:salon', 'r:diner', 'r:store', 'r:motel', 'r:pawn', 'r:shop', 'r:grand', 'r:apts', 'r:steak', 'r:office', 'r:cellar', 'r:club']) {
+    const S = World._S; for (let i = 0; i < 60 && S.m.id !== id; i++) { if (i % 20 === 0) World.enter(id); await W(50); } if (S.m.id !== id) { out.push('never got into ' + id); continue; } S.busy = false; for (const k in S.m.acts) { const [x, y] = k.split(',').map(Number), a = S.m.acts[k]; if (!World.walkTo(World.under(x + .5, y + .5))) out.push(id + ' ' + (a.label || a.table || k)); } for (const tb of S.m.tables) { World.walkTo(World.under(tb.x + 1, tb.y + .5)); if (!S.path || !S.path.end.act) out.push(id + ' table ' + tb.game); }
+    for (const n of S.m.npcs) if (!n.dealer && !World.walkTo(World.under(n.x + .5, n.y + .5))) out.push(id + ' ' + (n.name || n.who || 'someone')); for (const k in S.m.doors) if (!World.walkTo({ door: k })) out.push(id + ' door'); S.path = null; } return [...new Set(out)]; });
+  t.ok('nothing out of reach', !bad.length, bad);
+};
+exports['the gold arrow and the map point at what is next'] = async t => {
+  const p = await t.open({ phone: true }); await quiet(p); const L = f => p.evaluate(f + '; (World.lead() || ["nowhere"])[0]');
+  t.ok('first, a hand at the Spur', (await L('App.state.clock = 700')) === 'spur');
+  t.ok('then no nagging while you build a stake', (await L('App.state.stats.rounds = 5; App.state.bank = 700')) === 'nowhere');
+  t.ok('Vinnie, once you can pay him', (await L('App.state.bank = 1600')) === 'pawn');
+  t.ok('not when his shop is shut', (await L('App.state.clock = 1400')) === 'nowhere');
+  t.ok('a suit, for the boat', (await L('App.state.clock = 800; App.state.chapter = 1; App.state.loans[0].paidWeek = 1e6; App.state.bank = 9000')) === 'shop');
+  t.ok('then the boat', (await L('App.state.items.suit = 1')) === 'riverboat');
+  await p.evaluate(() => { World.enter('town', 5, 31, 'down'); }); await p.waitForTimeout(400); await p.evaluate(() => World.townMap()); await p.waitForTimeout(300);
+  t.ok('the map says so', /Next: The Riverboat/.test(await p.evaluate(() => document.querySelector('.modal-bg').innerText)));
+  const b = await (await p.$('.town-map')).boundingBox(); await p.touchscreen.tap(b.x + b.width * 13.5 / 56, b.y + b.height * 14 / 42); await p.waitForFunction(() => World._S.m.id === 'r:diner', null, { timeout: 15000 }).catch(() => { });
+  t.ok('tap a place on the map and you walk there', (await p.evaluate(() => World._S.m.id)) === 'r:diner', await p.evaluate(() => World._S.m.id));
+};

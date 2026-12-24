@@ -728,7 +728,7 @@ const Holdem = (() => {
   // the Back Room door at the Spur
   function spots(m) {
     if (m.id !== 'v:spur' || !App.state.flags.pokerRoom) return [];
-    return [{ x: 11, y: 1, id: 'backroom', label: '♠ The Back Room (poker tournaments)', door: true }];
+    return [{ x: 4, y: 1, id: 'backroom', label: '♠ The Back Room (poker tournaments)', door: true }];
   }
   // Level 2 sits you straight down at one of its games
   function startL2(key) { create(key); Router.go('pokertable'); }
