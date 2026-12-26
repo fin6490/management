@@ -25,5 +25,7 @@ const Icons = (() => {
     new MutationObserver(l => { for (const m of l) if (m.type === 'characterData') text(m.target); else m.addedNodes.forEach(sweep); }).observe(document.body, { childList: true, subtree: true, characterData: true });
     sweep(document.body);
   }).catch(() => { });
-  return { get on() { return on; }, has: t => t.replace(/\ufe0f/g, '') in SET.at, make };
+  // the same picture on a canvas, centred on x, y (false if the set hasn't loaded: draw the character instead)
+  const draw = (c, t, x, y, size) => { const i = SET.at[t.replace(/\ufe0f/g, '')]; if (!on || i == null) return false; const w = img.naturalWidth / SET.n, k = img.naturalHeight / SET.rows; c.drawImage(img, (i % SET.n) * w, Math.floor(i / SET.n) * k, w, k, x - size / 2, y - size / 2, size, size); return true; };
+  return { draw, get on() { return on; }, has: t => t.replace(/\ufe0f/g, '') in SET.at, make };
 })();

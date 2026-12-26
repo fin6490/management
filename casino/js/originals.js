@@ -38,7 +38,16 @@ const Originals = (() => {
   const busy = () => !!(S && (S.auto.on || S.live));
 
   /* ---------- money: a bet settles into the bank and the stats ---------- */
+  // the result is written into the save as soon as it's decided, so leaving or closing the app can't dodge a loss or lose a win
+  const opened = (bet, pay) => { App.state.origOpen = { bet, pay: r2(pay) }; };
+  function settleLeft() {
+    const o = App.state && App.state.origOpen; if (!o) return; delete App.state.origOpen;
+    const net = r2(o.pay - o.bet); if (!Number.isFinite(net) || !net) return;
+    App.state.bank = Math.max(0, r2(App.state.bank + net));
+    setTimeout(() => UI.toast(net > 0 ? `🎲 The round you left paid ${fmt(o.pay)}` : `🎲 The round you left lost ${fmt(-net)}`, net > 0 ? 'good' : 'warn'), 1200);
+  }
   function settle(bet, payout, mult) {
+    delete App.state.origOpen;
     if (!Number.isFinite(payout)) payout = bet; // never let a bad sum into the bank: call it a push
     if (payout > 0 && typeof L3Promo !== 'undefined') payout = r2(payout * L3Promo.boost()); // LuckyStrike's Originals Power Hour
     const st = App.state; st.bank = r2(st.bank - bet + payout);
@@ -207,7 +216,7 @@ const Originals = (() => {
     S.ctl.append(h('p.orig-note', 'Drag the line. The result is a number from 0.00 to 100.00.'));
     S.play = async (bet, auto) => {
       S.live = 1; paintButton();
-      const roll = Math.floor(Math.random() * 10001) / 100, win = over ? roll > target : roll < target, m = mult();
+      const roll = Math.floor(Math.random() * 10001) / 100, win = over ? roll > target : roll < target, m = mult(); opened(bet, win ? bet * m : 0);
       marker.style.left = roll + '%'; marker.querySelector('b').textContent = roll.toFixed(2); marker.className = 'orig-marker show ' + (win ? 'win' : 'lose');
       SFX.click && SFX.click(); await wait(auto ? 120 : 260);
       const ok = settle(bet, win ? r2(bet * m) : 0, win ? m : 0); if (win && SFX.win) SFX.win();
@@ -228,10 +237,10 @@ const Originals = (() => {
     S.ctl.append(h('p.orig-note', 'The result has to reach your target. 2× wins about half the time.'));
     S.play = async (bet, auto) => {
       S.live = 1; paintButton(); big.className = 'orig-big';
-      const r = fall(), win = r >= target, steps = auto ? 6 : 14;
+      const r = fall(), win = r >= target, steps = auto ? 6 : 14, tgt = target; opened(bet, win ? bet * tgt : 0);
       for (let i = 1; i <= steps; i++) { big.textContent = xs(1 + (r - 1) * (i / steps) ** 3); await wait(auto ? 12 : 22); }
       big.textContent = xs(r); big.classList.add(win ? 'win' : 'lose');
-      const ok = settle(bet, win ? r2(bet * target) : 0, win ? target : r); if (win && SFX.win) SFX.win();
+      const ok = settle(bet, win ? r2(bet * tgt) : 0, win ? tgt : r); if (win && SFX.win) SFX.win();
       S.live = null; paintButton(); return ok;
     };
     sync();
@@ -257,7 +266,7 @@ const Originals = (() => {
     S.chance = { label: '99% ÷ your auto cash-out', get: () => EDGE / Math.max(1.01, +cash.value || 2) * 100, set: c => { c = Math.max(.0001, Math.min(98, c)); cash.value = Math.max(1.01, Math.floor(EDGE * 100 / c * 100) / 100).toFixed(2); } };
     S.play = (bet, auto) => new Promise(done => {
       const at = fall(), auto2 = Math.max(1.01, +cash.value || 2), speed = auto ? 3 : 1, t0 = performance.now();
-      const L = S.live = { bet, m: 1, out: null }; paintButton();
+      const L = S.live = { bet, m: 1, out: null }; paintButton(); opened(bet, auto && auto2 <= at ? bet * auto2 : 0); // by hand, a rocket you leave is lost
       const finish = (win, mult) => { cancelAnimationFrame(L.raf); S.live = null; S.manual = null; const ok = settle(bet, win ? r2(bet * mult) : 0, win ? mult : at); if (win && SFX.win) SFX.win(); paintButton(); done(ok); };
       S.manual = auto ? null : () => { if (L.out || !S.live) return; L.out = L.m; }; // cash out now
       const step = now => {
@@ -299,7 +308,7 @@ const Originals = (() => {
     S.stopLoop = () => cancelAnimationFrame(raf);
     S.play = (bet, auto) => new Promise(done => {
       S.live = 1; paintButton(); const pays = PLINKO[rows][risk]; rowsSel.disabled = riskSel.disabled = true; // the board you dropped it on is the board that pays
-      const path = Array.from({ length: rows }, () => Math.random() < .5 ? 0 : 1), bin = path.reduce((a, b) => a + b, 0), G2 = geo(), b = { x: G2.x(0, 0), y: G2.y(0) - 20 }; balls.push(b);
+      const path = Array.from({ length: rows }, () => Math.random() < .5 ? 0 : 1), bin = path.reduce((a, b) => a + b, 0), G2 = geo(), b = { x: G2.x(0, 0), y: G2.y(0) - 20 }; balls.push(b); opened(bet, bet * pays[bin]);
       const T = auto ? 45 : 95; let r = 0, i = 0, t0 = performance.now();
       const tick = now => {
         if (!S) return; const k = Math.min(1, (now - t0) / T);
@@ -330,7 +339,7 @@ const Originals = (() => {
       if (!board || cells[i].classList.contains('open')) return;
       const c = cells[i]; c.classList.add('open');
       if (board.m.has(i)) { reveal(board.m, i); SFX.lose && SFX.lose(); const b = board; board = null; S.live = null; S.manual = null; settle(b.bet, 0, 0); paintButton(); paintInfo(); minesSel.disabled = false; return; }
-      c.textContent = '💎'; c.classList.add('gem'); k++; SFX.chip && SFX.chip();
+      c.textContent = '💎'; c.classList.add('gem'); k++; opened(board.bet, board.bet * minesMult(n, k)); SFX.chip && SFX.chip();
       if (k >= 25 - n) return cashOut();
       paintButton(); paintInfo();
     }
@@ -341,7 +350,7 @@ const Originals = (() => {
     S.play = async (bet, auto) => {
       if (!auto) { reset(); board = { bet, m: deal() }; k = 0; S.live = board; S.manual = () => cashOut(); minesSel.disabled = true; paintButton(); paintInfo(); return null; }
       if (!picks.size) { UI.toast('Pick the tiles to turn first', 'warn'); S.auto.on = false; return false; }
-      reset(); const n0 = n, bm = deal(); let hit = -1; minesSel.disabled = true;
+      reset(); const n0 = n, bm = deal(); let hit = -1; minesSel.disabled = true; opened(bet, [...picks].some(i => bm.has(i)) ? 0 : bet * minesMult(n0, picks.size));
       for (const i of picks) { cells[i].classList.add('open'); if (bm.has(i)) { hit = i; break; } cells[i].textContent = '💎'; cells[i].classList.add('gem'); await wait(40); }
       reveal(bm, hit); const win = hit < 0, m = minesMult(n0, picks.size); minesSel.disabled = false;
       const ok = settle(bet, win ? r2(bet * m) : 0, win ? m : 0); await wait(260); reset(); return ok;
@@ -351,10 +360,10 @@ const Originals = (() => {
 
   function unmount() {
     if (!S) return; S.auto.on = false; if (S.live && S.live.raf) cancelAnimationFrame(S.live.raf);
-    // a round still in the air when you leave: a crash bet is lost, an open Mines board is cashed out at what it shows
-    if (S.manual && S.live && S.game === 'mines') S.manual();
+    // a round still in the air when you leave: it ends as it was going to, a crash bet is lost, an open Mines board is cashed out at what it shows
+    if (S.manual && S.live && S.game === 'mines') S.manual(); settleLeft();
     if (S.stopLoop) S.stopLoop(); S.timers.forEach(clearTimeout); S = null;
   }
   // what the laptop shows for each game
-  return { GAMES, PLINKO, plinkoRTP, minesMult, screen, unmount, busy, stopAuto, get session() { return S; } };
+  return { GAMES, PLINKO, plinkoRTP, minesMult, screen, unmount, settleLeft, busy, stopAuto, get session() { return S; } };
 })();
