@@ -1274,7 +1274,7 @@ const L3 = (() => {
     await cue('*Two weeks later. The rain has stopped.*', 5000);
     await Promise.all([glide({ ...lookAt(5.05, 3.0, 5.05, RD, 1.2, 1.6), eye: 1.6 }, 2600), cue('You open the front door, all the way.', 3800)]);
     SFX.creak(); tween(1600, e => { if (G) G.frontDoor.rotation.y = -1.75 * e; }); await wait(500); // it swings out onto the landing, so it doesn't sweep through you
-    await Promise.all([glide({ x: 5.05, z: RD + .55, pitch: 0 }, 3000), cue('You walk down the stairs with a holdall. The bus is the 14.', 4200)]);
+    await Promise.all([glide({ x: 5.05, z: RD + .55, pitch: 0 }, 3000), cue('You walk down the stairs with a holdall. The light outside is very clean and very even, like a photograph of a morning. The bus is the 14.', 6200)]);
     { const j = L3Ev.endLines('rehab'); if (j) await cue(j, 4800); }
     await fade(1, 1500, '#fff');
     // 4. the days
@@ -1300,7 +1300,7 @@ const L3 = (() => {
         { text: `${money(st.cash)}. You look at it for an hour. You don't play another hand.` },
         { text: 'You pay them. Vinnie\'s Loans, Kessler Capital, Big Nico, the cards, the council. One by one. The balance says £0.00 and the letters by the door say nothing at all.' },
         { text: 'Then you take the leaflet off the fridge and ring the number. A woman answers. Her voice is calm and unhurried, and she asks your name, and this time you tell her.' },
-        { text: '*Two weeks later you open the front door, all the way, and walk down the stairs with a holdall. The rain has stopped. The bus is the 14.*' },
+        { text: '*Two weeks later you open the front door, all the way, and walk down the stairs with a holdall. The rain has stopped. The light is very clean and very even, like a photograph of a morning. The bus is the 14.*' },
         { text: 'Day one. Day ninety. Day three hundred and sixty-five. You go to the meetings on Thursdays. You sit in the circle. You tell them about a town that never existed and the people in it, and somebody says: "It sounds like you loved them." You did.' },
         ...(st.dry ? [{ text: 'In the dreams you\'d already said no a thousand times: to every bar in the town, to every bottle in the city. It turns out that was practice.' }] : []),
         { text: 'You keep the photo in the frame. You never did take it out. You just stopped needing it to be true.' }, ...WAKING.map(w => ({ text: w[0] }))] },
